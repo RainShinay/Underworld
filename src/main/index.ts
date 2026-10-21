@@ -10,6 +10,8 @@ import { startZapret, stopZapret } from './core/zapret'
 import { startWarp, stopWarp } from './core/warp'
 import { appLog } from './utils/app-logger'
 import { isRunningAsAdmin } from './utils/elevation'
+import { createTray, destroyTray } from './core/tray'
+import { setAutoLaunch } from './core/autolaunch'
 
 app.setName(is.dev ? 'underworld-dev' : 'underworld')
 
@@ -87,7 +89,17 @@ app.whenReady().then(async () => {
     startWarp().catch((e) => appLog('error', `Автозапуск WARP: ${e}`))
   }
 
+  // Auto-launch setup
+  if (appConfig.autoLaunch) {
+    setAutoLaunch(true)
+  }
+
   await createWindow(appConfig)
+
+  // Create tray icon
+  if (!appConfig.disableTray) {
+    createTray()
+  }
 
   app.on('activate', () => {
     showMainWindow()
@@ -95,7 +107,10 @@ app.whenReady().then(async () => {
 })
 
 app.on('window-all-closed', () => {
-  app.quit()
+  // On Windows, keep running in tray unless quitting
+  if (process.platform !== 'win32') {
+    app.quit()
+  }
 })
 
 let cleanupRan = false
@@ -129,6 +144,7 @@ async function cleanupServices(): Promise<void> {
 
 app.on('before-quit', async (e) => {
   isQuitting = true
+  destroyTray()
   if (cleanupRan) return
   appLog('info', 'Выход из приложения, остановка всех сервисов…')
   e.preventDefault()

@@ -44,6 +44,10 @@ import {
   installWarpUpdate,
   dismissWarpUpdate
 } from '../core/warp-updater'
+import { runDiagnostics } from '../core/diagnostics'
+import { exportConfig, importConfig, exportLogs } from '../core/export-import'
+import { setAutoLaunch, getAutoLaunchEnabled } from '../core/autolaunch'
+import { notify } from '../core/notifications'
 
 type Handler = (...args: unknown[]) => Promise<unknown> | unknown
 
@@ -115,6 +119,25 @@ export function registerIpcMainHandlers(): void {
   ipcMain.handle('hosts:generate', h((domains, ip) =>
     generateHostsEntries(domains as string[], ip as string | undefined)
   ))
+
+  // ---- Diagnostics ---------------------------------------------------------------
+  ipcMain.handle('diagnostics:run', h(() => runDiagnostics()))
+
+  // ---- Export / Import -----------------------------------------------------------
+  ipcMain.handle('config:export', h(() => exportConfig()))
+  ipcMain.handle('config:import', h(() => importConfig()))
+  ipcMain.handle('logs:export', h(() => exportLogs()))
+
+  // ---- Auto-launch ---------------------------------------------------------------
+  ipcMain.handle('autolaunch:set', h((enabled) => {
+    setAutoLaunch(Boolean(enabled))
+  }))
+  ipcMain.handle('autolaunch:get', h(() => getAutoLaunchEnabled()))
+
+  // ---- Notifications ---------------------------------------------------------------
+  ipcMain.handle('notify:send', h((title, body) => {
+    notify(title as string, body as string)
+  }))
 
   // ---- Quit / restart ----------------------------------------------------------
   ipcMain.handle('app:quit', h(() => app.quit()))

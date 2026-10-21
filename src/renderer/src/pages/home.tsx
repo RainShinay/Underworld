@@ -5,6 +5,7 @@ import { useZapretStore } from '@renderer/store/zapret-store'
 import { useWarpStore } from '@renderer/store/warp-store'
 import { tgwsStart, tgwsStop, zapretStart, zapretStop, warpStart, warpStop } from '@renderer/utils/ipc'
 import { toast } from 'sonner'
+import { Play, Square } from 'lucide-react'
 
 function StatusDot({ state }: { state: string }): React.ReactElement {
   const color =
@@ -68,24 +69,63 @@ const Home: React.FC = () => {
     { name: 'WARP', status: warp, toggle: toggleWarp, desc: 'Cloudflare WARP SOCKS5 прокси' }
   ]
 
+  const startAll = async (): Promise<void> => {
+    try {
+      await Promise.allSettled([tgwsStart(), zapretStart(), warpStart()])
+      toast.success('Все сервисы запускаются')
+    } catch (e) { toast.error(`Ошибка: ${e}`) }
+  }
+
+  const stopAll = async (): Promise<void> => {
+    try {
+      await Promise.allSettled([tgwsStop(), zapretStop(), warpStop()])
+      toast.success('Все сервисы остановлены')
+    } catch (e) { toast.error(`Ошибка: ${e}`) }
+  }
+
   return (
     <div className="p-8 max-w-4xl mx-auto">
-      <motion.h1
-        className="text-2xl font-bold mb-2"
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4 }}
-      >
-        Underworld
-      </motion.h1>
-      <motion.p
-        className="text-neutral-400 mb-8"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.15, duration: 0.4 }}
-      >
-        Единый инструмент обхода блокировок
-      </motion.p>
+      <div className="flex items-center justify-between mb-8">
+        <div>
+          <motion.h1
+            className="text-2xl font-bold mb-2"
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4 }}
+          >
+            Underworld
+          </motion.h1>
+          <motion.p
+            className="text-neutral-400"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.15, duration: 0.4 }}
+          >
+            Единый инструмент обхода блокировок
+          </motion.p>
+        </div>
+        <motion.div
+          className="flex gap-2"
+          initial={{ opacity: 0, x: 20 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ delay: 0.2, duration: 0.3 }}
+        >
+          <button
+            onClick={startAll}
+            className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-medium cursor-pointer transition-all duration-200 flex items-center gap-2 shadow-lg shadow-green-600/20"
+          >
+            <Play size={14} />
+            Запустить всё
+          </button>
+          <button
+            onClick={stopAll}
+            className="px-4 py-2 bg-red-600/80 hover:bg-red-700 text-white rounded-lg text-sm font-medium cursor-pointer transition-all duration-200 flex items-center gap-2 shadow-lg shadow-red-600/20"
+          >
+            <Square size={14} />
+            Остановить всё
+          </button>
+        </motion.div>
+      </div>
 
       <motion.div
         className="grid grid-cols-1 md:grid-cols-3 gap-4"

@@ -67,6 +67,22 @@ export const hostsRestore = (): Promise<void> => invoke('hosts:restore')
 export const hostsGenerate = (domains: string[], ip?: string): Promise<string[]> =>
   invoke('hosts:generate', domains, ip)
 
+// ---- Diagnostics
+export const runDiagnostics = (): Promise<DiagnosticsReport> => invoke('diagnostics:run')
+
+// ---- Export / Import
+export const exportConfig = (): Promise<string | null> => invoke('config:export')
+export const importConfig = (): Promise<boolean> => invoke('config:import')
+export const exportLogs = (): Promise<string | null> => invoke('logs:export')
+
+// ---- Auto-launch
+export const setAutoLaunch = (enabled: boolean): Promise<void> => invoke('autolaunch:set', enabled)
+export const getAutoLaunchEnabled = (): Promise<boolean> => invoke('autolaunch:get')
+
+// ---- Notifications
+export const sendNotification = (title: string, body: string): Promise<void> =>
+  invoke('notify:send', title, body)
+
 // ---- App control
 export const appQuit = (): Promise<void> => invoke('app:quit')
 export const appRelaunch = (): Promise<void> => invoke('app:relaunch')

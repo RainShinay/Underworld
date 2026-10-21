@@ -99,3 +99,16 @@ interface CoreStatus {
   startedAt?: number
   lastError?: string
 }
+
+interface DiagResult {
+  name: string
+  status: 'ok' | 'warn' | 'fail'
+  detail: string
+}
+
+interface DiagnosticsReport {
+  binaries: DiagResult[]
+  dns: DiagResult[]
+  connectivity: DiagResult[]
+  system: DiagResult[]
+}

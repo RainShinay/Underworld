@@ -7,6 +7,7 @@ import {
   Shield,
   Globe,
   FileText,
+  Activity,
   Settings as SettingsIcon
 } from 'lucide-react'
 
@@ -16,6 +17,7 @@ const nav = [
   { key: 'zapret', path: '/zapret', icon: Shield, label: 'Zapret' },
   { key: 'warp', path: '/warp', icon: Globe, label: 'WARP' },
   { key: 'hosts', path: '/hosts', icon: FileText, label: 'Hosts' },
+  { key: 'diagnostics', path: '/diagnostics', icon: Activity, label: 'Диагностика' },
   { key: 'settings', path: '/settings', icon: SettingsIcon, label: 'Настройки' }
 ]
 
