@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useRoutes, useLocation } from 'react-router-dom'
+import { useRoutes, useLocation, useNavigate } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import { AnimatePresence, motion } from 'framer-motion'
 import routes from '@renderer/routes'
@@ -16,9 +16,20 @@ const pageVariants = {
   exit: { opacity: 0, y: -8 }
 }
 
+const PAGE_SHORTCUTS: Record<string, string> = {
+  '1': '/home',
+  '2': '/tgws',
+  '3': '/zapret',
+  '4': '/warp',
+  '5': '/hosts',
+  '6': '/diagnostics',
+  '7': '/settings'
+}
+
 const App: React.FC = () => {
   const page = useRoutes(routes)
   const location = useLocation()
+  const navigate = useNavigate()
 
   useEffect(() => {
     const d1 = attachTgwsStore()
@@ -30,6 +41,21 @@ const App: React.FC = () => {
       d3()
     }
   }, [])
+
+  // Keyboard shortcuts: Ctrl+1..7 for page navigation
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent): void => {
+      if (e.ctrlKey && !e.shiftKey && !e.altKey) {
+        const path = PAGE_SHORTCUTS[e.key]
+        if (path) {
+          e.preventDefault()
+          navigate(path)
+        }
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [navigate])
 
   useEffect(() => {
     const handleShowError = (_e: unknown, title: string, message: string): void => {

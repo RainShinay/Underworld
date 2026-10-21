@@ -12,6 +12,7 @@ import { appLog } from './utils/app-logger'
 import { isRunningAsAdmin } from './utils/elevation'
 import { createTray, destroyTray } from './core/tray'
 import { setAutoLaunch } from './core/autolaunch'
+import { startWatchdog, stopWatchdog } from './core/watchdog'
 
 app.setName(is.dev ? 'underworld-dev' : 'underworld')
 
@@ -101,6 +102,9 @@ app.whenReady().then(async () => {
     createTray()
   }
 
+  // Start service watchdog
+  startWatchdog()
+
   app.on('activate', () => {
     showMainWindow()
   })
@@ -144,6 +148,7 @@ async function cleanupServices(): Promise<void> {
 
 app.on('before-quit', async (e) => {
   isQuitting = true
+  stopWatchdog()
   destroyTray()
   if (cleanupRan) return
   appLog('info', 'Выход из приложения, остановка всех сервисов…')

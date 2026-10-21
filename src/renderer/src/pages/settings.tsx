@@ -5,7 +5,7 @@ import {
   exportConfig, importConfig, exportLogs, setAutoLaunch
 } from '@renderer/utils/ipc'
 import { toast } from 'sonner'
-import { Download, Upload, FileText, RefreshCw, X } from 'lucide-react'
+import { Download, Upload, FileText, RefreshCw, X, Palette } from 'lucide-react'
 
 const SettingsPage: React.FC = () => {
   const [config, setConfig] = useState<AppConfig | null>(null)
@@ -49,6 +49,15 @@ const SettingsPage: React.FC = () => {
       const path = await exportLogs()
       if (path) toast.success(`Логи сохранены: ${path}`)
     } catch (e) { toast.error(`Ошибка экспорта логов: ${e}`) }
+  }
+
+  const handleBackgroundChange = async (patch: Partial<BackgroundConfig>): Promise<void> => {
+    try {
+      const currentBg = config?.background ?? { type: 'gradient' as const }
+      const newBg = { ...currentBg, ...patch }
+      await patchAppConfig({ background: newBg } as Partial<AppConfig>)
+      setConfig((prev) => prev ? { ...prev, background: newBg } : prev)
+    } catch (e) { toast.error(`${e}`) }
   }
 
   return (
@@ -102,6 +111,105 @@ const SettingsPage: React.FC = () => {
                 type="checkbox"
                 checked={!(config?.disableTray ?? false)}
                 onChange={(e) => handleToggle('disableTray', !e.target.checked)}
+                className="w-4 h-4"
+              />
+            </label>
+          </div>
+        </motion.div>
+
+        <motion.div
+          className="glass rounded-xl p-6"
+          initial={{ opacity: 0, y: 15 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+        >
+          <div className="flex items-center gap-2 mb-4">
+            <Palette size={14} className="text-neutral-400" />
+            <h3 className="text-sm font-semibold">Фон</h3>
+          </div>
+          <div className="space-y-4">
+            <div>
+              <label className="text-sm text-neutral-300 mb-2 block">Тип фона</label>
+              <select
+                value={config?.background?.type ?? 'gradient'}
+                onChange={(e) => handleBackgroundChange({ type: e.target.value as BackgroundConfig['type'] })}
+                className="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-neutral-500"
+              >
+                <option value="solid">Сплошной цвет</option>
+                <option value="gradient">Градиент</option>
+                <option value="image">Изображение / GIF</option>
+              </select>
+            </div>
+
+            {config?.background?.type === 'image' && (
+              <div>
+                <label className="text-sm text-neutral-300 mb-2 block">URL изображения</label>
+                <input
+                  type="text"
+                  value={config?.background?.imageUrl ?? ''}
+                  onChange={(e) => handleBackgroundChange({ imageUrl: e.target.value })}
+                  placeholder="https://example.com/bg.jpg или путь к файлу"
+                  className="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-neutral-500 font-mono"
+                />
+              </div>
+            )}
+
+            {config?.background?.type === 'gradient' && (
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-sm text-neutral-300 mb-1 block">Цвет 1</label>
+                  <input
+                    type="color"
+                    value={config?.background?.gradientFrom ?? '#0a0a0a'}
+                    onChange={(e) => handleBackgroundChange({ gradientFrom: e.target.value })}
+                    className="w-full h-8 rounded cursor-pointer bg-transparent"
+                  />
+                </div>
+                <div>
+                  <label className="text-sm text-neutral-300 mb-1 block">Цвет 2</label>
+                  <input
+                    type="color"
+                    value={config?.background?.gradientTo ?? '#1a1a2e'}
+                    onChange={(e) => handleBackgroundChange({ gradientTo: e.target.value })}
+                    className="w-full h-8 rounded cursor-pointer bg-transparent"
+                  />
+                </div>
+              </div>
+            )}
+
+            {config?.background?.type === 'solid' && (
+              <div>
+                <label className="text-sm text-neutral-300 mb-1 block">Цвет</label>
+                <input
+                  type="color"
+                  value={config?.background?.color ?? '#0a0a0a'}
+                  onChange={(e) => handleBackgroundChange({ color: e.target.value })}
+                  className="w-full h-8 rounded cursor-pointer bg-transparent"
+                />
+              </div>
+            )}
+
+            <div>
+              <label className="text-sm text-neutral-300 mb-1 block">
+                Прозрачность фона: {Math.round((config?.background?.opacity ?? 1) * 100)}%
+              </label>
+              <input
+                type="range"
+                min="0"
+                max="1"
+                step="0.05"
+                value={config?.background?.opacity ?? 1}
+                onChange={(e) => handleBackgroundChange({ opacity: parseFloat(e.target.value) })}
+                className="w-full accent-white"
+              />
+            </div>
+
+            <label className="flex items-center justify-between">
+              <span className="text-sm text-neutral-300">Glassmorphism-эффект</span>
+              <input
+                type="checkbox"
+                checked={config?.background?.glassmorphism ?? true}
+                onChange={(e) => handleBackgroundChange({ glassmorphism: e.target.checked })}
                 className="w-4 h-4"
               />
             </label>

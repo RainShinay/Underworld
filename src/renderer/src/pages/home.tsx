@@ -1,11 +1,11 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useTgwsStore } from '@renderer/store/tgws-store'
 import { useZapretStore } from '@renderer/store/zapret-store'
 import { useWarpStore } from '@renderer/store/warp-store'
 import { tgwsStart, tgwsStop, zapretStart, zapretStop, warpStart, warpStop } from '@renderer/utils/ipc'
 import { toast } from 'sonner'
-import { Play, Square } from 'lucide-react'
+import { Play, Square, Clock } from 'lucide-react'
 
 function StatusDot({ state }: { state: string }): React.ReactElement {
   const color =
@@ -21,6 +21,37 @@ function StatusDot({ state }: { state: string }): React.ReactElement {
       animate={state === 'running' ? { scale: [1, 1.2, 1] } : {}}
       transition={state === 'running' ? { duration: 2, repeat: Infinity } : {}}
     />
+  )
+}
+
+function formatUptime(startedAt?: number): string {
+  if (!startedAt) return ''
+  const diff = Date.now() - startedAt
+  const seconds = Math.floor(diff / 1000)
+  if (seconds < 60) return `${seconds}с`
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 60) return `${minutes}м`
+  const hours = Math.floor(minutes / 60)
+  const mins = minutes % 60
+  return `${hours}ч ${mins}м`
+}
+
+function UptimeDisplay({ startedAt }: { startedAt?: number }): React.ReactElement | null {
+  const [, setTick] = useState(0)
+
+  useEffect(() => {
+    if (!startedAt) return
+    const interval = setInterval(() => setTick((t) => t + 1), 10000)
+    return () => clearInterval(interval)
+  }, [startedAt])
+
+  if (!startedAt) return null
+
+  return (
+    <span className="flex items-center gap-1 text-xs text-neutral-500">
+      <Clock size={10} />
+      {formatUptime(startedAt)}
+    </span>
   )
 }
 
@@ -146,6 +177,7 @@ const Home: React.FC = () => {
               <StatusDot state={card.status.state} />
             </div>
             <p className="text-xs text-neutral-500 flex-1">{card.desc}</p>
+            <UptimeDisplay startedAt={card.status.startedAt} />
             <motion.button
               onClick={card.toggle}
               disabled={card.status.state === 'starting' || card.status.state === 'stopping'}
