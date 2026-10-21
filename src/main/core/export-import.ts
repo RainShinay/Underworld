@@ -1,6 +1,6 @@
 import { dialog, BrowserWindow } from 'electron'
 import { readFile, writeFile } from 'fs/promises'
-import { appConfigPath, logDir } from '../utils/dirs'
+import { logDir } from '../utils/dirs'
 import { getAppConfig, patchAppConfig } from '../config'
 import { appLog } from '../utils/app-logger'
 import { join } from 'path'

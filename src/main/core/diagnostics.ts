@@ -1,7 +1,6 @@
 import { execSync } from 'child_process'
 import { existsSync } from 'fs'
 import { tgwsBinaryPath, zapretBinaryPath, warpBinaryPath } from '../utils/dirs'
-import { getAppConfig } from '../config'
 import { appLog } from '../utils/app-logger'
 
 export interface DiagResult {
