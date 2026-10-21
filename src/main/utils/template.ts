@@ -1,0 +1,56 @@
+import { randomBytes } from 'crypto'
+
+export const CONFIG_VERSION = 1
+
+export const defaultConfig: AppConfig = {
+  configVersion: CONFIG_VERSION,
+  appTheme: 'dark',
+  disableTray: false,
+  autoLaunch: false,
+  silentStart: false,
+  language: 'ru-RU',
+  autoCheckUpdate: true,
+  maxLogDays: 7,
+  disableGPU: false,
+  tgws: {
+    enabled: false,
+    autoStart: false,
+    host: '127.0.0.1',
+    port: 1443,
+    secret: randomBytes(16).toString('hex'),
+    dcIp: [],
+    bufKb: 256,
+    poolSize: 4,
+    verbose: false,
+    cfproxy: true,
+    cfproxyPriority: true,
+    cfproxyUserDomain: '',
+    fakeTlsDomain: ''
+  },
+  zapret: {
+    enabled: false,
+    autoStart: false,
+    activeStrategy: undefined,
+    gameFilter: false,
+    ipsetMode: 'loaded',
+    useService: false,
+    applyHosts: false,
+    hostsDomains: []
+  },
+  warp: {
+    enabled: false,
+    autoStart: false,
+    bind: '127.0.0.1:1080',
+    endpoint: '',
+    key: '',
+    mode: 'direct',
+    country: 'AT',
+    scanRtt: '1s',
+    dns: '1.1.1.1'
+  },
+  hosts: {
+    enabled: false,
+    domains: [],
+    autoUpdate: false
+  }
+}

@@ -1,0 +1,162 @@
+import { readFile, writeFile, rename, copyFile, unlink } from 'fs/promises'
+import { appConfigPath } from '../utils/dirs'
+import { parseYaml, stringifyYaml } from '../utils/yaml'
+import { deepMerge } from '../utils/merge'
+import { defaultConfig, CONFIG_VERSION } from '../utils/template'
+import { randomBytes } from 'crypto'
+import { readFileSync, existsSync } from 'fs'
+
+let appConfig: AppConfig | undefined
+let writePromise: Promise<void> = Promise.resolve()
+
+function isValidConfig(c: unknown): c is AppConfig {
+  return !!c && typeof c === 'object' && 'appTheme' in (c as object)
+}
+
+async function safeWriteConfig(content: string): Promise<void> {
+  const configPath = appConfigPath()
+  const tmpPath = `${configPath}.tmp`
+  const backupPath = `${configPath}.backup`
+  try {
+    await writeFile(tmpPath, content, 'utf-8')
+    if (existsSync(configPath)) {
+      await copyFile(configPath, backupPath)
+      if (process.platform === 'win32') {
+        await unlink(configPath)
+      }
+    }
+    if (existsSync(tmpPath)) {
+      await rename(tmpPath, configPath)
+    }
+  } catch (e) {
+    if (existsSync(tmpPath)) {
+      try { await unlink(tmpPath) } catch { /* noop */ }
+    }
+    throw e
+  }
+}
+
+export async function getAppConfig(force = false): Promise<AppConfig> {
+  if (force || !appConfig) {
+    try {
+      const data = await readFile(appConfigPath(), 'utf-8')
+      const parsed = parseYaml<AppConfig>(data)
+      if (!parsed || !isValidConfig(parsed)) {
+        const backup = await readFile(`${appConfigPath()}.backup`, 'utf-8')
+        appConfig = parseYaml<AppConfig>(backup)
+      } else {
+        appConfig = parsed
+      }
+    } catch {
+      appConfig = defaultConfig
+    }
+  }
+  if (!appConfig || typeof appConfig !== 'object') appConfig = defaultConfig
+
+  const persistedVersion: number = typeof appConfig.configVersion === 'number'
+    ? appConfig.configVersion
+    : 0
+
+  const persistedBuildId = typeof appConfig.lastBuildId === 'string'
+    ? appConfig.lastBuildId
+    : ''
+
+  appConfig = deepMerge(defaultConfig, appConfig) as AppConfig
+
+  if ((appConfig.appTheme as string) !== 'light' && (appConfig.appTheme as string) !== 'dark') {
+    appConfig = { ...appConfig, appTheme: 'dark' }
+  }
+
+  // Per-build reset
+  if (persistedBuildId !== __BUILD_ID__) {
+    appConfig = {
+      ...appConfig,
+      lastBuildId: __BUILD_ID__,
+      autoLaunch: false,
+      silentStart: false,
+      disableTray: false,
+      tgws: {
+        ...(appConfig.tgws ?? defaultConfig.tgws!),
+        enabled: false,
+        autoStart: false,
+        secret: randomBytes(16).toString('hex')
+      },
+      zapret: {
+        ...(appConfig.zapret ?? defaultConfig.zapret!),
+        enabled: false,
+        autoStart: false,
+        activeStrategy: undefined
+      },
+      warp: {
+        ...(appConfig.warp ?? defaultConfig.warp!),
+        enabled: false,
+        autoStart: false
+      },
+      hosts: {
+        ...(appConfig.hosts ?? defaultConfig.hosts!),
+        enabled: false
+      }
+    }
+    try {
+      await safeWriteConfig(stringifyYaml(appConfig))
+    } catch { /* noop */ }
+  }
+
+  // Config version migration
+  if (persistedVersion < CONFIG_VERSION) {
+    appConfig = {
+      ...appConfig,
+      configVersion: CONFIG_VERSION,
+      autoLaunch: false,
+      silentStart: false,
+      disableTray: false,
+      tgws: {
+        ...(appConfig.tgws ?? defaultConfig.tgws!),
+        enabled: false,
+        autoStart: false,
+        secret: randomBytes(16).toString('hex')
+      },
+      zapret: {
+        ...(appConfig.zapret ?? defaultConfig.zapret!),
+        enabled: false,
+        autoStart: false,
+        activeStrategy: undefined
+      },
+      warp: {
+        ...(appConfig.warp ?? defaultConfig.warp!),
+        enabled: false,
+        autoStart: false
+      },
+      hosts: {
+        ...(appConfig.hosts ?? defaultConfig.hosts!),
+        enabled: false
+      }
+    }
+    try {
+      await safeWriteConfig(stringifyYaml(appConfig))
+    } catch { /* noop */ }
+  }
+
+  return appConfig
+}
+
+export async function patchAppConfig(patch: Partial<AppConfig>): Promise<void> {
+  const previous = writePromise
+  writePromise = (async () => {
+    await previous
+    appConfig = deepMerge(appConfig ?? defaultConfig, patch)
+    await safeWriteConfig(stringifyYaml(appConfig))
+  })()
+  await writePromise
+}
+
+export function getAppConfigSync(): AppConfig {
+  try {
+    const raw = readFileSync(appConfigPath(), 'utf-8')
+    const data = parseYaml<AppConfig>(raw)
+    if (data && typeof data === 'object') return deepMerge(defaultConfig, data) as AppConfig
+    return defaultConfig
+  } catch {
+    return defaultConfig
+  }
+}

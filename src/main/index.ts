@@ -1,0 +1,203 @@
+import { electronApp, is, optimizer } from '@electron-toolkit/utils'
+import { app, BrowserWindow, dialog, Menu } from 'electron'
+import windowStateKeeper from 'electron-window-state'
+import { join } from 'path'
+import { registerIpcMainHandlers } from './utils/ipc'
+import { init } from './utils/init'
+import { getAppConfig, getAppConfigSync } from './config'
+import { startTgws, stopTgws } from './core/tgws'
+import { startZapret, stopZapret } from './core/zapret'
+import { startWarp, stopWarp } from './core/warp'
+import { appLog } from './utils/app-logger'
+import { isRunningAsAdmin } from './utils/elevation'
+
+app.setName(is.dev ? 'underworld-dev' : 'underworld')
+
+export let mainWindow: BrowserWindow | null = null
+
+export function showError(title: string, message: string): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('showError', title, message)
+  } else {
+    dialog.showErrorBox(title, message)
+  }
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit()
+}
+
+process.on('uncaughtException', (err) => {
+  appLog('error', `uncaughtException: ${err.stack || err.message}`)
+})
+process.on('unhandledRejection', (reason) => {
+  const msg = reason instanceof Error ? (reason.stack || reason.message) : String(reason)
+  appLog('error', `unhandledRejection: ${msg}`)
+})
+
+app.on('second-instance', () => showMainWindow())
+
+const syncConfig = getAppConfigSync()
+if (syncConfig.disableGPU) app.disableHardwareAcceleration()
+
+const initPromise = init()
+
+app.whenReady().then(async () => {
+  electronApp.setAppUserModelId('com.underworld.app')
+  appLog('info', `Underworld запущен (v${app.getVersion()}, ${process.platform}-${process.arch})`)
+
+  if (process.platform === 'win32' && !is.dev && !(await isRunningAsAdmin())) {
+    dialog.showErrorBox(
+      'Underworld — нужны права администратора',
+      'Underworld должен быть запущен с правами администратора для работы ' +
+        'Zapret (WinDivert), WARP и модификации hosts.\n\n' +
+        'Закройте приложение и запустите его через «Запустить от имени администратора».'
+    )
+    app.quit()
+    return
+  }
+
+  try {
+    await initPromise
+    appLog('info', 'Инициализация завершена')
+  } catch (e) {
+    appLog('error', `Ошибка инициализации: ${e}`)
+    dialog.showErrorBox('Underworld init failed', `${e}`)
+    app.quit()
+    return
+  }
+
+  app.on('browser-window-created', (_, window) => {
+    optimizer.watchWindowShortcuts(window)
+  })
+
+  registerIpcMainHandlers()
+  const appConfig = await getAppConfig()
+
+  if (appConfig.tgws?.autoStart) {
+    appLog('info', 'Автозапуск TG WS Proxy')
+    startTgws().catch((e) => appLog('error', `Автозапуск TG WS: ${e}`))
+  }
+  if (appConfig.zapret?.autoStart) {
+    appLog('info', 'Автозапуск Zapret')
+    startZapret().catch((e) => appLog('error', `Автозапуск Zapret: ${e}`))
+  }
+  if (appConfig.warp?.autoStart) {
+    appLog('info', 'Автозапуск WARP')
+    startWarp().catch((e) => appLog('error', `Автозапуск WARP: ${e}`))
+  }
+
+  await createWindow(appConfig)
+
+  app.on('activate', () => {
+    showMainWindow()
+  })
+})
+
+app.on('window-all-closed', () => {
+  app.quit()
+})
+
+let cleanupRan = false
+let isQuitting = false
+
+function syncKillChildren(): void {
+  if (process.platform !== 'win32') return
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { spawnSync } = require('child_process') as typeof import('child_process')
+    const opts = { windowsHide: true, timeout: 2000 } as const
+    spawnSync('taskkill.exe', ['/F', '/IM', 'TgWsProxy_windows_7_64bit.exe', '/T'], opts)
+    spawnSync('taskkill.exe', ['/F', '/IM', 'TgWsProxy_windows.exe', '/T'], opts)
+    spawnSync('taskkill.exe', ['/F', '/IM', 'winws.exe', '/T'], opts)
+    spawnSync('taskkill.exe', ['/F', '/IM', 'warp-plus.exe', '/T'], opts)
+    for (const svc of ['WinDivert', 'windivert', 'WinDivert64', 'windivert64']) {
+      spawnSync('sc.exe', ['stop', svc], opts)
+    }
+  } catch { /* noop */ }
+}
+
+async function cleanupServices(): Promise<void> {
+  if (cleanupRan) return
+  cleanupRan = true
+  await Promise.race([
+    Promise.all([stopTgws(), stopZapret(), stopWarp()]).catch(() => void 0),
+    new Promise<void>((r) => setTimeout(r, 3000))
+  ])
+  syncKillChildren()
+}
+
+app.on('before-quit', async (e) => {
+  isQuitting = true
+  if (cleanupRan) return
+  appLog('info', 'Выход из приложения, остановка всех сервисов…')
+  e.preventDefault()
+  await cleanupServices()
+  app.exit(0)
+})
+
+process.on('exit', () => syncKillChildren())
+process.on('SIGINT', () => { syncKillChildren(); process.exit(0) })
+process.on('SIGTERM', () => { syncKillChildren(); process.exit(0) })
+
+export async function createWindow(appConfig?: AppConfig): Promise<void> {
+  const config = appConfig ?? (await getAppConfig())
+
+  const mainWindowState = windowStateKeeper({
+    defaultWidth: 1000,
+    defaultHeight: 720,
+    file: 'window-state.json'
+  })
+
+  Menu.setApplicationMenu(null)
+
+  mainWindow = new BrowserWindow({
+    minWidth: 860,
+    minHeight: 600,
+    width: mainWindowState.width,
+    height: mainWindowState.height,
+    x: mainWindowState.x,
+    y: mainWindowState.y,
+    show: false,
+    frame: false,
+    fullscreenable: false,
+    titleBarStyle: 'hidden',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      spellcheck: false,
+      sandbox: false
+    }
+  })
+  mainWindowState.manage(mainWindow)
+
+  mainWindow.on('ready-to-show', () => {
+    mainWindow?.show()
+    mainWindow?.focus()
+  })
+
+  mainWindow.on('close', (e) => {
+    if (!isQuitting && !config.disableTray) {
+      e.preventDefault()
+      mainWindow?.hide()
+    }
+  })
+
+  mainWindow.webContents.setWindowOpenHandler(() => {
+    return { action: 'deny' }
+  })
+
+  if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
+    mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
+  } else {
+    mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+  }
+}
+
+export function showMainWindow(): void {
+  if (mainWindow) {
+    if (mainWindow.isMinimized()) mainWindow.restore()
+    mainWindow.show()
+    mainWindow.focus()
+  }
+}

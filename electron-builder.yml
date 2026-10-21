@@ -1,0 +1,38 @@
+appId: com.underworld.app
+productName: Underworld
+electronLanguages:
+  - en-US
+  - ru
+directories:
+  buildResources: build
+files:
+  - '!**/.vscode/*'
+  - '!src/*'
+  - '!scripts/*'
+  - '!electron.vite.config.{js,ts,mjs,cjs}'
+  - '!{.eslintignore,.eslintrc.cjs,.prettierignore,.prettierrc.yaml,CHANGELOG.md,README.md}'
+  - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
+  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+extraResources:
+  - from: './resources/'
+    to: ''
+    filter:
+      - '**/*'
+      - '!**/.git/**'
+      - '!**/README.md'
+      - '!**/LICENSE.txt'
+win:
+  target:
+    - nsis
+    - 7z
+  artifactName: ${productName}_${arch}-portable.${ext}
+  requestedExecutionLevel: requireAdministrator
+nsis:
+  artifactName: ${productName}_${arch}.${ext}
+  uninstallDisplayName: ${productName}
+  allowToChangeInstallationDirectory: true
+  oneClick: false
+  perMachine: true
+  createDesktopShortcut: true
+npmRebuild: true
+publish: []
