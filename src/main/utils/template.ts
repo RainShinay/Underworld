@@ -5,6 +5,14 @@ export const CONFIG_VERSION = 1
 export const defaultConfig: AppConfig = {
   configVersion: CONFIG_VERSION,
   appTheme: 'dark',
+  background: {
+    type: 'gradient',
+    gradientFrom: '#0a0a0a',
+    gradientTo: '#1a1a2e',
+    opacity: 1,
+    glassmorphism: true,
+    glassOpacity: 0.6
+  },
   disableTray: false,
   autoLaunch: false,
   silentStart: false,

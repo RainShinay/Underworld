@@ -49,9 +49,9 @@ const HostsPage: React.FC = () => {
       <h1 className="text-xl font-bold mb-1">Генератор Hosts</h1>
       <p className="text-neutral-400 text-sm mb-6">Управление системным файлом hosts</p>
 
-      <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-6 mb-4">
+      <div className="glass rounded-xl p-6 mb-4">
         <div className="flex items-center gap-3 mb-4">
-          <span className={`w-3 h-3 rounded-full ${status.active ? 'bg-green-500' : 'bg-neutral-600'}`} />
+          <span className={`w-3 h-3 rounded-full ${status.active ? 'bg-green-500 animate-pulse-glow' : 'bg-neutral-600'}`} />
           <span className="text-sm">
             {status.active ? `Активно (${status.entries.length} записей)` : 'Не активно'}
           </span>
@@ -89,7 +89,7 @@ const HostsPage: React.FC = () => {
       </div>
 
       {status.entries.length > 0 && (
-        <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-6">
+        <div className="glass rounded-xl p-6">
           <h3 className="text-sm font-semibold mb-3">Текущие записи</h3>
           <div className="space-y-1 max-h-40 overflow-y-auto">
             {status.entries.map((e, i) => (

@@ -1,4 +1,5 @@
 import React from 'react'
+import { motion } from 'framer-motion'
 import { useTgwsStore } from '@renderer/store/tgws-store'
 import { useZapretStore } from '@renderer/store/zapret-store'
 import { useWarpStore } from '@renderer/store/warp-store'
@@ -10,7 +11,29 @@ function StatusDot({ state }: { state: string }): React.ReactElement {
     state === 'running' ? 'bg-green-500' :
     state === 'starting' || state === 'stopping' ? 'bg-yellow-500' :
     state === 'error' ? 'bg-red-500' : 'bg-neutral-600'
-  return <span className={`inline-block w-2.5 h-2.5 rounded-full ${color}`} />
+  const glow =
+    state === 'running' ? 'shadow-[0_0_8px_rgba(34,197,94,0.6)]' :
+    state === 'error' ? 'shadow-[0_0_8px_rgba(239,68,68,0.6)]' : ''
+  return (
+    <motion.span
+      className={`inline-block w-2.5 h-2.5 rounded-full ${color} ${glow}`}
+      animate={state === 'running' ? { scale: [1, 1.2, 1] } : {}}
+      transition={state === 'running' ? { duration: 2, repeat: Infinity } : {}}
+    />
+  )
+}
+
+const containerVariants = {
+  hidden: { opacity: 0 },
+  show: {
+    opacity: 1,
+    transition: { staggerChildren: 0.1 }
+  }
+}
+
+const cardVariants = {
+  hidden: { opacity: 0, y: 20 },
+  show: { opacity: 1, y: 0 }
 }
 
 const Home: React.FC = () => {
@@ -47,36 +70,59 @@ const Home: React.FC = () => {
 
   return (
     <div className="p-8 max-w-4xl mx-auto">
-      <h1 className="text-2xl font-bold mb-2">Underworld</h1>
-      <p className="text-neutral-400 mb-8">Единый инструмент обхода блокировок</p>
+      <motion.h1
+        className="text-2xl font-bold mb-2"
+        initial={{ opacity: 0, y: -10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+      >
+        Underworld
+      </motion.h1>
+      <motion.p
+        className="text-neutral-400 mb-8"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ delay: 0.15, duration: 0.4 }}
+      >
+        Единый инструмент обхода блокировок
+      </motion.p>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <motion.div
+        className="grid grid-cols-1 md:grid-cols-3 gap-4"
+        variants={containerVariants}
+        initial="hidden"
+        animate="show"
+      >
         {cards.map((card) => (
-          <div
+          <motion.div
             key={card.name}
-            className="bg-neutral-900 border border-neutral-800 rounded-xl p-5 flex flex-col gap-3"
+            variants={cardVariants}
+            whileHover={{ scale: 1.02, y: -2 }}
+            transition={{ type: 'spring', stiffness: 300, damping: 20 }}
+            className="glass rounded-xl p-5 flex flex-col gap-3"
           >
             <div className="flex items-center justify-between">
               <span className="font-semibold text-sm">{card.name}</span>
               <StatusDot state={card.status.state} />
             </div>
             <p className="text-xs text-neutral-500 flex-1">{card.desc}</p>
-            <button
+            <motion.button
               onClick={card.toggle}
               disabled={card.status.state === 'starting' || card.status.state === 'stopping'}
+              whileTap={{ scale: 0.97 }}
               className={`w-full py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
                 card.status.state === 'running'
-                  ? 'bg-red-600 hover:bg-red-700 text-white'
-                  : 'bg-white hover:bg-neutral-200 text-black'
+                  ? 'bg-red-600 hover:bg-red-700 text-white shadow-lg shadow-red-600/20'
+                  : 'bg-white hover:bg-neutral-200 text-black shadow-lg shadow-white/10'
               } disabled:opacity-50`}
             >
               {card.status.state === 'running' ? 'Остановить' :
                card.status.state === 'starting' ? 'Запуск…' :
                card.status.state === 'stopping' ? 'Остановка…' : 'Запустить'}
-            </button>
-          </div>
+            </motion.button>
+          </motion.div>
         ))}
-      </div>
+      </motion.div>
     </div>
   )
 }

@@ -1,9 +1,21 @@
+interface BackgroundConfig {
+  type: 'solid' | 'gradient' | 'image'
+  color?: string
+  gradientFrom?: string
+  gradientTo?: string
+  imageUrl?: string
+  opacity?: number
+  glassmorphism?: boolean
+  glassOpacity?: number
+}
+
 interface AppConfig {
   configVersion?: number
   lastBuildId?: string
 
   // Appearance & locale
   appTheme: AppTheme
+  background?: BackgroundConfig
   disableTray?: boolean
   autoLaunch?: boolean
   silentStart?: boolean

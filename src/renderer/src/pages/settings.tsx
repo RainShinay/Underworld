@@ -24,7 +24,7 @@ const SettingsPage: React.FC = () => {
       <p className="text-neutral-400 text-sm mb-6">Underworld v{version}</p>
 
       <div className="space-y-4">
-        <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-6">
+        <div className="glass rounded-xl p-6">
           <h3 className="text-sm font-semibold mb-4">Общие</h3>
           <div className="space-y-3">
             <label className="flex items-center justify-between">
@@ -48,7 +48,7 @@ const SettingsPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-6">
+        <div className="glass rounded-xl p-6">
           <h3 className="text-sm font-semibold mb-4">Приложение</h3>
           <div className="flex gap-3">
             <button
