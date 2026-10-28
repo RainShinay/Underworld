@@ -48,7 +48,7 @@ const HostsPage: React.FC = () => {
   }
 
   return (
-    <div className="p-8 max-w-3xl mx-auto min-h-[calc(100vh-2rem)] flex flex-col justify-center gap-4">
+    <div className="p-8 max-w-3xl mx-auto min-h-[calc(100vh-2rem)] flex flex-col gap-4 my-auto">
       <PageHeader
         icon={<FileText size={26} />}
         accent="violet"

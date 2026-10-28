@@ -405,8 +405,12 @@ const SettingsPage: React.FC = () => {
   }
 
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="max-w-6xl mx-auto px-8 py-8 min-h-full flex flex-col justify-center gap-4">
+    // Без вложенного скроллера: прокруткой занимается общий контейнер App.tsx.
+    // `my-auto` вместо `justify-center` — контент центрируется, пока он короче
+    // вьюпорта, но при переполнении верхняя часть остаётся доступной
+    // (justify-center в flex-колонке обрезает верх и вызывает скачки).
+    <div className="min-h-full flex flex-col">
+      <div className="max-w-6xl w-full mx-auto px-8 py-8 my-auto flex flex-col gap-4">
         <PageHeader
           icon={<Settings2 size={26} />}
           accent="white"

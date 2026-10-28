@@ -25,7 +25,7 @@ const TgwsPage: React.FC = () => {
     <div className="p-8 max-w-3xl mx-auto min-h-[calc(100vh-2rem)] flex flex-col gap-4">
       <PageTopBar to="/home" state={status.state} />
 
-      <div className="flex-1 flex flex-col justify-center gap-4">
+      <div className="flex-1 flex flex-col gap-4 my-auto">
         <PageHeader
           icon={<MessageCircle size={26} />}
           accent="cyan"
