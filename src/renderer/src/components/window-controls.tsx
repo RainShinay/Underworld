@@ -28,7 +28,7 @@ const WindowControls: React.FC = () => {
       </button>
       <button
         onClick={close}
-        className="w-11 h-8 flex items-center justify-center hover:bg-red-600 transition-colors"
+        className="w-11 h-8 flex items-center justify-center hover:bg-white/20 transition-colors"
       >
         <X size={14} />
       </button>

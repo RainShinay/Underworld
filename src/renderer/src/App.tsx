@@ -6,6 +6,7 @@ import routes from '@renderer/routes'
 import AppSidebar from '@renderer/components/app-sidebar'
 import WindowControls from '@renderer/components/window-controls'
 import BackgroundLayer from '@renderer/components/background-layer'
+import { getAppConfig } from '@renderer/utils/ipc'
 import { attachTgwsStore } from '@renderer/store/tgws-store'
 import { attachZapretStore } from '@renderer/store/zapret-store'
 import { attachWarpStore } from '@renderer/store/warp-store'
@@ -56,6 +57,23 @@ const App: React.FC = () => {
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [navigate])
+
+  // UI scale from config -> CSS variable on <html>
+  useEffect(() => {
+    const apply = (cfg: AppConfig): void => {
+      document.documentElement.style.setProperty('--ui-scale', String(cfg.uiScale ?? 1))
+    }
+    getAppConfig()
+      .then(apply)
+      .catch(() => void 0)
+    const listener = (_e: unknown, cfg: AppConfig): void => {
+      if (cfg) apply(cfg)
+    }
+    window.electron.ipcRenderer.on('config:updated', listener)
+    return () => {
+      window.electron.ipcRenderer.removeListener('config:updated', listener)
+    }
+  }, [])
 
   useEffect(() => {
     const handleShowError = (_e: unknown, title: string, message: string): void => {

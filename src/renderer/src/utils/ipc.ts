@@ -67,6 +67,28 @@ export const hostsRestore = (): Promise<void> => invoke('hosts:restore')
 export const hostsGenerate = (domains: string[], ip?: string): Promise<string[]> =>
   invoke('hosts:generate', domains, ip)
 
+// ---- Strategy Tester
+export const zapretRunTests = (): Promise<StrategyTestReport> => invoke('zapret:runTests')
+export const zapretGetTestResults = (): Promise<StrategyTestReport | null> => invoke('zapret:getTestResults')
+export const zapretIsTestRunning = (): Promise<boolean> => invoke('zapret:isTestRunning')
+
+// ---- IP List Manager
+export const zapretGetCuratedSets = (): Promise<CuratedIpSet[]> => invoke('zapret:getCuratedSets')
+export const zapretGetIpListSnapshot = (): Promise<IpListSnapshot> => invoke('zapret:getIpListSnapshot')
+export const zapretApplyIpListPatch = (patch: IpListPatch): Promise<IpListSnapshot> => invoke('zapret:applyIpListPatch', patch)
+export const zapretClearIpList = (): Promise<IpListSnapshot> => invoke('zapret:clearIpList')
+export const zapretRestoreIpListBackup = (): Promise<IpListSnapshot> => invoke('zapret:restoreIpListBackup')
+
+// ---- Service Profiles
+export const zapretGetServiceProfiles = (): Promise<ServiceProfile[]> => invoke('zapret:getServiceProfiles')
+export const zapretGetServiceProfile = (id: ServiceProfileId): Promise<ServiceProfile | undefined> => invoke('zapret:getServiceProfile', id)
+export const zapretGetDomainsForProfiles = (ids: ServiceProfileId[]): Promise<string[]> => invoke('zapret:getDomainsForProfiles', ids)
+export const zapretGetIpRangesForProfiles = (ids: ServiceProfileId[]): Promise<string[]> => invoke('zapret:getIpRangesForProfiles', ids)
+export const zapretCheckServiceHealth = (ids?: ServiceProfileId[]): Promise<ServiceHealthResult[]> => invoke('zapret:checkServiceHealth', ids)
+
+// ---- Elevation
+export const isAdmin = (): Promise<boolean> => invoke('app:isAdmin')
+
 // ---- Diagnostics
 export const runDiagnostics = (): Promise<DiagnosticsReport> => invoke('diagnostics:run')
 

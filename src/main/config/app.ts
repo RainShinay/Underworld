@@ -107,6 +107,10 @@ export async function getAppConfig(force = false): Promise<AppConfig> {
     appConfig = {
       ...appConfig,
       configVersion: CONFIG_VERSION,
+      background: {
+        ...(appConfig.background ?? defaultConfig.background!),
+        type: 'animated'
+      },
       autoLaunch: false,
       silentStart: false,
       disableTray: false,

@@ -48,6 +48,11 @@ import { runDiagnostics } from '../core/diagnostics'
 import { exportConfig, importConfig, exportLogs } from '../core/export-import'
 import { setAutoLaunch, getAutoLaunchEnabled } from '../core/autolaunch'
 import { notify } from '../core/notifications'
+import { runStrategyTests, getStrategyTestResults, isStrategyTestRunning } from '../core/zapret-tester'
+import { getCuratedIpSets, getIpListSnapshot, applyIpListPatch, clearIpList, restoreIpListBackup } from '../core/zapret-iplist'
+import { getServiceProfiles, getServiceProfileById, getDomainsForProfiles, getIpRangesForProfiles } from '../core/service-profiles'
+import { checkServiceHealth } from '../core/service-healthcheck'
+import { isRunningAsAdmin } from './elevation'
 
 type Handler = (...args: unknown[]) => Promise<unknown> | unknown
 
@@ -119,6 +124,28 @@ export function registerIpcMainHandlers(): void {
   ipcMain.handle('hosts:generate', h((domains, ip) =>
     generateHostsEntries(domains as string[], ip as string | undefined)
   ))
+
+  // ---- Strategy Tester ----------------------------------------------------------------
+  ipcMain.handle('zapret:runTests', h(() => runStrategyTests()))
+  ipcMain.handle('zapret:getTestResults', h(() => getStrategyTestResults()))
+  ipcMain.handle('zapret:isTestRunning', h(() => isStrategyTestRunning()))
+
+  // ---- IP List Manager ----------------------------------------------------------------
+  ipcMain.handle('zapret:getCuratedSets', h(() => getCuratedIpSets()))
+  ipcMain.handle('zapret:getIpListSnapshot', h(() => getIpListSnapshot()))
+  ipcMain.handle('zapret:applyIpListPatch', h((patch) => applyIpListPatch(patch as Parameters<typeof applyIpListPatch>[0])))
+  ipcMain.handle('zapret:clearIpList', h(() => clearIpList()))
+  ipcMain.handle('zapret:restoreIpListBackup', h(() => restoreIpListBackup()))
+
+  // ---- Service Profiles ------------------------------------------------------------------
+  ipcMain.handle('zapret:getServiceProfiles', h(() => getServiceProfiles()))
+  ipcMain.handle('zapret:getServiceProfile', h((id) => getServiceProfileById(id as ServiceProfileId)))
+  ipcMain.handle('zapret:getDomainsForProfiles', h((ids) => getDomainsForProfiles(ids as ServiceProfileId[])))
+  ipcMain.handle('zapret:getIpRangesForProfiles', h((ids) => getIpRangesForProfiles(ids as ServiceProfileId[])))
+  ipcMain.handle('zapret:checkServiceHealth', h((ids) => checkServiceHealth(ids as ServiceProfileId[] | undefined)))
+
+  // ---- Elevation -----------------------------------------------------------------------
+  ipcMain.handle('app:isAdmin', h(() => isRunningAsAdmin()))
 
   // ---- Diagnostics ---------------------------------------------------------------
   ipcMain.handle('diagnostics:run', h(() => runDiagnostics()))

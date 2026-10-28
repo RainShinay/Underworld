@@ -1,14 +1,14 @@
 import { randomBytes } from 'crypto'
 
-export const CONFIG_VERSION = 1
+export const CONFIG_VERSION = 2
 
 export const defaultConfig: AppConfig = {
   configVersion: CONFIG_VERSION,
   appTheme: 'dark',
   background: {
-    type: 'gradient',
+    type: 'animated',
     gradientFrom: '#0a0a0a',
-    gradientTo: '#1a1a2e',
+    gradientTo: '#161616',
     opacity: 1,
     glassmorphism: true,
     glassOpacity: 0.6
@@ -17,6 +17,7 @@ export const defaultConfig: AppConfig = {
   autoLaunch: false,
   silentStart: false,
   language: 'ru-RU',
+  uiScale: 1,
   autoCheckUpdate: true,
   maxLogDays: 7,
   disableGPU: false,
