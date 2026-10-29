@@ -58,6 +58,15 @@ const CATEGORIES: CatDef[] = [
   ] }
 ]
 
+// Категории группируются в строки по две. Плитки живут в сетке 2xN, а раскрытый
+// список настроек выезжает отдельной полосой под своей строкой — раньше он был
+// элементом той же grid-колонки с col-span-2, и CSS Grid уносил его в новую
+// строку, оставляя «дыру» и сдвигая соседние плитки.
+const CATEGORY_ROWS: CatDef[][] = Array.from(
+  { length: Math.ceil(CATEGORIES.length / 2) },
+  (_, i) => CATEGORIES.slice(i * 2, i * 2 + 2)
+)
+
 function DiagStatusIcon({ status }: { status: 'ok' | 'warn' | 'fail' }): React.ReactElement {
   if (status === 'ok') return <span className="w-2.5 h-2.5 rounded-full bg-white inline-block shrink-0" />
   if (status === 'warn') return <span className="w-2.5 h-2.5 rounded-full bg-neutral-500 inline-block shrink-0" />
@@ -129,6 +138,18 @@ const SettingsPage: React.FC = () => {
     getAppVersion().then(setVersion).catch(() => void 0)
     hostsStatus().then(setHostsState).catch(() => void 0)
   }, [])
+
+  // При открытии категории сразу показываем её первую настройку справа.
+  // Без этого правая панель остаётся пустой и выглядит как сломанная вёрстка.
+  useEffect(() => {
+    if (!openCat) return
+    const cat = CATEGORIES.find((c) => c.key === openCat)
+    if (!cat) return
+    if (selected && selected.cat === cat.key) return
+    const first = cat.items[0]
+    if (!first) return
+    setSelected({ cat: cat.key, item: first.key })
+  }, [openCat, selected])
 
   const handleToggle = async (key: keyof AppConfig, value: boolean): Promise<void> => {
     try {
@@ -419,38 +440,48 @@ const SettingsPage: React.FC = () => {
         />
 
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] gap-6 items-start">
-          <div className="grid grid-cols-2 gap-3 auto-rows-min">
-            {CATEGORIES.map((cat) => {
-              const Icon = cat.icon
-              const open = openCat === cat.key
+          <div className="flex flex-col gap-3">
+            {CATEGORY_ROWS.map((row, rowIdx) => {
+              const openInRow = row.find((c) => c.key === openCat) ?? null
               return (
-                <React.Fragment key={cat.key}>
-                  <button
-                    onClick={() => setOpenCat(open ? null : cat.key)}
-                    className={`aspect-square w-full flex flex-col items-center justify-center gap-2 rounded-2xl border p-3 transition-all duration-200 cursor-pointer neon neon-sm ${
-                      open ? 'bg-white/[0.08] border-white/25 neon-strong' : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.06]'
-                    }`}
-                  >
-                    <Icon className="ui-icon-lg shrink-0 text-neutral-200" strokeWidth={1.5} />
-                    <span className="text-xs font-medium text-neutral-200 text-center leading-tight">{cat.title}</span>
-                    <ChevronDown className={`ui-icon shrink-0 text-neutral-500 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
-                  </button>
+                <div key={`row-${rowIdx}`} className="flex flex-col gap-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    {row.map((cat) => {
+                      const Icon = cat.icon
+                      const open = openCat === cat.key
+                      return (
+                        <button
+                          key={cat.key}
+                          onClick={() => setOpenCat(open ? null : cat.key)}
+                          className={`aspect-square w-full flex flex-col items-center justify-center gap-2 rounded-2xl border p-3 transition-all duration-200 cursor-pointer neon neon-sm ${
+                            open ? 'bg-white/[0.08] border-white/25 neon-strong' : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.06]'
+                          }`}
+                        >
+                          <Icon className="ui-icon-lg shrink-0 text-neutral-200" strokeWidth={1.5} />
+                          <span className="text-xs font-medium text-neutral-200 text-center leading-tight">{cat.title}</span>
+                          <ChevronDown className={`ui-icon shrink-0 text-neutral-500 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+                        </button>
+                      )
+                    })}
+                  </div>
+
                   <AnimatePresence initial={false}>
-                    {open && (
+                    {openInRow && (
                       <motion.div
+                        key={openInRow.key}
                         initial={{ height: 0, opacity: 0 }}
                         animate={{ height: 'auto', opacity: 1 }}
                         exit={{ height: 0, opacity: 0 }}
                         transition={{ duration: 0.2 }}
-                        className="col-span-2 overflow-hidden"
+                        className="overflow-hidden"
                       >
-                        <div className="mt-2 rounded-xl border border-white/10 bg-white/[0.03] p-1.5 grid grid-cols-2 gap-1">
-                          {cat.items.map((it) => (
+                        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-1.5 grid grid-cols-2 gap-1">
+                          {openInRow.items.map((it) => (
                             <button
                               key={it.key}
-                              onClick={() => setSelected({ cat: cat.key, item: it.key })}
+                              onClick={() => setSelected({ cat: openInRow.key, item: it.key })}
                               className={`w-full text-left px-2.5 py-2 rounded-lg text-xs transition-colors cursor-pointer truncate ${
-                                selected?.cat === cat.key && selected?.item === it.key
+                                selected?.cat === openInRow.key && selected?.item === it.key
                                   ? 'bg-white/10 text-white'
                                   : 'text-neutral-400 hover:bg-white/5 hover:text-neutral-200'
                               }`}
@@ -462,14 +493,12 @@ const SettingsPage: React.FC = () => {
                       </motion.div>
                     )}
                   </AnimatePresence>
-                </React.Fragment>
+                </div>
               )
             })}
           </div>
 
-          <motion.div
-            layout
-            transition={{ layout: { duration: 0.25, ease: 'easeInOut' } }}
+          <div
             className="glass rounded-2xl p-6 h-fit w-full overflow-hidden"
           >
             {selected ? (
@@ -494,7 +523,7 @@ const SettingsPage: React.FC = () => {
                 </p>
               </div>
             )}
-          </motion.div>
+          </div>
         </div>
       </div>
     </div>
