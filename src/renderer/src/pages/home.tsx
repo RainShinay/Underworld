@@ -6,7 +6,7 @@ import { useZapretStore } from '@renderer/store/zapret-store'
 import { useWarpStore } from '@renderer/store/warp-store'
 import { tgwsStart, tgwsStop, zapretStart, zapretStop, warpStart, warpStop } from '@renderer/utils/ipc'
 import { toast } from 'sonner'
-import { MessageCircle, Shield, Globe, Settings2, Play, Square, ChevronUp } from 'lucide-react'
+import { MessageCircle, Shield, Globe, Settings2, Play, Square } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import ContextMenu from '@renderer/components/context-menu'
 import type { ContextMenuItem } from '@renderer/components/context-menu'
@@ -40,49 +40,31 @@ interface ServiceCircleProps {
   onContextMenu: (e: React.MouseEvent, svc: Service) => void
 }
 
-/** Кружок сервиса: иконка, анимация волн и стрелка с кнопкой «Конфигурация». */
+/** Кружок сервиса: иконка, анимация волн и кнопка «Конфигурация» под кружком. */
 const ServiceCircle: React.FC<ServiceCircleProps> = ({ svc, index, onContextMenu }) => {
   const navigate = useNavigate()
   const Icon = svc.icon
   const running = svc.state === 'running'
   const busy = svc.state === 'starting' || svc.state === 'stopping'
   const [hovered, setHovered] = useState(false)
-  const [expanded, setExpanded] = useState(false)
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, delay: 0.15 + index * 0.1 }}
-      className="flex flex-col items-center gap-4"
+      className="flex flex-col items-center"
     >
       <div
         className="relative flex flex-col items-center"
         onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => {
-          setHovered(false)
-          setExpanded(false)
-        }}
+        onMouseLeave={() => setHovered(false)}
       >
-        {/* Стрелочка: выезжает из кружка при наведении и открывает кнопку «Конфигурация» */}
-        <AnimatePresence>
-          {hovered && !expanded && (
-            <motion.button
-              type="button"
-              key="arrow"
-              initial={{ opacity: 0, y: 8, scale: 0.5 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8, scale: 0.5 }}
-              transition={{ duration: 0.18, ease: 'easeOut' }}
-              onClick={() => setExpanded(true)}
-              title="Конфигурация"
-              className="svc-arrow absolute -top-3 z-20 w-7 h-7 flex items-center justify-center rounded-full bg-white/10 border border-white/20 cursor-pointer"
-            >
-              <ChevronUp size={14} className="text-white" />
-            </motion.button>
-          )}
-        </AnimatePresence>
-
+        {/* Невидимый «мост» между кружком и кнопкой, чтобы курсор не терял наведение */}
+        <span
+          aria-hidden
+          className="absolute left-1/2 top-full h-10 w-32 -translate-x-1/2"
+        />
         <motion.button
           type="button"
           whileHover={{ scale: 1.06 }}
@@ -106,18 +88,19 @@ const ServiceCircle: React.FC<ServiceCircleProps> = ({ svc, index, onContextMenu
           {svc.customIcon ?? <Icon size={42} className={svc.color} />}
         </motion.button>
 
-        {/* Кнопка «Конфигурация»: открывается стрелочкой и ведёт на страницу сервиса */}
+        {/* Кнопка «Конфигурация»: плавно выезжает снизу под кружком при наведении */}
         <AnimatePresence>
-          {expanded && (
+          {hovered && (
             <motion.button
               type="button"
               key="config"
-              initial={{ opacity: 0, y: -6, scale: 0.9 }}
+              initial={{ opacity: 0, y: -12, scale: 0.9 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -6, scale: 0.9 }}
-              transition={{ duration: 0.2, ease: 'easeOut' }}
+              exit={{ opacity: 0, y: -12, scale: 0.9 }}
+              transition={{ duration: 0.22, ease: 'easeOut' }}
               onClick={() => navigate(svc.path)}
-              className="svc-balloon absolute -top-14 z-30 flex items-center gap-1.5 rounded-full bg-white/[0.08] border border-white/20 px-3.5 py-1.5 text-xs font-medium text-white whitespace-nowrap cursor-pointer hover:bg-white/15 transition-colors"
+              title="Конфигурация"
+              className="svc-balloon absolute -bottom-9 z-30 flex items-center gap-1.5 rounded-full bg-white/[0.08] border border-white/20 px-3 py-1 text-[11px] font-medium text-white whitespace-nowrap cursor-pointer hover:bg-white/15 transition-colors"
             >
               <Settings2 size={13} />
               Конфигурация
@@ -126,7 +109,7 @@ const ServiceCircle: React.FC<ServiceCircleProps> = ({ svc, index, onContextMenu
         </AnimatePresence>
       </div>
 
-      <div className="text-center">
+      <div className="text-center mt-14">
         <div className="font-display text-sm tracking-wider text-gradient">{svc.name}</div>
         <div className={`text-xs mt-1 ${running ? 'text-white' : 'text-neutral-500'}`}>
           {statusLabel(svc.state)}
