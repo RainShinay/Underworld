@@ -616,11 +616,14 @@ h3 {
 }
 
 /* ---- Sticky page top bar (back arrow + status pill) ----
-   `top: 2rem` keeps it right below the frameless window drag bar (h-8),
-   so the back arrow is never covered by the drag region. */
+   `top: 0` sticks it right below the frameless window drag bar (h-8).
+   The scroll container already carries the h-8 offset as `pt-8`, and
+   Chrome resolves sticky offsets against that content origin — so any
+   extra offset here would be added on top and push the bar down over
+   the page title. */
 .top-bar-sticky {
   position: sticky;
-  top: 2rem;
+  top: 0;
   z-index: 30;
   padding: 0.3rem 0.55rem;
   border-radius: 0.85rem;
