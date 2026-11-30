@@ -424,6 +424,11 @@ export const zh: Record<TKey, string> = {
   "set.ui.sidebarError": "无法保存侧边栏行为：{error}",
   "set.ui.themeHint":
     "预设会立即改变整体强调色与背景——侧边栏、主界面和工具页。",
+  "set.ui.accentFromBackground": "强调色取自背景",
+  "set.ui.accentFromBackgroundHint":
+    "背景为渐变或纯色，界面强调色会随之变化。预设现在只改变底色与文字；换回氛围背景或图片即可恢复主题强调色。",
+  "set.ui.accentPreview": "界面强调色",
+  "set.ui.accentFollowsBackground": "界面强调色会跟随背景颜色变化。",
   "set.ui.themeLive": "流光",
   "set.ui.motionAria": "动画级别",
   "set.ui.motionFull": "完整",

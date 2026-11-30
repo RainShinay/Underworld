@@ -439,6 +439,11 @@ export const en: Record<TKey, string> = {
   "set.ui.sidebarError": "Could not save sidebar behaviour: {error}",
   "set.ui.themeHint":
     "The preset changes the accent and backdrop everywhere at once — sidebar, dashboard and tool pages.",
+  "set.ui.accentFromBackground": "Accent comes from the background",
+  "set.ui.accentFromBackgroundHint":
+    "The background is a gradient or a solid colour, so the interface accent follows it. A preset now only changes surfaces and text; the theme accent returns with the atmospheric background or a picture.",
+  "set.ui.accentPreview": "Interface accent",
+  "set.ui.accentFollowsBackground": "The interface accent will follow the background colour.",
   "set.ui.themeLive": "live",
   "set.ui.motionAria": "Motion level",
   "set.ui.motionFull": "Full",

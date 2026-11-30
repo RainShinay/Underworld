@@ -2249,6 +2249,67 @@ h3 {
   0%, 100% { background-position: 0% 50%; }
   50% { background-position: 100% 50%; }
 }
+
+/* Акцент из своего фона (градиент или сплошной цвет).
+   Пресет продолжает красить поверхности и текст, но цвет акцента задаёт фон —
+   поэтому образцы пресетов приглушены: их акцент сейчас не применяется. */
+.accent-lock {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--accent-line);
+  border-radius: 0.65rem;
+  background: var(--accent-soft);
+}
+.accent-lock-dot {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent-glow);
+}
+.accent-lock strong {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-1);
+}
+.accent-lock p {
+  margin-top: 2px;
+  font-size: 0.66rem;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.accent-preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.66rem;
+  color: var(--text-3);
+}
+.accent-preview-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent-glow);
+}
+.accent-preview code {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--text-2);
+  letter-spacing: 0.02em;
+}
+:root[data-accent-source="background"] .preset-swatch i {
+  opacity: 0.45;
+  box-shadow: none;
+}
+:root[data-accent-source="background"] .preset-tile.is-active .preset-swatch i {
+  opacity: 0.7;
+}
 :root[data-motion="reduced"] .preset-swatch.is-live {
   animation: none;
   background-position: 50% 50%;

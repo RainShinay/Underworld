@@ -6,6 +6,7 @@ import { appLog } from '../utils/app-logger'
 import { mt } from '../utils/i18n'
 import { getAppConfigSync } from '../config/app'
 import { accent2ForPreset, accentForPreset } from '../../shared/theme-presets'
+import { accentForBackground } from '../../shared/background-accent'
 import { buildAccentIcon } from '../utils/accent-icon'
 import {
   closeTrayMenu,
@@ -69,10 +70,14 @@ function buildMenuState(accent: string, accent2: string): TrayMenuState {
 }
 
 function currentPalette(): { accent: string; accent2: string } {
-  const preset = getAppConfigSync().themePreset
+  const cfg = getAppConfigSync()
+  const fromBackground = accentForBackground(cfg.background)
+  if (fromBackground) {
+    return { accent: fromBackground.accent, accent2: fromBackground.accent2 }
+  }
   return {
-    accent: accentForPreset(preset),
-    accent2: accent2ForPreset(preset)
+    accent: accentForPreset(cfg.themePreset),
+    accent2: accent2ForPreset(cfg.themePreset)
   }
 }
 

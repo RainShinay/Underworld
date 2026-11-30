@@ -11,6 +11,7 @@ import { getAppConfig, patchAppConfig } from '@renderer/utils/ipc'
  */
 
 import { THEME_PRESETS, isThemePreset } from '../../../shared/theme-presets'
+import { accentForBackground, type BackgroundAccent } from '../../../shared/background-accent'
 
 export { THEME_PRESETS }
 export type { ThemePresetMeta } from '../../../shared/theme-presets'
@@ -31,6 +32,8 @@ interface AppearanceState {
   motionOverride: boolean
   /** Фактический режим: настройка, системное ограничение или ручной override. */
   reduced: boolean
+  /** Свой фон задаёт акцент: тема красит поверхности, но не акцент. */
+  accentOverride: BackgroundAccent | null
 }
 
 const NEON_VALUES: NeonStyle[] = ['off', 'line', 'duo', 'pulse']
@@ -43,8 +46,31 @@ export const useAppearanceStore = create<AppearanceState>(() => ({
   opaqueButtons: false,
   osReduced: false,
   motionOverride: false,
-  reduced: false
+  reduced: false,
+  accentOverride: null
 }))
+
+/**
+ * Акцент из своего фона перекрывает пресет темы инлайновыми переменными на
+ * <html>: селекторы data-theme их не перебивают. Фон сменился на атмосферный —
+ * переменные снимаем, и акцент снова берётся из CSS-пресета.
+ */
+const applyAccentOverride = (accent: BackgroundAccent | null): void => {
+  const root = document.documentElement
+  const vars: Record<string, string | undefined> = {
+    '--accent': accent?.accent,
+    '--accent-2': accent?.accent2,
+    '--accent-strong': accent?.strong,
+    '--accent-contrast': accent?.contrast
+  }
+  for (const [name, value] of Object.entries(vars)) {
+    if (value) root.style.setProperty(name, value)
+    else root.style.removeProperty(name)
+  }
+  if (accent) root.dataset.accentSource = 'background'
+  else delete root.dataset.accentSource
+  useAppearanceStore.setState({ accentOverride: accent })
+}
 
 /**
  * Переносит состояние в DOM. Вызывается и после загрузки конфига, и после
@@ -83,6 +109,10 @@ export const initAppearance = (): (() => void) => {
     const motion: MotionLevel = cfg?.motionLevel === 'reduced' ? 'reduced' : 'full'
     const neon: NeonStyle = isNeon(cfg?.neonStyle) ? cfg.neonStyle : 'line'
     const motionOverride = motion === 'full' && cfg?.motionOverride === true
+    // Без background в патче (частичное обновление) не сбрасываем акцент.
+    if (cfg?.background !== undefined) {
+      applyAccentOverride(accentForBackground(cfg.background))
+    }
     applyAppearance(preset, motion, neon, cfg?.opaqueButtons === true, motionOverride)
   }
 

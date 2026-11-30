@@ -110,7 +110,9 @@ export function registerIpcMainHandlers(): void {
     const result = await patchAppConfig(patch as Partial<AppConfig>)
     // Язык меняется на лету: меню трея строится в главном процессе,
     // поэтому его нужно пересобрать сразу, а не после действия с сервисом.
-    if (patch && typeof patch === 'object' && ('language' in patch || 'themePreset' in patch)) {
+    // Акцент трея зависит и от языка, и от темы, и от своего фона (градиент
+    // или цвет задают акцент сами) — его тоже пересобираем сразу.
+    if (patch && typeof patch === 'object' && ('language' in patch || 'themePreset' in patch || 'background' in patch)) {
       updateTrayMenu()
     }
     return result

@@ -295,6 +295,8 @@ const SettingsPage: React.FC = () => {
   // Пресет и уровень движения тоже читаем из стора: он же применяет их к DOM,
   // поэтому переключатель в настройках мгновенно совпадает с реальным видом.
   const themePreset = useAppearanceStore((s) => s.preset)
+  // Свой фон (градиент или сплошной цвет) перекрывает акцент темы.
+  const accentOverride = useAppearanceStore((s) => s.accentOverride)
   const motionReduced = useAppearanceStore((s) => s.reduced)
   const osReduced = useAppearanceStore((s) => s.osReduced)
   const motionOverride = useAppearanceStore((s) => s.motionOverride)
@@ -585,6 +587,15 @@ const SettingsPage: React.FC = () => {
     if (cat === 'appearance') {
       if (item === 'theme') return (
         <div className="space-y-3">
+          {accentOverride && (
+            <div className="accent-lock">
+              <span className="accent-lock-dot" aria-hidden="true" />
+              <div>
+                <strong>{t('set.ui.accentFromBackground')}</strong>
+                <p>{t('set.ui.accentFromBackgroundHint')}</p>
+              </div>
+            </div>
+          )}
           <div className="preset-grid">
             {THEME_PRESETS.map((preset) => {
               const active = themePreset === preset.id
@@ -702,17 +713,22 @@ const SettingsPage: React.FC = () => {
     }
     if (cat === 'background') {
       if (item === 'type') return (
-        <UiSelect
-          value={(config?.background?.type ?? 'animated') as BackgroundConfig['type']}
-          onChange={(v) => handleBackgroundChange({ type: v })}
-          ariaLabel={t('set.item.type')}
-          options={[
-            { value: 'animated', label: t('set.ui.bgAnimated') },
-            { value: 'solid', label: t('set.ui.bgSolid') },
-            { value: 'gradient', label: t('set.ui.bgGradient') },
-            { value: 'image', label: t('set.ui.bgImage') }
-          ]}
-        />
+        <div className="space-y-2">
+          <UiSelect
+            value={(config?.background?.type ?? 'animated') as BackgroundConfig['type']}
+            onChange={(v) => handleBackgroundChange({ type: v })}
+            ariaLabel={t('set.item.type')}
+            options={[
+              { value: 'animated', label: t('set.ui.bgAnimated') },
+              { value: 'solid', label: t('set.ui.bgSolid') },
+              { value: 'gradient', label: t('set.ui.bgGradient') },
+              { value: 'image', label: t('set.ui.bgImage') }
+            ]}
+          />
+          {accentOverride && (
+            <p className="text-xs text-[var(--text-3)]">{t('set.ui.accentFollowsBackground')}</p>
+          )}
+        </div>
       )
       if (item === 'colors') return (
         <div className="space-y-3">
@@ -755,6 +771,13 @@ const SettingsPage: React.FC = () => {
           )}
           {(config?.background?.type ?? 'animated') === 'animated' && (
             <p className="text-xs text-[var(--text-3)]">{t('set.ui.animatedNote')}</p>
+          )}
+          {accentOverride && (
+            <div className="accent-preview">
+              <span className="accent-preview-dot" aria-hidden="true" />
+              <span>{t('set.ui.accentPreview')}</span>
+              <code>{accentOverride.accent}</code>
+            </div>
           )}
         </div>
       )
