@@ -3,7 +3,7 @@ import path from 'path'
 import AdmZip from 'adm-zip'
 import { warpRuntimeDir } from '../utils/dirs'
 import { getAppConfig, patchAppConfig } from '../config'
-import { loadUpdateCache, saveUpdateCache } from '../utils/update-cache'
+import { clearUpdateCache, loadUpdateCache, saveUpdateCache } from '../utils/update-cache'
 import { stopWarp, getWarpStatus } from './warp'
 
 const REPO = 'bepass-org/warp-plus'
@@ -23,6 +23,8 @@ export interface WarpUpdateInfo {
   releaseUrl?: string
   publishedAt?: string
   dismissed?: boolean
+  /** Ошибка проверки (сеть, лимит GitHub API) — UI не должен выдавать её за «актуальную версию». */
+  error?: string
 }
 
 function compareVersion(a: string, b: string): number {
@@ -121,8 +123,13 @@ export async function checkWarpUpdate(force = false): Promise<WarpUpdateInfo> {
     saveUpdateCache(CACHE_NAME, info)
     return info
   } catch (e) {
+    const message = e instanceof Error ? e.message : String(e)
     console.warn('[warp-updater] check failed:', e)
-    return cache?.data ?? { hasUpdate: false }
+    // Ошибка сети/лимита не должна превращать установленный компонент в
+    // «не установлено»: версию берём из конфига, если кэша ещё нет.
+    const cfg = await getAppConfig().catch(() => null)
+    const installed = cache?.data?.installed ?? cfg?.warp?.installedVersion
+    return { ...(cache?.data ?? { hasUpdate: false }), installed, error: message }
   } finally {
     refreshInflight = false
   }
@@ -175,6 +182,8 @@ export async function installWarpUpdate(
   await patchAppConfig({
     warp: { ...(cfg.warp!), installedVersion: version }
   })
+  cache = null
+  clearUpdateCache(CACHE_NAME)
 
   if (wasRunning) {
     const { startWarp } = await import('./warp')

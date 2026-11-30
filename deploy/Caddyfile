@@ -1,0 +1,29 @@
+# Замените домен и e-mail. Caddy сам получит сертификат Let's Encrypt.
+{
+	email {$ACME_EMAIL:admin@example.com}
+}
+
+{$SITE_DOMAIN:underworld.example.com} {
+	encode zstd gzip
+
+	# API аккаунтов и анонимной статистики.
+	@api path /api/*
+	handle @api {
+		reverse_proxy api:8787
+	}
+
+	# Статический лендинг и юридические страницы.
+	handle {
+		root * /srv/site
+		try_files {path} {path}.html /index.html
+		file_server
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		-Server
+	}
+}

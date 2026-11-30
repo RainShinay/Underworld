@@ -1,0 +1,267 @@
+import { app, safeStorage } from 'electron'
+import { readFile, writeFile, unlink } from 'fs/promises'
+import { join } from 'path'
+import { getAppConfig, patchAppConfig } from '../config'
+
+/**
+ * Аккаунты Underworld Cloud.
+ *
+ * Токен сессии живёт только в main-процессе и (если ОС умеет) шифруется
+ * safeStorage. Renderer никогда не получает токен — только профиль.
+ * Пустой cloudApiUrl означает «облако не настроено»: приложение остаётся
+ * полностью локальным, а UI честно говорит об этом.
+ */
+
+const SESSION_FILE = 'cloud-session.bin'
+const REQUEST_TIMEOUT = 12000
+let token: string | null = null
+let tokenLoaded = false
+let cachedAccount: CloudAccount | null = null
+let lastChecked = 0
+
+function sessionPath(): string {
+  return join(app.getPath('userData'), SESSION_FILE)
+}
+
+function apiEndpointFromConfig(cfg: AppConfig): string {
+  const raw = String(cfg.cloudApiUrl || process.env.UNDERWORLD_API_URL || '').trim()
+  if (!raw) return ''
+  return normalizeEndpoint(raw)
+}
+
+function normalizeEndpoint(input: string): string {
+  const raw = input.trim().replace(/\/+$/, '')
+  if (!raw) return ''
+  let url: URL
+  try {
+    url = new URL(raw)
+  } catch {
+    throw new Error('CLOUD_BAD_ENDPOINT')
+  }
+  const local = ['localhost', '127.0.0.1', '::1'].includes(url.hostname)
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) {
+    throw new Error('CLOUD_HTTPS_REQUIRED')
+  }
+  if (url.username || url.password || url.search || url.hash || url.pathname !== '/') {
+    throw new Error('CLOUD_BAD_ENDPOINT')
+  }
+  return url.origin
+}
+
+async function ensureToken(): Promise<void> {
+  if (tokenLoaded) return
+  tokenLoaded = true
+  try {
+    const encrypted = await readFile(sessionPath())
+    token = safeStorage.decryptString(encrypted)
+  } catch {
+    token = null
+  }
+}
+
+async function storeToken(value: string): Promise<void> {
+  token = value
+  tokenLoaded = true
+  if (!safeStorage.isEncryptionAvailable()) return
+  try {
+    await writeFile(sessionPath(), safeStorage.encryptString(value), { mode: 0o600 })
+  } catch {
+    // Токен останется в памяти до выхода. Это лучше, чем писать его открытым текстом.
+  }
+}
+
+async function clearToken(): Promise<void> {
+  token = null
+  tokenLoaded = true
+  cachedAccount = null
+  lastChecked = 0
+  try {
+    await unlink(sessionPath())
+  } catch {
+    /* файла может не быть */
+  }
+}
+
+async function request(
+  path: string,
+  options: { method?: string; body?: unknown; auth?: boolean } = {}
+): Promise<Record<string, unknown>> {
+  const cfg = await getAppConfig()
+  const base = apiEndpointFromConfig(cfg)
+  if (!base) throw new Error('CLOUD_NOT_CONFIGURED')
+  await ensureToken()
+  if (options.auth !== false && !token) throw new Error('AUTH_REQUIRED')
+
+  const headers: Record<string, string> = { accept: 'application/json' }
+  if (options.body !== undefined) headers['content-type'] = 'application/json'
+  if (options.auth !== false && token) headers.authorization = 'Bearer ' + token
+
+  let response: Response
+  try {
+    response = await fetch(base + path, {
+      method: options.method || 'GET',
+      headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT)
+    })
+  } catch (error) {
+    const name = error instanceof Error ? error.name : ''
+    throw new Error(name === 'TimeoutError' ? 'CLOUD_TIMEOUT' : 'CLOUD_NETWORK')
+  }
+
+  let data: Record<string, unknown> = {}
+  try {
+    data = (await response.json()) as Record<string, unknown>
+  } catch {
+    /* пустой ответ */
+  }
+  if (!response.ok) {
+    const payload = data.error as { code?: string } | undefined
+    throw new Error(payload?.code || 'CLOUD_HTTP_' + response.status)
+  }
+  return data
+}
+
+function persisted(): boolean {
+  return safeStorage.isEncryptionAvailable()
+}
+
+async function statusFrom(account: CloudAccount | null, extra: Partial<CloudStatus> = {}): Promise<CloudStatus> {
+  const cfg = await getAppConfig()
+  const endpoint = apiEndpointFromConfig(cfg)
+  return {
+    configured: Boolean(endpoint),
+    endpoint,
+    connected: Boolean(account),
+    account: account ?? undefined,
+    persisted: persisted(),
+    ...extra
+  }
+}
+
+export async function getCloudStatus(force = false): Promise<CloudStatus> {
+  const cfg = await getAppConfig()
+  const endpoint = apiEndpointFromConfig(cfg)
+  if (!endpoint) return statusFrom(null)
+  await ensureToken()
+  if (!token) return statusFrom(null)
+
+  if (!force && cachedAccount && Date.now() - lastChecked < 60000) {
+    return statusFrom(cachedAccount)
+  }
+
+  try {
+    const data = await request('/api/auth/me')
+    cachedAccount = data.account as CloudAccount
+    lastChecked = Date.now()
+    return statusFrom(cachedAccount)
+  } catch (error) {
+    const code = error instanceof Error ? error.message : 'CLOUD_NETWORK'
+    if (['AUTH_REQUIRED', 'INVALID_SESSION', 'SESSION_EXPIRED', 'NOT_FOUND'].includes(code)) {
+      await clearToken()
+      return statusFrom(null, { error: code })
+    }
+    return statusFrom(null, { error: code })
+  }
+}
+
+export async function registerCloudAccount(input: {
+  email: string
+  password: string
+  name?: string
+  acceptTerms: boolean
+}): Promise<CloudStatus> {
+  const data = await request('/api/auth/register', {
+    method: 'POST',
+    auth: false,
+    body: {
+      email: String(input.email || '').trim(),
+      password: String(input.password || ''),
+      name: String(input.name || '').trim(),
+      acceptTerms: input.acceptTerms === true
+    }
+  })
+  if (!data.token) throw new Error('CLOUD_BAD_RESPONSE')
+  await storeToken(String(data.token))
+  cachedAccount = data.account as CloudAccount
+  lastChecked = Date.now()
+  return statusFrom(cachedAccount)
+}
+
+export async function loginCloudAccount(input: { email: string; password: string }): Promise<CloudStatus> {
+  const data = await request('/api/auth/login', {
+    method: 'POST',
+    auth: false,
+    body: { email: String(input.email || '').trim(), password: String(input.password || '') }
+  })
+  if (!data.token) throw new Error('CLOUD_BAD_RESPONSE')
+  await storeToken(String(data.token))
+  cachedAccount = data.account as CloudAccount
+  lastChecked = Date.now()
+  return statusFrom(cachedAccount)
+}
+
+export async function updateCloudAccount(name: string): Promise<CloudStatus> {
+  const data = await request('/api/auth/profile', {
+    method: 'PATCH',
+    body: { name: String(name || '').trim() }
+  })
+  if (!data.account) throw new Error('CLOUD_BAD_RESPONSE')
+  cachedAccount = data.account as CloudAccount
+  lastChecked = Date.now()
+  return statusFrom(cachedAccount)
+}
+
+export async function logoutCloudAccount(): Promise<CloudStatus> {
+  try {
+    if (token) await request('/api/auth/logout', { method: 'POST' })
+  } catch {
+    // Локальный выход важнее доступности сервера.
+  }
+  await clearToken()
+  return statusFrom(null)
+}
+
+export async function deleteCloudAccount(password: string): Promise<CloudStatus> {
+  await request('/api/auth/account', {
+    method: 'DELETE',
+    body: { password: String(password || '') }
+  })
+  await clearToken()
+  return statusFrom(null)
+}
+
+export async function changeCloudPassword(currentPassword: string, newPassword: string): Promise<void> {
+  await request('/api/auth/password', {
+    method: 'POST',
+    body: {
+      currentPassword: String(currentPassword || ''),
+      newPassword: String(newPassword || '')
+    }
+  })
+}
+
+export async function listCloudSessions(): Promise<CloudSession[]> {
+  const data = await request('/api/auth/sessions')
+  if (!Array.isArray(data.sessions)) throw new Error('CLOUD_BAD_RESPONSE')
+  return data.sessions as CloudSession[]
+}
+
+export async function revokeCloudSession(id: string): Promise<void> {
+  if (!/^[a-f0-9]{64}$/.test(String(id || ''))) throw new Error('CLOUD_BAD_RESPONSE')
+  await request('/api/auth/sessions/' + id, { method: 'DELETE' })
+}
+
+export async function revokeOtherCloudSessions(): Promise<number> {
+  const data = await request('/api/auth/sessions', { method: 'DELETE' })
+  return Number(data.removed || 0)
+}
+
+export async function setCloudEndpoint(value: string): Promise<CloudStatus> {
+  const cfg = await getAppConfig()
+  const previous = apiEndpointFromConfig(cfg)
+  const next = normalizeEndpoint(String(value || ''))
+  if (previous && previous !== next) await clearToken()
+  await patchAppConfig({ cloudApiUrl: next })
+  return getCloudStatus(true)
+}

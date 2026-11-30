@@ -30,7 +30,7 @@ const PageTopBar: React.FC<PageTopBarProps> = ({
     initial={{ opacity: 0, y: -8 }}
     animate={{ opacity: 1, y: 0 }}
     transition={{ duration: 0.3, ease: 'easeOut' }}
-    className={`top-bar-sticky flex items-center gap-3 ${className}`}
+    className={`top-bar-sticky flex items-center gap-3 ${state ? '' : 'top-bar-plain'} ${className}`}
   >
     <BackArrow to={to} />
     {children}

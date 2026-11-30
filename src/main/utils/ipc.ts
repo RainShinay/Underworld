@@ -20,7 +20,9 @@ import {
   startWarp,
   stopWarp,
   restartWarp,
-  scanWarpEndpoints
+  scanWarpEndpoints,
+  testWarpConnection,
+  autoSelectWarpEndpoint
 } from '../core/warp'
 import {
   getHostsStatus,
@@ -44,15 +46,46 @@ import {
   installWarpUpdate,
   dismissWarpUpdate
 } from '../core/warp-updater'
-import { runDiagnostics } from '../core/diagnostics'
+import { activateLicense, deactivateLicense, getLicenseStatus } from '../core/license'
+import { getBinaryStatus, runDiagnostics, exportDiagnosticsReport } from '../core/diagnostics'
 import { exportConfig, importConfig, exportLogs } from '../core/export-import'
 import { setAutoLaunch, getAutoLaunchEnabled } from '../core/autolaunch'
 import { notify } from '../core/notifications'
+import { updateTrayMenu } from '../core/tray'
 import { runStrategyTests, getStrategyTestResults, isStrategyTestRunning } from '../core/zapret-tester'
 import { getCuratedIpSets, getIpListSnapshot, applyIpListPatch, clearIpList, restoreIpListBackup } from '../core/zapret-iplist'
 import { getServiceProfiles, getServiceProfileById, getDomainsForProfiles, getIpRangesForProfiles } from '../core/service-profiles'
 import { checkServiceHealth } from '../core/service-healthcheck'
+import {
+  readSubStore,
+  createAccount,
+  deleteAccount,
+  selectAccount,
+  renameAccount,
+  toggleAccountTemplate,
+  addSubscription,
+  removeSubscription,
+  refreshSubscription,
+  renderAccount,
+  createTemplate,
+  deleteTemplate,
+  parseNodeLinks
+} from '../core/subscriptions'
 import { isRunningAsAdmin } from './elevation'
+import {
+  getCloudStatus,
+  registerCloudAccount,
+  loginCloudAccount,
+  logoutCloudAccount,
+  updateCloudAccount,
+  deleteCloudAccount,
+  changeCloudPassword,
+  listCloudSessions,
+  revokeCloudSession,
+  revokeOtherCloudSessions,
+  setCloudEndpoint
+} from '../core/cloud'
+import { getTelemetryStatus, setTelemetryConsent, track, initTelemetry } from '../core/telemetry'
 
 type Handler = (...args: unknown[]) => Promise<unknown> | unknown
 
@@ -70,10 +103,33 @@ function h(fn: Handler): (event: unknown, ...args: unknown[]) => Promise<{ ok: b
 export function registerIpcMainHandlers(): void {
   // ---- App config ----------------------------------------------------------
   ipcMain.handle('app:getConfig', h(() => getAppConfig()))
-  ipcMain.handle('app:patchConfig', h((patch) => patchAppConfig(patch as Partial<AppConfig>)))
+  ipcMain.handle(
+  'app:patchConfig',
+  h(async (patch) => {
+    const result = await patchAppConfig(patch as Partial<AppConfig>)
+    // Язык меняется на лету: меню трея строится в главном процессе,
+    // поэтому его нужно пересобрать сразу, а не после действия с сервисом.
+    if (patch && typeof patch === 'object' && ('language' in patch || 'themePreset' in patch)) {
+      updateTrayMenu()
+    }
+    return result
+  })
+)
   ipcMain.handle('app:version', h(() => app.getVersion()))
+  ipcMain.handle('license:status', h(() => getLicenseStatus()))
+  ipcMain.handle('license:activate', h((key) => activateLicense(String(key ?? ''))))
+  ipcMain.handle('license:deactivate', h(() => deactivateLicense()))
 
   // ---- Utility ---------------------------------------------------------------
+  // Масштаб интерфейса через zoomFactor: масштабируется вся раскладка
+  // (сетки, отступы, ширина сайдбара), а не только размер шрифта.
+  ipcMain.handle('app:binaries', h(() => getBinaryStatus()))
+  ipcMain.handle('app:setZoom', h((scale) => {
+    const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+    const value = Math.min(1.4, Math.max(0.8, Number(scale) || 1))
+    win?.webContents.setZoomFactor(value)
+    return value
+  }))
   ipcMain.handle('shell:openExternal', h((url) => shell.openExternal(url as string)))
   ipcMain.handle('clipboard:writeText', h((text) => clipboard.writeText(text as string)))
 
@@ -110,6 +166,8 @@ export function registerIpcMainHandlers(): void {
   ipcMain.handle('warp:stop', h(() => stopWarp()))
   ipcMain.handle('warp:restart', h(() => restartWarp()))
   ipcMain.handle('warp:scan', h(() => scanWarpEndpoints()))
+  ipcMain.handle('warp:test', h(() => testWarpConnection()))
+  ipcMain.handle('warp:autoEndpoint', h(() => autoSelectWarpEndpoint()))
   ipcMain.handle('warp:checkUpdate', h((force) => checkWarpUpdate(Boolean(force))))
   ipcMain.handle('warp:installUpdate', h((url, expectedVersion) =>
     installWarpUpdate(url as string, expectedVersion as string | undefined)
@@ -147,8 +205,56 @@ export function registerIpcMainHandlers(): void {
   // ---- Elevation -----------------------------------------------------------------------
   ipcMain.handle('app:isAdmin', h(() => isRunningAsAdmin()))
 
+  // ---- Subscriptions & accounts -----------------------------------------------------------
+  ipcMain.handle('subs:getStore', h(() => readSubStore()))
+  ipcMain.handle('subs:createAccount', h((name) => createAccount(name as string)))
+  ipcMain.handle('subs:deleteAccount', h((id) => deleteAccount(id as string)))
+  ipcMain.handle('subs:selectAccount', h((id) => selectAccount(id as string)))
+  ipcMain.handle('subs:renameAccount', h((id, name) => renameAccount(id as string, name as string)))
+  ipcMain.handle('subs:toggleTemplate', h((accountId, templateId) =>
+    toggleAccountTemplate(accountId as string, templateId as string)
+  ))
+  ipcMain.handle('subs:addSubscription', h((accountId, name, url, links) =>
+    addSubscription(
+      accountId as string,
+      name as string,
+      url as string,
+      parseNodeLinks((links as string) ?? '').nodes
+    )
+  ))
+  ipcMain.handle('subs:removeSubscription', h((accountId, subId) =>
+    removeSubscription(accountId as string, subId as string)
+  ))
+  ipcMain.handle('subs:refreshSubscription', h((accountId, subId) =>
+    refreshSubscription(accountId as string, subId as string)
+  ))
+  ipcMain.handle('subs:renderAccount', h((accountId) => renderAccount(accountId as string)))
+  ipcMain.handle('subs:createTemplate', h((name, description, rules) =>
+    createTemplate(name as string, description as string, (rules as string[]) ?? [])
+  ))
+  ipcMain.handle('subs:deleteTemplate', h((id) => deleteTemplate(id as string)))
+
+  // ---- Cloud accounts ----------------------------------------------------------
+  ipcMain.handle('cloud:status', h((force) => getCloudStatus(Boolean(force))))
+  ipcMain.handle('cloud:register', h((input) => registerCloudAccount(input as Parameters<typeof registerCloudAccount>[0])))
+  ipcMain.handle('cloud:login', h((input) => loginCloudAccount(input as Parameters<typeof loginCloudAccount>[0])))
+  ipcMain.handle('cloud:logout', h(() => logoutCloudAccount()))
+  ipcMain.handle('cloud:updateProfile', h((name) => updateCloudAccount(name as string)))
+  ipcMain.handle('cloud:delete', h((password) => deleteCloudAccount(password as string)))
+  ipcMain.handle('cloud:setEndpoint', h((endpoint) => setCloudEndpoint(endpoint as string)))
+  ipcMain.handle('cloud:changePassword', h((currentPassword, newPassword) => changeCloudPassword(currentPassword as string, newPassword as string)))
+  ipcMain.handle('cloud:sessions', h(() => listCloudSessions()))
+  ipcMain.handle('cloud:revokeSession', h((id) => revokeCloudSession(id as string)))
+  ipcMain.handle('cloud:revokeOtherSessions', h(() => revokeOtherCloudSessions()))
+
+  // ---- Anonymous telemetry ------------------------------------------------------
+  ipcMain.handle('telemetry:status', h(() => getTelemetryStatus()))
+  ipcMain.handle('telemetry:set', h((enabled, version) => setTelemetryConsent(Boolean(enabled), version as string | undefined)))
+  ipcMain.handle('telemetry:event', h((name, props) => track(name as string, props as Record<string, unknown> | undefined)))
+
   // ---- Diagnostics ---------------------------------------------------------------
   ipcMain.handle('diagnostics:run', h(() => runDiagnostics()))
+  ipcMain.handle('diagnostics:export', h((report) => exportDiagnosticsReport(report as DiagnosticsReport)))
 
   // ---- Export / Import -----------------------------------------------------------
   ipcMain.handle('config:export', h(() => exportConfig()))
@@ -190,4 +296,6 @@ export function registerIpcMainHandlers(): void {
   ipcMain.handle('windowClose', (e) => {
     BrowserWindow.fromWebContents(e.sender)?.close()
   })
+
+  initTelemetry()
 }

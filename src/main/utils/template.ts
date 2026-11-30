@@ -5,6 +5,9 @@ export const CONFIG_VERSION = 2
 export const defaultConfig: AppConfig = {
   configVersion: CONFIG_VERSION,
   appTheme: 'dark',
+  themePreset: 'graphite',
+  motionLevel: 'full',
+  motionOverride: false,
   background: {
     type: 'animated',
     gradientFrom: '#0a0a0a',
@@ -18,6 +21,14 @@ export const defaultConfig: AppConfig = {
   silentStart: false,
   language: 'ru-RU',
   uiScale: 1,
+  backgroundAnimated: true,
+  sidebarAutoHide: false,
+  neonStyle: 'line',
+  opaqueButtons: false,
+  cloudApiUrl: '',
+  telemetryEnabled: false,
+  telemetryConsentVersion: undefined,
+  telemetryInstallId: undefined,
   autoCheckUpdate: true,
   maxLogDays: 7,
   disableGPU: false,
@@ -61,5 +72,8 @@ export const defaultConfig: AppConfig = {
     enabled: false,
     domains: [],
     autoUpdate: false
+  },
+  license: {
+    plan: 'free'
   }
 }

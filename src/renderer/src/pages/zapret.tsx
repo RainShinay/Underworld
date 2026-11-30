@@ -15,6 +15,8 @@ import {
   zapretApplyIpListPatch,
   zapretClearIpList,
   zapretRestoreIpListBackup,
+  zapretCheckUpdate,
+  zapretInstallUpdate,
   zapretGetServiceProfiles,
   zapretGetDomainsForProfiles,
   zapretGetIpRangesForProfiles,
@@ -23,6 +25,7 @@ import {
   hostsApply,
   hostsRemove
 } from '@renderer/utils/ipc'
+import type { ZapretUpdateInfo } from '@renderer/utils/ipc'
 import { toast } from 'sonner'
 import {
   FlaskConical,
@@ -39,19 +42,56 @@ import {
   TerminalSquare,
   TrendingUp,
   Clock,
-  RefreshCw
+  RefreshCw,
+  DownloadCloud,
+  AlertTriangle
 } from 'lucide-react'
 import CollapsibleSection from '@renderer/components/collapsible-section'
 import PageHeader from '@renderer/components/page-header'
-import PageTopBar from '@renderer/components/page-top-bar'
-import ActionBar from '@renderer/components/action-bar'
+import ServiceOverview from '@renderer/components/service-overview'
+import UpdatePanel from '@renderer/components/update-panel'
+import { useT, type TKey } from '@renderer/i18n'
 import ZapBolt from '@renderer/components/zap-bolt'
+import { serviceErrorHint, shortenServiceError } from '@renderer/utils/service-errors'
+
+const IPSET_KEYS: Record<string, TKey> = {
+  discord: 'ipset.discord',
+  youtube: 'ipset.youtube',
+  spotify: 'ipset.spotify',
+  instagram: 'ipset.instagram',
+  twitter: 'ipset.twitter',
+  twitch: 'ipset.twitch',
+  netflix: 'ipset.netflix',
+  tiktok: 'ipset.tiktok',
+  telegram: 'ipset.telegram',
+  steam: 'ipset.steam',
+  cloudflare: 'ipset.cloudflare'
+}
+
+const PROFILE_KEYS: Record<string, TKey> = {
+  youtube: 'profile.youtube',
+  discord: 'profile.discord',
+  spotify: 'profile.spotify',
+  instagram: 'profile.instagram',
+  twitter: 'profile.twitter',
+  facebook: 'profile.facebook',
+  twitch: 'profile.twitch',
+  netflix: 'profile.netflix',
+  tiktok: 'profile.tiktok',
+  telegram: 'profile.telegram',
+  steam: 'profile.steam',
+  cloudflare: 'profile.cloudflare'
+}
 
 const ZapretPage: React.FC = () => {
+  const t = useT()
   const status = useZapretStore((s) => s.status)
   const [strategies, setStrategies] = useState<{ file: string; title: string; description: string }[]>([])
   const [applyHosts, setApplyHosts] = useState(false)
   const [hostsDomains, setHostsDomains] = useState('')
+  const [update, setUpdate] = useState<ZapretUpdateInfo | null>(null)
+  const [updateChecking, setUpdateChecking] = useState(false)
+  const [updateInstalling, setUpdateInstalling] = useState(false)
 
   // Strategy tester state
   const [testReport, setTestReport] = useState<StrategyTestReport | null>(null)
@@ -76,6 +116,38 @@ const ZapretPage: React.FC = () => {
   // Dashboard metrics (session counters of the current run)
   const [packetsFiltered, setPacketsFiltered] = useState(0)
   const [logLines, setLogLines] = useState<string[]>([])
+
+  const handleCheckUpdate = async (force: boolean): Promise<void> => {
+    setUpdateChecking(true)
+    try {
+      setUpdate(await zapretCheckUpdate(force))
+    } catch (e) {
+      if (force) toast.error(t('update.checkError', { error: String(e) }))
+    } finally {
+      setUpdateChecking(false)
+    }
+  }
+
+  const handleInstallUpdate = async (): Promise<void> => {
+    if (!update?.assetUrl) return
+    setUpdateInstalling(true)
+    try {
+      const res = await zapretInstallUpdate(update.assetUrl, update.latest)
+      toast.success(t('update.installedToast', { version: res.installedVersion ?? update.latest ?? '' }))
+      const nextStrategies = await zapretListStrategies().catch(() => null)
+      if (nextStrategies) setStrategies(nextStrategies)
+      setUpdate(await zapretCheckUpdate(true))
+    } catch (e) {
+      toast.error(t('update.installError', { error: String(e) }))
+    } finally {
+      setUpdateInstalling(false)
+    }
+  }
+
+  // Версию сборки подтягиваем один раз при открытии страницы.
+  useEffect(() => {
+    void handleCheckUpdate(false)
+  }, [])
 
   useEffect(() => {
     if (status.state === 'running') {
@@ -139,7 +211,7 @@ const ZapretPage: React.FC = () => {
       const results = await zapretCheckServiceHealth()
       setHealthResults(results)
     } catch (e) {
-      toast.error(`Ошибка проверки сервисов: ${e}`)
+      toast.error(t('zapret.checkServicesError', { error: String(e) }))
     } finally {
       setHealthChecking(false)
     }
@@ -151,7 +223,7 @@ const ZapretPage: React.FC = () => {
       setTestProgress(null)
       await zapretRunTests()
     } catch (e) {
-      toast.error(`Ошибка тестирования: ${e}`)
+      toast.error(t('zapret.testError', { error: String(e) }))
       setTestRunning(false)
     }
   }
@@ -196,9 +268,9 @@ const ZapretPage: React.FC = () => {
       if (status.state === 'running') {
         await zapretRestart()
       }
-      toast.success('Профили откачены: hosts очищен, IP-список сброшен')
+      toast.success(t('zapret.profilesRestored'))
     } catch (e) {
-      toast.error(`Ошибка отката профилей: ${e}`)
+      toast.error(t('zapret.profilesRestoreError', { error: String(e) }))
     } finally {
       setProfileApplying(false)
     }
@@ -206,7 +278,7 @@ const ZapretPage: React.FC = () => {
 
   const handleApplyProfiles = async (): Promise<void> => {
     if (selectedProfiles.length === 0) {
-      toast.error('Выберите хотя бы один сервис')
+      toast.error(t('zapret.pickOne'))
       return
     }
     setProfileApplying(true)
@@ -230,9 +302,9 @@ const ZapretPage: React.FC = () => {
       if (status.state === 'running') {
         await zapretRestart()
       }
-      toast.success(`Профили применены: ${domains.length} доменов, ${ipRanges.length} IP-диапазонов`)
+      toast.success(t('zapret.profilesApplied', { domains: domains.length, ips: ipRanges.length }))
     } catch (e) {
-      toast.error(`Ошибка применения профилей: ${e}`)
+      toast.error(t('zapret.profilesApplyError', { error: String(e) }))
     } finally {
       setProfileApplying(false)
     }
@@ -246,7 +318,7 @@ const ZapretPage: React.FC = () => {
         customCidrs: custom.length > 0 ? custom : undefined
       })
       setIpSnapshot(snapshot)
-      toast.success(`Список обновлён: ${snapshot.total} записей`)
+      toast.success(t('zapret.listUpdated', { n: snapshot.total }))
     } catch (e) {
       toast.error(`${e}`)
     }
@@ -256,7 +328,7 @@ const ZapretPage: React.FC = () => {
     try {
       const snapshot = await zapretClearIpList()
       setIpSnapshot(snapshot)
-      toast.success('Список очищен')
+      toast.success(t('zapret.listCleared'))
     } catch (e) {
       toast.error(`${e}`)
     }
@@ -266,7 +338,7 @@ const ZapretPage: React.FC = () => {
     try {
       const snapshot = await zapretRestoreIpListBackup()
       setIpSnapshot(snapshot)
-      toast.success('Список восстановлен из резервной копии')
+      toast.success(t('zapret.listRestored'))
     } catch (e) {
       toast.error(`${e}`)
     }
@@ -297,6 +369,7 @@ const ZapretPage: React.FC = () => {
     } catch (e) { toast.error(`${e}`) }
   }
   const running = status.state === 'running'
+  const startHint = serviceErrorHint(status.lastError)
 
   const statusLabel = running
     ? 'SYSTEM ACTIVE'
@@ -309,64 +382,83 @@ const ZapretPage: React.FC = () => {
           : 'SYSTEM SECURE'
 
   return (
-    <div className="min-h-[calc(100vh-2rem)] flex flex-col gap-6 pl-6 pr-[46px] pb-6">
-      {/* Top bar: back arrow (left) + system status pill (right, clear of the window controls) */}
-      <PageTopBar to="/home" state={status.state} pillLabel={statusLabel} />
+    <main className="page-shell">
+      <PageHeader
+        icon={<ZapBolt size={26} />}
+        accent="white"
+        eyebrow={t('nav.workspace')}
+        back="/home"
+        title="Zapret"
+        subtitle={t('zapret.subtitle')}
+        state={status.state}
+        pillLabel={statusLabel}
+      />
 
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,4fr)_minmax(0,6fr)] xl:grid-rows-[minmax(0,1fr)] gap-6 flex-1 min-h-0">
-        <div className="flex flex-col self-start">
-          <PageHeader
-            icon={<ZapBolt size={26} />}
-            accent="white"
-            title="Zapret"
-            subtitle="Обход DPI для Discord и YouTube"
-            className="!mb-4"
-          />
+      <ServiceOverview
+        icon={<ZapBolt size={20} />}
+        label={t('common.state')}
+        title={t(running ? 'home.state.running' : status.state === 'error' ? 'home.state.error' : status.state === 'starting' ? 'home.state.starting' : status.state === 'stopping' ? 'home.state.stopping' : 'home.state.stopped')}
+        note={status.state === 'error' && startHint ? t(startHint) : undefined}
+        tone={status.state === 'error' ? 'error' : 'ok'}
+        metrics={[
+          { value: String(status.pid ?? '—'), label: 'PID' },
+          { value: String(packetsFiltered), label: t('zapret.metricPackets') },
+          { value: avgLatency === null ? '—' : String(avgLatency), label: t('zapret.metricLatency') }
+        ]}
+        actions={
+          <>
+            {running ? (
+              <button onClick={handleStop} disabled={status.state === 'stopping'} className="btn-primary">
+                <Square size={13} />
+                {t('common.stop')}
+              </button>
+            ) : (
+              <button onClick={handleStart} disabled={status.state === 'starting'} className="btn-primary">
+                <Play size={13} />
+                {t('common.start')}
+              </button>
+            )}
+            <button onClick={handleRestart} disabled={!running} className="btn-ghost">
+              <RefreshCw size={13} />
+              {t('common.restartShort')}
+            </button>
+          </>
+        }
+      />
 
-          <ActionBar
-            to="/home"
-            className="rounded-xl border border-white/[0.07] bg-white/[0.03] p-1.5"
-            rowClassName="flex items-center gap-2 w-full"
-          >
-            <button
-              onClick={handleStart}
-              disabled={running || status.state === 'starting'}
-              className="btn-primary flex-1"
-            >
-              <Play size={13} />
-              Запустить
-            </button>
-            <button
-              onClick={handleStop}
-              disabled={status.state === 'stopped' || status.state === 'stopping'}
-              className="btn-ghost flex-1"
-            >
-              <Square size={13} />
-              Остановить
-            </button>
-            <button
-              onClick={handleRestart}
-              disabled={!running}
-              title="Перезапуск"
-              className="w-10 h-10 flex items-center justify-center rounded-xl text-neutral-400 transition-colors hover:bg-white/5 hover:text-white disabled:opacity-40 disabled:cursor-default disabled:hover:bg-transparent cursor-pointer"
-            >
-              <RefreshCw size={15} />
-            </button>
-          </ActionBar>
+      {status.state === 'error' && status.lastError && (
+        <div className="uw-panel is-danger page-panel-pad">
+          <div className="flex gap-2.5">
+            <AlertTriangle size={15} className="shrink-0 mt-0.5" style={{ color: 'var(--danger)' }} />
+            <div className="text-xs leading-relaxed min-w-0">
+              {startHint && <div className="text-[var(--text-1)]">{t(startHint)}</div>}
+              <div className={`break-words ${startHint ? 'font-mono text-[var(--text-3)] mt-1' : 'text-[var(--text-1)]'}`}>
+                {shortenServiceError(status.lastError)}
+              </div>
+              <a
+                href="#/diagnostics"
+                className="inline-block mt-1.5 text-[var(--text-2)] underline underline-offset-2 hover:text-[var(--accent)]"
+              >
+                {t('service.diagnostics')}
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
 
-          <div className="mt-4 flex flex-col gap-3">
+      <div className="page-grid xl:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)]">
+          <div className="page-stack">
             <CollapsibleSection
               defaultOpen
-              neon="neon"
-              title="Hosts для Zapret"
-              icon={<FileText size={14} className="text-neutral-400" />}
+              title={t('zapret.hostsTitle')}
+              icon={<FileText size={14} className="text-[var(--text-2)]" />}
             >
-              <p className="text-[13px] leading-relaxed text-neutral-400 mb-5">
-                Некоторые провайдеры подменяют DNS-ответы. При запуске Zapret записи будут добавлены в системный файл hosts, при остановке — удалены.
+              <p className="text-[13px] leading-relaxed text-[var(--text-2)] mb-5">
+                {t('zapret.hostsHint')}
               </p>
 
-              <div className="flex items-center justify-between gap-4 rounded-lg border border-white/[0.06] bg-white/[0.05] px-4 py-2.5">
-                <span className="text-[14px] text-neutral-200">Применять записи hosts при запуске</span>
+              <div className="flex items-center justify-between gap-4 rounded-lg border border-[var(--line-soft)] bg-[var(--wash)] px-4 py-2.5">
+                <span className="text-[14px] text-[var(--text-1)]">{t('zapret.hostsToggle')}</span>
                 <button
                   type="button"
                   role="switch"
@@ -384,30 +476,29 @@ const ZapretPage: React.FC = () => {
                   value={hostsDomains}
                   onChange={(e) => handleHostsDomainsChange(e.target.value)}
                   placeholder={'discord.com\nyoutube.com\ngooglevideo.com'}
-                  className="w-full h-24 bg-neutral-800 border border-neutral-700 rounded-lg p-3 text-sm resize-none focus:outline-none focus:border-neutral-500 font-mono"
+                  className="w-full h-24 bg-neutral-800 border border-[var(--line)] rounded-lg p-3 text-sm resize-none focus:outline-none focus:border-[var(--line)] font-mono"
                 />
               )}
             </CollapsibleSection>
             <CollapsibleSection
-              neon="neon"
-              title="Тестирование стратегий"
-              icon={<FlaskConical size={14} className="text-neutral-400" />}
+              title={t('zapret.testTitle')}
+              icon={<FlaskConical size={14} className="text-[var(--text-2)]" />}
             >
               <div className="flex items-center justify-between mb-4">
-                <span className="text-xs text-neutral-500">Автоподбор лучшей стратегии обхода</span>
+                <span className="text-xs text-[var(--text-3)]">{t('zapret.testHint')}</span>
                 <button
                   onClick={handleRunTests}
                   disabled={testRunning || strategies.length === 0}
                   className="btn-primary"
                 >
                   <Play size={14} />
-                  {testRunning ? 'Тестирование…' : 'Запустить тест'}
+                  {testRunning ? t('zapret.testing') : t('zapret.testRun')}
                 </button>
               </div>
 
               {testProgress && testProgress.phase === 'testing' && (
-                <div className="mb-3 text-xs text-neutral-400">
-                  Тест {testProgress.current}/{testProgress.total}: {testProgress.strategy}
+                <div className="mb-3 text-xs text-[var(--text-2)]">
+                  {t('zapret.testProgress', { current: testProgress.current ?? 0, total: testProgress.total ?? 0, strategy: testProgress.strategy ?? '' })}
                 </div>
               )}
 
@@ -416,25 +507,24 @@ const ZapretPage: React.FC = () => {
                   {Object.entries(testReport.results).map(([file, res]) => (
                     <div key={file} className="flex items-center gap-2 text-xs">
                       {res.passed
-                        ? <CheckCircle2 size={14} className="text-white" />
-                        : <XCircle size={14} className="text-neutral-600" />}
-                      <span className="text-neutral-300">{file}</span>
-                      <span className="text-neutral-500 ml-auto">{res.okCount}/{res.totalCount} ({Math.round(res.score * 100)}%)</span>
+                        ? <CheckCircle2 size={14} className="text-[var(--accent)]" />
+                        : <XCircle size={14} className="text-[var(--text-3)]" />}
+                      <span className="text-[var(--text-2)]">{file}</span>
+                      <span className="text-[var(--text-3)] ml-auto">{res.okCount}/{res.totalCount} ({Math.round(res.score * 100)}%)</span>
                     </div>
                   ))}
                 </div>
               )}
             </CollapsibleSection>
             <CollapsibleSection
-              neon="neon"
-              title="Профили сервисов"
-              icon={<Globe size={14} className="text-neutral-400" />}
+              title={t('zapret.profilesTitle')}
+              icon={<Globe size={14} className="text-[var(--text-2)]" />}
             >
               <div className="flex items-center justify-between mb-4">
                 <div className="flex gap-2">
                   <button onClick={handleCheckHealth} disabled={healthChecking} className="btn-ghost">
                     <Activity size={14} />
-                    {healthChecking ? 'Проверка…' : 'Проверить статус'}
+                    {healthChecking ? t('zapret.checking') : t('zapret.checkStatus')}
                   </button>
                   <button
                     onClick={handleApplyProfiles}
@@ -442,30 +532,30 @@ const ZapretPage: React.FC = () => {
                     className="btn-primary"
                   >
                     <ZapBolt size={14} />
-                    {profileApplying ? 'Применение…' : 'Вернуть интернет'}
+                    {profileApplying ? t('zapret.applying') : t('zapret.restoreInternet')}
                   </button>
                 </div>
               </div>
-              <p className="text-neutral-500 text-xs mb-4">
-                Выберите заблокированные сервисы — домены будут добавлены в hosts, а IP-диапазоны в список Zapret для обхода блокировок.
+              <p className="text-[var(--text-3)] text-xs mb-4">
+                {t('zapret.profilesHint')}
               </p>
               <div className="flex gap-2 mb-3">
                 <button onClick={handlePresetAll} className="btn-ghost">
-                  Всё сразу
+                  {t('zapret.all')}
                 </button>
                 <button onClick={handlePresetVideo} className="btn-ghost">
-                  Только видео
+                  {t('zapret.video')}
                 </button>
                 <button onClick={handlePresetMessengers} className="btn-ghost">
-                  Только мессенджеры
+                  {t('zapret.messengers')}
                 </button>
                 <button
                   onClick={handleRollbackProfiles}
                   disabled={profileApplying}
-                  className="btn-ghost !text-neutral-300 !border-white/20 hover:!bg-white/10 ml-auto"
+                  className="btn-ghost !text-[var(--text-2)] !border-[var(--line-strong)] hover:!bg-[var(--wash-hover)] ml-auto"
                 >
                   <RotateCcw size={14} />
-                  Откатить профили
+                  {t('zapret.rollback')}
                 </button>
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -476,25 +566,25 @@ const ZapretPage: React.FC = () => {
                       key={profile.id}
                       className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-all text-sm ${
                         selectedProfiles.includes(profile.id)
-                          ? 'border-white/30 bg-white/5'
-                          : 'border-neutral-700/50 hover:border-neutral-600'
+                          ? 'border-[var(--line-strong)] bg-[var(--wash)]'
+                          : 'border-[var(--line)] hover:border-[var(--line)]'
                       }`}
                     >
                       <span className="text-lg">{profile.icon}</span>
                       <div className="min-w-0 flex-1">
-                        <div className="text-neutral-300 font-medium">{profile.name}</div>
-                        <div className="text-neutral-500 text-xs truncate">{profile.description}</div>
+                        <div className="text-[var(--text-2)] font-medium">{profile.name}</div>
+                        <div className="text-[var(--text-3)] text-xs truncate">{PROFILE_KEYS[profile.id] ? t(PROFILE_KEYS[profile.id]) : profile.description}</div>
                       </div>
                       {health && (
                         <span
                           className={`ml-auto shrink-0 w-2.5 h-2.5 rounded-full ${
                             health.status === 'ok'
-                              ? 'bg-white'
+                              ? 'bg-[var(--accent)] shadow-[0_0_8px_var(--accent-line)]'
                               : health.status === 'slow'
-                                ? 'bg-neutral-500'
+                                ? 'bg-[var(--warning)]'
                                 : health.status === 'fail'
-                                  ? 'bg-neutral-700'
-                                  : 'bg-neutral-600'
+                                  ? 'bg-[var(--danger)]'
+                                  : 'bg-[var(--text-3)]'
                           }`}
                           title={health.latencyMs != null ? `${health.latencyMs}ms` : health.status}
                         />
@@ -519,18 +609,17 @@ const ZapretPage: React.FC = () => {
               </div>
             </CollapsibleSection>
             <CollapsibleSection
-              neon="neon"
-              title="IP-списки (list-general.txt)"
-              icon={<ListChecks size={14} className="text-neutral-400" />}
+              title={t('zapret.ipTitle')}
+              icon={<ListChecks size={14} className="text-[var(--text-2)]" />}
             >
               <div className="grid grid-cols-1 gap-2 mb-4">
                 {curatedSets.map((set) => (
                   <label
                     key={set.id}
-                    className="flex items-center gap-3 cursor-pointer text-sm rounded-lg border border-white/[0.06] bg-white/[0.03] px-3 py-2"
+                    className="flex items-center gap-3 cursor-pointer text-sm rounded-lg border border-[var(--line-soft)] bg-[var(--wash)] px-3 py-2"
                   >
-                    <span className="text-neutral-300">{set.name}</span>
-                    <span className="text-neutral-500 text-xs truncate">{set.description}</span>
+                    <span className="text-[var(--text-2)]">{set.name}</span>
+                    <span className="text-[var(--text-3)] text-xs truncate">{IPSET_KEYS[set.id] ? t(IPSET_KEYS[set.id]) : set.description}</span>
                     <button
                       type="button"
                       role="switch"
@@ -552,86 +641,97 @@ const ZapretPage: React.FC = () => {
               <textarea
                 value={customDomains}
                 onChange={(e) => setCustomDomains(e.target.value)}
-                placeholder={'Дополнительные записи (CIDR, IP или домены)\nНапример: 104.16.0.0/12'}
-                className="w-full h-16 bg-white/[0.04] border border-white/10 rounded-lg p-3 text-xs resize-none focus:outline-none focus:border-white/25 font-mono mb-3 placeholder:text-neutral-600"
+                placeholder={t('zapret.ipPlaceholder')}
+                className="w-full h-16 bg-[var(--wash)] border border-[var(--line)] rounded-lg p-3 text-xs resize-none focus:outline-none focus:border-[var(--line-strong)] font-mono mb-3 placeholder:text-[var(--text-3)]"
               />
 
               <div className="flex flex-wrap gap-3">
                 <button onClick={handleApplyIpList} className="btn-primary">
-                  Применить
+                  {t('zapret.apply')}
                 </button>
                 <button onClick={handleClearIpList} className="btn-ghost">
                   <Trash2 size={14} />
-                  Очистить
+                  {t('zapret.clear')}
                 </button>
                 <button onClick={handleRestoreBackup} disabled={!ipSnapshot?.hasBackup} className="btn-ghost">
                   <RotateCcw size={14} />
-                  Восстановить
+                  {t('zapret.restore')}
                 </button>
               </div>
 
               {ipSnapshot && ipSnapshot.total > 0 && (
-                <p className="mt-3 text-xs text-neutral-500">Записей в списке: {ipSnapshot.total}</p>
+                <p className="mt-3 text-xs text-[var(--text-3)]">{t('zapret.ipCount', { n: ipSnapshot.total })}</p>
               )}
             </CollapsibleSection>
+            <CollapsibleSection
+              title={t('update.title')}
+              icon={<DownloadCloud size={14} className="text-[var(--text-2)]" />}
+            >
+              <UpdatePanel
+                update={update}
+                checking={updateChecking}
+                installing={updateInstalling}
+                onCheck={() => void handleCheckUpdate(true)}
+                onInstall={() => void handleInstallUpdate()}
+              />
+            </CollapsibleSection>
           </div>
-        </div>
 
         {/* Right column: metrics + system log */}
-        <div className="flex flex-col gap-6 h-full min-h-0">
+        <div className="page-stack">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="glass rounded-2xl p-5 flex flex-col gap-3.5">
+            <div className="uw-panel p-5 flex flex-col gap-3.5">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-neutral-500 font-mono">Packets filtered</span>
-                <Activity size={15} className="text-neutral-500" />
+                <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--text-3)] font-mono">{t('zapret.metricPackets')}</span>
+                <Activity size={15} className="text-[var(--text-3)]" />
               </div>
-              <div className="text-[20px] font-bold font-mono tabular-nums text-white leading-none">
+              <div className="text-[20px] font-bold font-mono tabular-nums text-[var(--text-1)] leading-none">
                 {packetsFiltered}
               </div>
-              <div className="flex items-center gap-1.5 text-[13px] text-neutral-400">
-                <TrendingUp size={13} className="text-white" />
-                Session total
+              <div className="flex items-center gap-1.5 text-[13px] text-[var(--text-2)]">
+                <TrendingUp size={13} className="text-[var(--accent)]" />
+                {t('zapret.metricSession')}
               </div>
             </div>
-            <div className="glass rounded-2xl p-5 flex flex-col gap-3.5">
+            <div className="uw-panel p-5 flex flex-col gap-3.5">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-neutral-500 font-mono">Latency (avg)</span>
-                <Clock size={15} className="text-neutral-500" />
+                <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--text-3)] font-mono">{t('zapret.metricLatency')}</span>
+                <Clock size={15} className="text-[var(--text-3)]" />
               </div>
-              <div className="text-[20px] font-bold font-mono tabular-nums text-white leading-none">
+              <div className="text-[20px] font-bold font-mono tabular-nums text-[var(--text-1)] leading-none">
                 {avgLatency === null ? '--' : avgLatency}
-                <span className="text-[13px] font-medium text-neutral-500 ml-1.5">ms</span>
+                <span className="text-[13px] font-medium text-[var(--text-3)] ml-1.5">ms</span>
               </div>
-              <div className="text-[13px] text-neutral-400">Direct connection</div>
+              <div className="text-[13px] text-[var(--text-2)]">{t('zapret.metricDirect')}</div>
             </div>
           </div>
 
-          <div className="glass rounded-2xl overflow-hidden flex-1 flex flex-col min-h-[320px]">
-            <div className="flex items-center gap-2.5 px-5 py-2.5 border-b border-white/[0.06] bg-white/[0.04]">
-              <TerminalSquare size={14} className="text-neutral-400" />
-              <span className="text-[13px] font-mono text-neutral-300">system.log</span>
+          <div className="uw-panel overflow-hidden flex-1 flex flex-col min-h-[320px]">
+            <div className="flex items-center gap-2.5 px-5 py-2.5 border-b border-[var(--line-soft)] bg-[var(--wash)]">
+              <TerminalSquare size={14} className="text-[var(--text-2)]" />
+              <span className="text-[13px] font-mono text-[var(--text-2)]">system.log</span>
               <span className="ml-auto flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-white/15" />
-                <span className="w-2.5 h-2.5 rounded-full bg-white/15" />
-                <span className="w-2.5 h-2.5 rounded-full bg-white/15" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[var(--line-strong)]" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[var(--line-strong)]" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[var(--line-strong)]" />
               </span>
             </div>
-            <div className="p-5 font-mono text-[13px] leading-6 text-neutral-300 overflow-y-auto flex-1">
+            <div className="p-5 font-mono text-[13px] leading-6 text-[var(--text-2)] overflow-y-auto flex-1">
               <div>Zapret Daemon v0.9.8 initializing...</div>
               <div>Loading configuration from /etc/zapret/config...</div>
               <div>Ready. Awaiting command.</div>
               {logLines.map((line, i) => (
-                <div key={i} className={line.startsWith('[!]') ? 'text-neutral-500' : line.startsWith('[+]') ? 'text-white' : 'text-neutral-300'}>{line}</div>
+                <div key={i} className={line.startsWith('[!]') ? 'text-[var(--text-3)]' : line.startsWith('[+]') ? 'text-[var(--text-1)]' : 'text-[var(--text-2)]'}>{line}</div>
               ))}
               <div className="mt-1.5">
-                <span className="text-white">root@zapret:~#</span>
+                <span className="text-[var(--text-1)]">root@zapret:~#</span>
                 <span className="term-cursor" />
               </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </main>
   )
 }
 

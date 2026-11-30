@@ -15,12 +15,40 @@ interface AppConfig {
 
   // Appearance & locale
   appTheme: AppTheme
+  /** Пресет оформления (акцент, подложка, атмосфера). */
+  themePreset?: AppThemePreset
+  /** Уровень анимаций интерфейса и фона. */
+  motionLevel?: MotionLevel
+  /** Пользователь явно подтвердил полную анимацию вопреки prefers-reduced-motion. */
+  motionOverride?: boolean
   background?: BackgroundConfig
   disableTray?: boolean
   autoLaunch?: boolean
   silentStart?: boolean
-  language?: 'en-US' | 'ru-RU'
+  language?: 'en-US' | 'ru-RU' | 'zh-CN'
   uiScale?: number
+  // Анимация фона: дрейфующий туман и взвесь в толще воды.
+  backgroundAnimated?: boolean
+  /** Сайдбар прячется за стрелку-язычок, пока курсор не у края. */
+  sidebarAutoHide?: boolean
+  /** Характер неоновой обводки: выключена, тонкая, двойная или пульсирующая. */
+  neonStyle?: NeonStyle
+  /** Кнопки с плотной подложкой вместо полупрозрачной. */
+  opaqueButtons?: boolean
+  /** Базовый URL API аккаунтов и анонимной статистики. Пусто — облако отключено. */
+  cloudApiUrl?: string
+  /** Анонимная статистика: выключена по умолчанию. */
+  telemetryEnabled?: boolean
+  /** Версия согласия, которую подтвердил пользователь. */
+  telemetryConsentVersion?: string
+  /** Случайный идентификатор установки, не связанный с аккаунтом. */
+  telemetryInstallId?: string
+
+  // ---- Подписки и аккаунты ----
+  // Профили аккаунтов и шаблоны подписок живут в отдельном файле
+  // (data/subscriptions.json), а не в основном конфиге: они крупные и
+  // редко меняются, поэтому не стоят в горячем пути конфига.
+  activeProfileId?: string
 
   // Updates
   autoCheckUpdate: boolean
@@ -37,6 +65,16 @@ interface AppConfig {
   zapret?: ZapretConfig
   warp?: WarpConfig
   hosts?: HostsConfig
+  license?: LicenseConfig
+}
+
+interface LicenseConfig {
+  key?: string
+  plan?: 'free' | 'pro'
+  email?: string
+  validUntil?: number
+  features?: string[]
+  activatedAt?: number
 }
 
 interface TgwsConfig {
@@ -115,6 +153,53 @@ interface DiagnosticsReport {
   system: DiagResult[]
 }
 
+interface CloudAccount {
+  id: string
+  email: string
+  name: string
+  plan: 'free' | 'pro'
+  planExpiresAt?: string | null
+  createdAt: string
+}
+
+interface CloudSession {
+  /** SHA-256 хэш токена; сам токен в renderer не попадает. */
+  id: string
+  createdAt: string
+  lastSeenAt: string
+  expiresAt: string
+  current: boolean
+}
+
+interface CloudStatus {
+  configured: boolean
+  endpoint: string
+  connected: boolean
+  /** ОС умеет шифровать токен сессии через safeStorage. */
+  persisted?: boolean
+  account?: CloudAccount
+  error?: string
+}
+
+interface TelemetryStatus {
+  enabled: boolean
+  available: boolean
+  consentVersion: string
+  acceptedVersion?: string
+  installId?: string
+  queued: number
+  lastSentAt?: number
+}
+
+interface LicenseStatus {
+  active: boolean
+  plan: 'free' | 'pro'
+  email?: string
+  validUntil?: number
+  features: string[]
+  error?: string
+}
+
 // ---- Strategy Tester types (from Slipgate)
 interface StrategyTestResult {
   passed: boolean
@@ -191,4 +276,137 @@ interface ServiceHealthResult {
   status: 'ok' | 'slow' | 'fail' | 'unknown'
   latencyMs: number | null
   checkedAt: number
+}
+
+// ---- WARP test result
+interface WarpTestResult {
+  ok: boolean
+  ip?: string
+  warp?: string
+  colo?: string
+  latencyMs?: number
+  error?: string
+}
+
+// ---- Подписки и аккаунты ----
+/**
+ * Тип узла подписки. Поддерживается всё, что умеет читать Mihomo/Clash/Sing-box:
+ * исходные ссылки (vless://, vmess://, trojan://, ss://, hysteria2://…)
+ * плюс готовые Clash-провайдеры.
+ */
+type SubNodeType =
+  | 'vless'
+  | 'vmess'
+  | 'trojan'
+  | 'ss'
+  | 'hysteria2'
+  | 'tuic'
+  | 'wireguard'
+  | 'http'
+  | 'socks5'
+
+type SubExportFormat = 'clash' | 'singbox' | 'uri'
+
+/** Данные трафика и срока действия из заголовка `subscription-userinfo`. */
+interface SubUserInfo {
+  upload?: number
+  download?: number
+  total?: number
+  expire?: number
+}
+
+/** Один узел внутри подписки. */
+interface SubNode {
+  id: string
+  name: string
+  type: SubNodeType
+  /** Исходная ссылка (vless://…, ss://…). */
+  url: string
+  server?: string
+  port?: number
+  /** Группа в YAML-провайдере. */
+  group?: string
+  /** Для Clash-провайдеров — URL, из которого тянуть ноды. */
+  providerUrl?: string
+}
+
+/** Шаблон подписки — переиспользуемая заготовка с правилами роутинга. */
+interface SubTemplate {
+  id: string
+  name: string
+  description: string
+  /** Имя группы, в которую попадают ноды. */
+  proxyGroup: string
+  /** Правила роутинга в формате Clash (`DOMAIN-SUFFIX,youtube.com,PROXY`). */
+  rules: string[]
+  /** Дополнительные параметры, которые попадут в итоговый YAML. */
+  extraOptions?: string
+  /** Включить блок TUN для системного перехвата трафика. */
+  tun?: boolean
+  /** Включить TLS/HTTP sniffer. */
+  sniffer?: boolean
+  /** Шаблон включён по умолчанию. */
+  builtin?: boolean
+}
+
+/** Аккаунт — набор подписок и шаблонов для одного пользователя/конфига. */
+interface SubAccount {
+  id: string
+  name: string
+  /** Необязательная заметка или тег профиля. */
+  note?: string
+  /** Подписи, добавленные в этот аккаунт. */
+  subscriptions: SubSubscription[]
+  /** Идентификаторы шаблонов, которые применяются к этому аккаунту. */
+  templateIds: string[]
+  /** Добавлять локальный WARP SOCKS5 (127.0.0.1:1080) как узел/резерв в конфиг. */
+  includeWarp?: boolean
+  /** Предпочитаемый формат сборки. */
+  preferredFormat?: SubExportFormat
+  /** Дата создания (ISO). */
+  createdAt: string
+  /** Аккаунт выбран в сайдбаре. */
+  active?: boolean
+}
+
+/** Подписка — список нод, полученный из внешнего источника. */
+interface SubSubscription {
+  id: string
+  name: string
+  /** URL, откуда тянуть ноды (пусто — ручной список). */
+  url: string
+  /** Количество нод после последнего обновления. */
+  nodeCount: number
+  /** Дата последнего обновления (ISO). */
+  updatedAt?: string
+  /** Ошибка последнего обновления. */
+  error?: string
+  /** Информация о трафике/сроке из заголовка subscription-userinfo. */
+  userInfo?: SubUserInfo
+  /** Интервал автообновления из заголовка profile-update-interval (часы). */
+  updateIntervalHours?: number
+  /** Ссылка на панель/сайт провайдера из profile-web-page-url. */
+  webPageUrl?: string
+  /** Ноды, разобранные вручную из ссылки. */
+  nodes: SubNode[]
+}
+
+/** Готовый конфиг, собранный из шаблона + подписок. */
+interface SubRenderResult {
+  /** Текст конфига (YAML / JSON / URI-список). */
+  yaml: string
+  /** Формат вывода. */
+  format?: SubExportFormat
+  /** Сколько нод попало в конфиг. */
+  nodeCount: number
+  /** Предупреждения (например, не удалось разобрать ссылку). */
+  warnings: string[]
+}
+
+/** Файл, в котором хранятся аккаунты, шаблоны и подписки. */
+interface SubStore {
+  accounts: SubAccount[]
+  templates: SubTemplate[]
+  /** Глобальный список подписок, доступных для добавления в аккаунт. */
+  library: SubSubscription[]
 }

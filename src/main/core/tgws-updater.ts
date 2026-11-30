@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, writeFileSync, unlinkSync, renameSync } from 'fs
 import path from 'path'
 import { tgwsRuntimeDir } from '../utils/dirs'
 import { getAppConfig, patchAppConfig } from '../config'
-import { loadUpdateCache, saveUpdateCache } from '../utils/update-cache'
+import { clearUpdateCache, loadUpdateCache, saveUpdateCache } from '../utils/update-cache'
 import { stopTgws, getTgwsStatus } from './tgws'
 
 const REPO = 'Flowseal/tg-ws-proxy'
@@ -22,6 +22,8 @@ export interface TgwsUpdateInfo {
   releaseUrl?: string
   publishedAt?: string
   dismissed?: boolean
+  /** Ошибка проверки (сеть, лимит GitHub API) — UI не должен выдавать её за «актуальную версию». */
+  error?: string
 }
 
 function compareVersion(a: string, b: string): number {
@@ -114,8 +116,13 @@ export async function checkTgwsUpdate(force = false): Promise<TgwsUpdateInfo> {
     saveUpdateCache(CACHE_NAME, info)
     return info
   } catch (e) {
+    const message = e instanceof Error ? e.message : String(e)
     console.warn('[tgws-updater] check failed:', e)
-    return cache?.data ?? { hasUpdate: false }
+    // Ошибка сети/лимита не должна превращать установленный компонент в
+    // «не установлено»: версию берём из конфига, если кэша ещё нет.
+    const cfg = await getAppConfig().catch(() => null)
+    const installed = cache?.data?.installed ?? cfg?.tgws?.installedVersion
+    return { ...(cache?.data ?? { hasUpdate: false }), installed, error: message }
   }
 }
 
@@ -149,6 +156,10 @@ export async function installTgwsUpdate(
 
   const version = expectedVersion?.replace(/^v/, '')
   await patchAppConfig({ tgws: { ...(cfg.tgws!), installedVersion: version } })
+  // Кэш проверки хранит installed из прошлого прогона — без сброса UI предлагает
+  // «Обновить» на только что установленной версии.
+  cache = null
+  clearUpdateCache(CACHE_NAME)
 
   if (wasRunning) {
     const { startTgws } = await import('./tgws')

@@ -4,6 +4,7 @@ import { existsSync } from 'fs'
 import { BrowserWindow } from 'electron'
 import { tgwsBinaryPath } from '../utils/dirs'
 import { getAppConfig, getAppConfigSync } from '../config'
+import { updateTrayMenu } from './tray'
 
 let child: ChildProcess | null = null
 let status: CoreStatus = { state: 'stopped' }
@@ -24,6 +25,7 @@ function log(type: ControllerLog['type'], payload: string): void {
 function setStatus(next: Partial<CoreStatus>): void {
   status = { ...status, ...next }
   broadcast('tgws:status', status)
+  updateTrayMenu()
 }
 
 export function getTgwsStatus(): CoreStatus {
@@ -130,11 +132,13 @@ async function startTgwsImpl(): Promise<void> {
     if (t.fakeTlsDomain) args.push('--fake-tls-domain', t.fakeTlsDomain)
 
     log('info', `spawning: ${bin} ${args.join(' ')}`)
+    let spawnError: string | null = null
     child = spawn(bin, args, { windowsHide: true })
 
     child.stdout?.on('data', (buf) => log('info', buf.toString().trimEnd()))
     child.stderr?.on('data', (buf) => log('warn', buf.toString().trimEnd()))
     child.on('error', (err) => {
+      spawnError = err.message
       log('error', `child error: ${err.message}`)
       setStatus({ state: 'error', lastError: err.message, pid: undefined })
       child = null
@@ -146,21 +150,24 @@ async function startTgwsImpl(): Promise<void> {
       setStatus({
         state: wasGraceful ? 'stopped' : 'error',
         pid: undefined,
+        startedAt: undefined,
         lastError: wasGraceful ? undefined : (code != null ? `exited with code ${code}` : undefined)
       })
     })
 
     await new Promise((r) => setTimeout(r, 120))
     if (!child || child.exitCode != null) {
-      throw new Error('process died immediately after spawn')
+      // Не теряем исходную причину (EACCES/EHOSTUNREACH/...): она нужна UI,
+      // чтобы показать «нужны права администратора», а не «умер сразу».
+      throw new Error(spawnError ?? 'process died immediately after spawn')
     }
 
-    setStatus({ state: 'running', pid: child.pid })
+    setStatus({ state: 'running', pid: child.pid, startedAt: Date.now() })
     log('info', `✓ running (pid=${child.pid})`)
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
     log('error', `startup failed: ${msg}`)
-    setStatus({ state: 'error', lastError: msg, pid: undefined })
+    setStatus({ state: 'error', lastError: msg, pid: undefined, startedAt: undefined })
     if (child) {
       try { child.kill('SIGKILL') } catch { /* noop */ }
       child = null
@@ -201,6 +208,6 @@ async function stopTgwsImpl(): Promise<void> {
 
   child = null
   stopRequested = false
-  setStatus({ state: 'stopped', pid: undefined })
+  setStatus({ state: 'stopped', pid: undefined, startedAt: undefined })
   log('info', 'TG WS Proxy stopped')
 }

@@ -1,11 +1,13 @@
 import { spawn, ChildProcess } from 'child_process'
-import { existsSync, readdirSync, mkdirSync, rmSync, writeFileSync } from 'fs'
+import { existsSync, readdirSync, readFileSync, mkdirSync, rmSync, writeFileSync } from 'fs'
 import path from 'path'
 import AdmZip from 'adm-zip'
 import { BrowserWindow } from 'electron'
 import { zapretBundleDir, zapretRuntimeDir } from '../utils/dirs'
 import { getAppConfig } from '../config'
 import { applyHostsEntries, removeHostsEntries, generateHostsEntries } from './hosts'
+import { updateTrayMenu } from './tray'
+import { mt } from '../utils/i18n'
 
 export interface StrategyDescriptor {
   file: string
@@ -30,6 +32,7 @@ function log(type: ControllerLog['type'], payload: string): void {
 function setStatus(next: Partial<CoreStatus>): void {
   status = { ...status, ...next }
   broadcast('zapret:status', status)
+  updateTrayMenu()
 }
 
 export function getZapretStatus(): CoreStatus {
@@ -56,7 +59,7 @@ export function installZapretBundle(bytes: Uint8Array): { strategies: number; in
     (e) => !e.isDirectory && /(^|\/)general\.bat$/i.test(normalize(e.entryName))
   )
   if (!generalEntry) {
-    throw new Error('Архив не содержит general.bat — это не сборка Zapret')
+    throw new Error(mt('zapret.errNoGeneral'))
   }
 
   const generalPath = normalize(generalEntry.entryName)
@@ -69,7 +72,7 @@ export function installZapretBundle(bytes: Uint8Array): { strategies: number; in
     (e) => !e.isDirectory && normalize(e.entryName).toLowerCase() === expectedBin.toLowerCase()
   )
   if (!hasBin) {
-    throw new Error('Архив повреждён или неполный: не найден bin/winws.exe')
+    throw new Error(mt('zapret.errIncomplete'))
   }
 
   const dest = zapretRuntimeDir()
@@ -128,6 +131,40 @@ export function killWinws(): Promise<void> {
   })
 }
 
+function parseStrategyArgs(batPath: string, bundle: string, gameFilter: boolean): string[] {
+  try {
+    let raw = readFileSync(batPath, 'utf-8')
+    // Склеиваем переносы строк Windows batch (`^`)
+    raw = raw.replace(/\^\r?\n/g, ' ')
+    const binDir = path.join(bundle, 'bin') + path.sep
+    const listsDir = path.join(bundle, 'lists') + path.sep
+    const gamePorts = gameFilter ? '1024-65535' : '0'
+    raw = raw
+      .replace(/%~dp0/gi, bundle + path.sep)
+      .replace(/%BIN%/gi, binDir)
+      .replace(/%LISTS%/gi, listsDir)
+      .replace(/%GameFilter%/gi, gamePorts)
+
+    // Находим строку запуска winws.exe
+    const lines = raw.split(/\r?\n/)
+    for (const line of lines) {
+      const m = line.match(/winws\.exe["']?\s+(.+)$/i)
+      if (!m) continue
+      const tokens: string[] = []
+      const re = /"([^"]*)"|(\S+)/g
+      let hit: RegExpExecArray | null
+      while ((hit = re.exec(m[1])) !== null) {
+        const val = hit[1] ?? hit[2]
+        if (val) tokens.push(val)
+      }
+      return tokens
+    }
+  } catch {
+    /* ignore */
+  }
+  return []
+}
+
 async function startZapretImpl(): Promise<void> {
   if (child) {
     log('warn', 'startZapret ignored: already running')
@@ -171,28 +208,32 @@ async function startZapretImpl(): Promise<void> {
       throw new Error(`winws.exe not found: ${winwsPath}`)
     }
 
-    const args: string[] = []
+    const args = parseStrategyArgs(batPath, bundle, Boolean(cfg.zapret.gameFilter))
 
-    if (cfg.zapret.gameFilter) {
-      args.push('--wf-tcp', '80,443,1024-65535', '--wf-udp', '1024-65535')
-    }
-
-    if (cfg.zapret.ipsetMode && cfg.zapret.ipsetMode !== 'none') {
-      const ipsetPath = path.join(bundle, 'ipset-all.txt')
-      if (existsSync(ipsetPath)) {
-        args.push('--ipset', ipsetPath)
-        if (cfg.zapret.ipsetMode === 'any') args.push('--ipset-exclude')
+    if (args.length === 0) {
+      if (cfg.zapret.gameFilter) {
+        args.push('--wf-tcp', '80,443,1024-65535', '--wf-udp', '1024-65535')
+      }
+      if (cfg.zapret.ipsetMode && cfg.zapret.ipsetMode !== 'none') {
+        const ipsetPath = path.join(bundle, 'ipset-all.txt')
+        if (existsSync(ipsetPath)) {
+          args.push('--ipset', ipsetPath)
+          if (cfg.zapret.ipsetMode === 'any') args.push('--ipset-exclude')
+        }
       }
     }
 
+    log('info', `strategy: ${strategy}`)
     log('info', `spawning: ${winwsPath} ${args.join(' ')}`)
+    let spawnError: string | null = null
     child = spawn(winwsPath, args, { windowsHide: true, cwd: bundle })
 
     child.stdout?.on('data', (buf) => log('info', buf.toString().trimEnd()))
     child.stderr?.on('data', (buf) => log('warn', buf.toString().trimEnd()))
     child.on('error', (err) => {
+      spawnError = err.message
       log('error', `child error: ${err.message}`)
-      setStatus({ state: 'error', lastError: err.message, pid: undefined })
+      setStatus({ state: 'error', lastError: err.message, pid: undefined, startedAt: undefined })
       child = null
     })
     child.on('exit', (code, signal) => {
@@ -202,21 +243,24 @@ async function startZapretImpl(): Promise<void> {
       setStatus({
         state: wasGraceful ? 'stopped' : 'error',
         pid: undefined,
+        startedAt: undefined,
         lastError: wasGraceful ? undefined : (code != null ? `exited with code ${code}` : undefined)
       })
     })
 
     await new Promise((r) => setTimeout(r, 300))
     if (!child || child.exitCode != null) {
-      throw new Error('winws.exe died immediately after spawn')
+      // Не теряем исходную причину (EACCES/EHOSTUNREACH/...): она нужна UI,
+      // чтобы показать «нужны права администратора», а не «умер сразу».
+      throw new Error(spawnError ?? 'winws.exe died immediately after spawn')
     }
 
-    setStatus({ state: 'running', pid: child.pid })
+    setStatus({ state: 'running', pid: child.pid, startedAt: Date.now() })
     log('info', `✓ running (pid=${child.pid})`)
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
     log('error', `startup failed: ${msg}`)
-    setStatus({ state: 'error', lastError: msg, pid: undefined })
+    setStatus({ state: 'error', lastError: msg, pid: undefined, startedAt: undefined })
     if (child) {
       try { child.kill('SIGKILL') } catch { /* noop */ }
       child = null
@@ -267,6 +311,6 @@ async function stopZapretImpl(): Promise<void> {
 
   child = null
   stopRequested = false
-  setStatus({ state: 'stopped', pid: undefined })
+  setStatus({ state: 'stopped', pid: undefined, startedAt: undefined })
   log('info', 'Zapret stopped')
 }

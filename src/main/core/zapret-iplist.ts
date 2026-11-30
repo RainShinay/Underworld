@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync, copyFileSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { zapretBundleDir } from '../utils/dirs'
+import { mt } from '../utils/i18n'
 
 const IPV4_CIDR = /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\/(?:[0-9]|[12]\d|3[0-2]))?$/
 const IPV6_CIDR = /^(?:[A-Fa-f0-9:]+:+)+[A-Fa-f0-9]*(?:\/(?:1[0-1]\d|12[0-8]|\d{1,2}))?$/
@@ -212,7 +213,7 @@ export function restoreIpListBackup(): IpListSnapshot {
   ensureDirOrThrow()
   const src = backupFile()
   if (!existsSync(src)) {
-    throw new Error('Резервная копия ещё не создана')
+    throw new Error(mt('iplist.backupMissing'))
   }
   copyFileSync(src, listFile())
   return getIpListSnapshot()

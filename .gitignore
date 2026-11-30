@@ -39,3 +39,16 @@ logs/
 # Temporary
 *.tmp
 *.backup
+
+# Local AI tooling and generated maps
+.claude/
+.continue/
+graphify-out/
+src/graphify-out/
+shots/
+.underworld-secrets
+# Deploy runtime data and secrets
+deploy/data/
+deploy/secrets/
+deploy/.env
+server/data/

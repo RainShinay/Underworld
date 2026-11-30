@@ -7,51 +7,36 @@ interface CollapsibleSectionProps {
   icon?: React.ReactNode
   right?: React.ReactNode
   defaultOpen?: boolean
+  /** Устарел: белые неоновые рамки убраны, панель всегда в стиле Главной. */
   neon?: string
   variant?: 'card' | 'inset'
   children: React.ReactNode
 }
 
+/** Панель с раскрывающимся содержимым: та же карточка, что и на Главной. */
 const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
   title,
   icon,
   right,
   defaultOpen = false,
-  neon,
   variant = 'card',
   children
 }) => {
   const [open, setOpen] = useState(defaultOpen)
 
   return (
-    <div
-      className={
-        variant === 'inset'
-          ? 'rounded-xl border border-white/[0.07] bg-white/[0.035] overflow-hidden'
-          : `glass rounded-2xl overflow-hidden transition-shadow duration-300 ${neon ?? ''}`
-      }
-    >
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className={
-          variant === 'inset'
-            ? 'w-full flex items-center gap-2.5 cursor-pointer transition-colors text-left px-5 py-4 hover:bg-white/[0.03]'
-            : 'w-full flex items-center gap-2.5 cursor-pointer hover:bg-white/5 transition-colors text-left px-5 py-4'
-        }
-      >
+    <section className={`uw-panel ${open ? 'is-open' : ''}`}>
+      <button type="button" onClick={() => setOpen((o) => !o)} className="uw-panel-head">
         {icon}
-        <span
+        <strong
           className={
-            variant === 'inset'
-              ? 'text-[13px] font-bold uppercase tracking-[0.05em] text-neutral-100'
-              : 'text-[13px] font-semibold font-display uppercase tracking-[0.12em] text-neutral-200'
+            variant === 'inset' ? '!font-bold !normal-case !tracking-[0.05em] !text-[13px]' : ''
           }
         >
           {title}
-        </span>
+        </strong>
         {right && (
-          <span className="ml-auto flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+          <span className="uw-panel-actions flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
             {right}
           </span>
         )}
@@ -60,7 +45,7 @@ const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
           transition={{ duration: 0.25 }}
           className={right ? 'pl-2' : 'ml-auto'}
         >
-          <ChevronDown size={15} className="text-neutral-500" />
+          <ChevronDown size={15} className="text-[var(--text-3)]" />
         </motion.span>
       </button>
       <AnimatePresence initial={false}>
@@ -72,15 +57,11 @@ const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.28, ease: 'easeInOut' }}
           >
-            <div
-              className={variant === 'inset' ? 'px-5 pb-5' : 'px-5 pb-5 pt-1 border-t border-white/[0.06]'}
-            >
-              {children}
-            </div>
+            <div className="uw-panel-body">{children}</div>
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </section>
   )
 }
 

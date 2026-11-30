@@ -1,187 +1,460 @@
-import React, { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { motion, AnimatePresence } from 'framer-motion'
-import { useTgwsStore } from '@renderer/store/tgws-store'
-import { useZapretStore } from '@renderer/store/zapret-store'
-import { useWarpStore } from '@renderer/store/warp-store'
-import { tgwsStart, tgwsStop, zapretStart, zapretStop, warpStart, warpStop } from '@renderer/utils/ipc'
-import { toast } from 'sonner'
-import { MessageCircle, Shield, Globe, Settings2, Play, Square } from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
-import ContextMenu from '@renderer/components/context-menu'
-import type { ContextMenuItem } from '@renderer/components/context-menu'
-import { LogoFull } from '@renderer/components/logo'
-import ZapBolt from '@renderer/components/zap-bolt'
-
-function statusLabel(state: string): string {
-  if (state === 'running') return 'Работает'
-  if (state === 'starting') return 'Запуск…'
-  if (state === 'stopping') return 'Остановка…'
-  if (state === 'error') return 'Ошибка'
-  return 'Остановлен'
-}
+import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { motion } from "framer-motion";
+import {
+  Activity,
+  ArrowUpRight,
+  CheckCircle2,
+  Globe2,
+  Link2,
+  MessageCircle,
+  Play,
+  RefreshCw,
+  RotateCcw,
+  ShieldCheck,
+  Square,
+  Terminal,
+  Zap,
+} from "lucide-react";
+import { toast } from "sonner";
+import { useTgwsStore } from "@renderer/store/tgws-store";
+import { useZapretStore } from "@renderer/store/zapret-store";
+import { useWarpStore } from "@renderer/store/warp-store";
+import {
+  tgwsStart,
+  tgwsStop,
+  zapretStart,
+  zapretStop,
+  warpStart,
+  warpStop,
+  tgwsRestart,
+  zapretRestart,
+  warpRestart,
+  tgwsGetLink,
+  binariesStatus,
+  type BinaryStatus,
+} from "@renderer/utils/ipc";
+import ContextMenu, {
+  type ContextMenuItem,
+} from "@renderer/components/context-menu";
+import SetupComponents from "@renderer/components/setup-components";
+import { localeTag, useT, type TKey } from "@renderer/i18n";
+import type { LucideIcon } from "lucide-react";
 
 interface Service {
-  key: string
-  name: string
-  desc: string
-  icon: LucideIcon
-  customIcon?: React.ReactNode
-  color: string
-  neon: string
-  state: string
-  path: string
-  toggle: () => Promise<void>
+  key: string;
+  name: string;
+  description: string;
+  icon: LucideIcon;
+  state: string;
+  path: string;
+  port: string;
+  since?: number;
+  toggle: () => Promise<void>;
+  restart: () => Promise<void>;
 }
 
-interface ServiceCircleProps {
-  svc: Service
-  index: number
-  onContextMenu: (e: React.MouseEvent, svc: Service) => void
-}
+const STATE_KEYS: Record<string, TKey> = {
+  running: "home.state.running",
+  starting: "home.state.starting",
+  stopping: "home.state.stopping",
+  error: "home.state.error",
+  stopped: "home.state.stopped",
+};
 
-/** Кружок сервиса: иконка, анимация волн и кнопка «Конфигурация» под кружком. */
-const ServiceCircle: React.FC<ServiceCircleProps> = ({ svc, index, onContextMenu }) => {
-  const navigate = useNavigate()
-  const Icon = svc.icon
-  const running = svc.state === 'running'
-  const busy = svc.state === 'starting' || svc.state === 'stopping'
-  const [hovered, setHovered] = useState(false)
-
+const ServiceCard: React.FC<{
+  service: Service;
+  index: number;
+  onMenu: (x: number, y: number, service: Service) => void;
+}> = ({ service, index, onMenu }) => {
+  const navigate = useNavigate();
+  const t = useT();
+  const Icon = service.icon;
+  const running = service.state === "running";
+  const busy = service.state === "starting" || service.state === "stopping";
+  const handleToggle = async (): Promise<void> => {
+    try {
+      await service.toggle();
+    } catch (e) {
+      toast.error(`${service.name}: ${e}`);
+    }
+  };
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
+    <motion.article
+      initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, delay: 0.15 + index * 0.1 }}
-      className="flex flex-col items-center"
+      transition={{ delay: index * 0.06 }}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        onMenu(e.clientX, e.clientY, service);
+      }}
+      className={`service-card ${running ? "is-running" : ""}`}
     >
-      <div
-        className="relative flex flex-col items-center"
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-      >
-        {/* Невидимый «мост» между кружком и кнопкой, чтобы курсор не терял наведение */}
-        <span
-          aria-hidden
-          className="absolute left-1/2 top-full h-10 w-32 -translate-x-1/2"
-        />
-        <motion.button
-          type="button"
-          whileHover={{ scale: 1.06 }}
-          whileTap={{ scale: 0.94 }}
-          disabled={busy}
-          onClick={() => void svc.toggle()}
-          onContextMenu={(e) => {
-            e.preventDefault()
-            onContextMenu(e, svc)
-          }}
-          className={`relative rounded-full bg-white/[0.04] flex items-center justify-center cursor-pointer disabled:opacity-60 neon ${svc.neon} ${running ? 'neon-strong' : ''}`}
-          style={{ width: 'clamp(130px, 15vw, 190px)', height: 'clamp(130px, 15vw, 190px)' }}
-        >
-          {running && (
-            <>
-              <span className={`ripple-ring ${svc.color}`} />
-              <span className={`ripple-ring r2 ${svc.color}`} />
-              <span className={`ripple-ring r3 ${svc.color}`} />
-            </>
-          )}
-          {svc.customIcon ?? <Icon size={42} className={svc.color} />}
-        </motion.button>
-
-        {/* Кнопка «Конфигурация»: плавно выезжает снизу под кружком при наведении */}
-        <AnimatePresence>
-          {hovered && (
-            <motion.button
-              type="button"
-              key="config"
-              initial={{ opacity: 0, y: -12, scale: 0.9 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -12, scale: 0.9 }}
-              transition={{ duration: 0.22, ease: 'easeOut' }}
-              onClick={() => navigate(svc.path)}
-              title="Конфигурация"
-              className="svc-balloon absolute -bottom-9 z-30 flex items-center gap-1.5 rounded-full bg-white/[0.08] border border-white/20 px-3 py-1 text-[11px] font-medium text-white whitespace-nowrap cursor-pointer hover:bg-white/15 transition-colors"
-            >
-              <Settings2 size={13} />
-              Конфигурация
-            </motion.button>
-          )}
-        </AnimatePresence>
-      </div>
-
-      <div className="text-center mt-14">
-        <div className="font-display text-sm tracking-wider text-gradient">{svc.name}</div>
-        <div className={`text-xs mt-1 ${running ? 'text-white' : 'text-neutral-500'}`}>
-          {statusLabel(svc.state)}
+      <div className="service-card-top">
+        <div className={`service-icon ${running ? "is-running" : ""}`}>
+          <Icon size={19} />
         </div>
-        <div className="text-[10px] text-neutral-600 mt-0.5">{svc.desc}</div>
+        <span className={`service-state ${running ? "is-running" : ""}`}>
+          <span />
+          {t(STATE_KEYS[service.state] ?? "home.state.stopped")}
+        </span>
+        <button
+          className="service-more"
+          onClick={() => navigate(service.path)}
+          aria-label={t("home.openService", { name: service.name })}
+        >
+          <ArrowUpRight size={16} />
+        </button>
       </div>
-    </motion.div>
-  )
-}
+      <div className="service-title-row">
+        <div>
+          <h3>{service.name}</h3>
+          <p>{service.description}</p>
+        </div>
+        <span className="service-port">{service.port}</span>
+      </div>
+      <button
+        className={`service-action ${running ? "stop" : ""}`}
+        disabled={busy}
+        onClick={() => void handleToggle()}
+      >
+        {running ? <Square size={14} /> : <Play size={14} />}
+        {running
+          ? t("common.stop")
+          : busy
+            ? t("home.state.starting")
+            : t("common.start")}
+      </button>
+    </motion.article>
+  );
+};
 
 const Home: React.FC = () => {
-  const navigate = useNavigate()
-  const tgws = useTgwsStore((s) => s.status)
-  const zapret = useZapretStore((s) => s.status)
-  const warp = useWarpStore((s) => s.status)
-  const [menu, setMenu] = useState<{ x: number; y: number; svc: Service } | null>(null)
+  const navigate = useNavigate();
+  const t = useT();
+  const tgws = useTgwsStore((s) => s.status);
+  const zapret = useZapretStore((s) => s.status);
+  const warp = useWarpStore((s) => s.status);
+  const [menu, setMenu] = useState<{
+    x: number;
+    y: number;
+    service: Service;
+  } | null>(null);
+  // Наличие бинарников: без них «Ядро готово» — обещание, которое не сдержится.
+  const [bins, setBins] = useState<BinaryStatus[] | null>(null);
+  useEffect(() => {
+    binariesStatus()
+      .then(setBins)
+      .catch(() => setBins(null));
+  }, []);
 
-  const services: Service[] = [
-    {
-      key: 'tgws', name: 'TG WS', desc: 'MTProto WS прокси', icon: MessageCircle,
-      color: 'text-white', neon: 'neon', state: tgws.state, path: '/tgws',
-      toggle: async () => {
-        try { if (tgws.state === 'running') await tgwsStop(); else await tgwsStart() } catch (e) { toast.error(`TG WS: ${e}`) }
-      }
-    },
-    {
-      key: 'zapret', name: 'Zapret', desc: 'Обход DPI', icon: Shield,
-      customIcon: <ZapBolt size={42} />,
-      color: 'text-white', neon: 'neon', state: zapret.state, path: '/zapret',
-      toggle: async () => {
-        try { if (zapret.state === 'running') await zapretStop(); else await zapretStart() } catch (e) { toast.error(`Zapret: ${e}`) }
-      }
-    },
-    {
-      key: 'warp', name: 'WARP', desc: 'Cloudflare WARP+', icon: Globe,
-      color: 'text-white', neon: 'neon', state: warp.state, path: '/warp',
-      toggle: async () => {
-        try { if (warp.state === 'running') await warpStop(); else await warpStart() } catch (e) { toast.error(`WARP: ${e}`) }
-      }
+  // Правый клик по карточке: быстрые действия без перехода на страницу сервиса.
+  const copyTgwsLink = async (): Promise<void> => {
+    try {
+      const link = await tgwsGetLink();
+      await navigator.clipboard.writeText(link);
+      toast.success(t("home.copyLinkOk"));
+    } catch (e) {
+      toast.error(t("home.copyLinkError", { error: String(e) }));
     }
-  ]
-
+  };
   const menuItems: ContextMenuItem[] = menu
     ? [
-        { label: 'Настроить', icon: <Settings2 size={14} />, onClick: () => navigate(menu.svc.path) },
-        menu.svc.state === 'running'
-          ? { label: 'Остановить', icon: <Square size={14} />, danger: true, onClick: () => void menu.svc.toggle() }
-          : { label: 'Запустить', icon: <Play size={14} />, onClick: () => void menu.svc.toggle() }
+        {
+          label: t("ctx.openPage"),
+          icon: <ArrowUpRight size={15} />,
+          onClick: () => navigate(menu.service.path),
+        },
+        menu.service.state === "running"
+          ? {
+              label: t("common.stop"),
+              icon: <Square size={15} />,
+              onClick: () => void menu.service.toggle(),
+            }
+          : {
+              label: t("common.start"),
+              icon: <Play size={15} />,
+              onClick: () => void menu.service.toggle(),
+            },
+        {
+          label: t("common.restart"),
+          icon: <RotateCcw size={15} />,
+          onClick: () =>
+            void menu.service.restart().catch((e) => toast.error(`${e}`)),
+        },
+        ...(menu.service.key === "tgws"
+          ? [
+              {
+                label: t("common.copyLink"),
+                icon: <Link2 size={15} />,
+                onClick: () => void copyTgwsLink(),
+              },
+            ]
+          : []),
       ]
-    : []
-
+    : [];
+  const services: Service[] = [
+    {
+      key: "tgws",
+      name: "TG WS",
+      description: t("service.tgws.desc"),
+      icon: MessageCircle,
+      state: tgws.state,
+      since: tgws.startedAt,
+      path: "/tgws",
+      port: "1443",
+      toggle: () => (tgws.state === "running" ? tgwsStop() : tgwsStart()),
+      restart: () => tgwsRestart(),
+    },
+    {
+      key: "zapret",
+      name: "Zapret",
+      description: t("service.zapret.desc"),
+      icon: Zap,
+      state: zapret.state,
+      since: zapret.startedAt,
+      path: "/zapret",
+      port: "system",
+      toggle: () => (zapret.state === "running" ? zapretStop() : zapretStart()),
+      restart: () => zapretRestart(),
+    },
+    {
+      key: "warp",
+      name: "WARP",
+      description: t("service.warp.desc"),
+      icon: Globe2,
+      state: warp.state,
+      since: warp.startedAt,
+      path: "/warp",
+      port: "wireguard",
+      toggle: () => (warp.state === "running" ? warpStop() : warpStart()),
+      restart: () => warpRestart(),
+    },
+  ];
+  const activeCount = services.filter((s) => s.state === "running").length;
+  const errorCount = services.filter((s) => s.state === "error").length;
+  const hasError = errorCount > 0;
+  const busy = services.some(
+    (s) => s.state === "starting" || s.state === "stopping",
+  );
+  const missing = (bins ?? []).filter((b) => !b.installed);
+  const installedCount = bins ? bins.length - missing.length : services.length;
+  // Приветствие по времени суток вместо статичного «Добрый вечер».
+  const hour = new Date().getHours();
+  const greeting =
+    hour < 5
+      ? t("home.greeting.night")
+      : hour < 12
+        ? t("home.greeting.morning")
+        : hour < 18
+          ? t("home.greeting.day")
+          : t("home.greeting.evening");
+  // Сводка состояния: сбои важнее переключения, переключение важнее простоя.
+  const health = hasError
+    ? {
+        line1: t("home.health.failures"),
+        line2: `${errorCount} / ${services.length}`,
+        cls: "is-bad",
+      }
+    : missing.length > 0
+      ? {
+          line1: t("home.health.missing"),
+          line2: t("home.health.missingOf", { n: missing.length }),
+          cls: "is-warn",
+        }
+      : busy
+        ? {
+            line1: t("home.health.switching"),
+            line2: t("home.health.starting"),
+            cls: "is-warn",
+          }
+        : activeCount > 0
+          ? {
+              line1: t("home.health.allGood"),
+              line2: t("home.health.normal"),
+              cls: "",
+            }
+          : {
+              line1: t("home.health.waiting"),
+              line2: t("home.health.start"),
+              cls: "is-idle",
+            };
+  const activity = services.filter((s) => s.state !== "stopped");
+  const timeFmt = (ts: number): string =>
+    new Date(ts).toLocaleTimeString(localeTag(), {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
   return (
-    <div className="min-h-[calc(100vh-2rem)] flex flex-col items-center justify-center gap-12 p-8">
-      <LogoFull />
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, delay: 0.1 }}
-        className="flex flex-wrap items-start justify-center gap-10"
-      >
-        {services.map((svc, idx) => (
-          <ServiceCircle
-            key={svc.key}
-            svc={svc}
-            index={idx}
-            onContextMenu={(e, s) => setMenu({ x: e.clientX, y: e.clientY, svc: s })}
+    <main className="dashboard-shell">
+      <header className="dashboard-header">
+        <div>
+          <div className="eyebrow">
+            <span className="eyebrow-line" /> {t("home.eyebrow")}
+          </div>
+          <h1>{greeting}</h1>
+          <p>{t("home.subtitle")}</p>
+        </div>
+        <button
+          className="dashboard-refresh"
+          onClick={() => window.location.reload()}
+        >
+          <RefreshCw size={15} /> {t("common.refresh")}
+        </button>
+      </header>
+      <section className={`overview-card ${hasError ? "has-error" : ""}`}>
+        <div className="overview-main">
+          <div className="overview-orb">
+            <ShieldCheck size={29} />
+          </div>
+          <div>
+            <span className="overview-label">{t("home.systemState")}</span>
+            <h2>
+              {hasError
+                ? t("home.title.check")
+                : missing.length > 0
+                  ? t("home.title.install")
+                  : busy
+                    ? t("home.title.switching")
+                    : activeCount > 0
+                      ? t("home.title.active")
+                      : t("home.title.ready")}
+            </h2>
+            <p>
+              {activeCount > 0
+                ? t("home.note.running", { n: activeCount })
+                : missing.length > 0
+                  ? t("home.note.install")
+                  : t("home.note.start")}
+            </p>
+          </div>
+        </div>
+        <div className="overview-metrics">
+          <div>
+            <strong>{activeCount.toString().padStart(2, "0")}</strong>
+            <span>{t("home.metric.active")}</span>
+          </div>
+          <div>
+            <strong>
+              {installedCount}/{services.length}
+            </strong>
+            <span>{t("home.metric.components")}</span>
+          </div>
+          <div className={`overview-health ${health.cls}`}>
+            <span className="health-ring">
+              <CheckCircle2 size={15} />
+            </span>
+            <span>
+              {health.line1}
+              <br />
+              {health.line2}
+            </span>
+          </div>
+        </div>
+      </section>
+      {missing.length > 0 && (
+        <SetupComponents
+          onInstalled={() => {
+            void binariesStatus()
+              .then(setBins)
+              .catch(() => void 0);
+          }}
+        />
+      )}
+      <div className="section-heading">
+        <div>
+          <span className="eyebrow">
+            {t("home.servicesEyebrow").toUpperCase()}
+          </span>
+          <h2>{t("home.services")}</h2>
+        </div>
+        <span className="section-count">
+          {t("home.servicesCount", { n: activeCount })}
+        </span>
+      </div>
+      <section className="service-grid">
+        {services.map((service, index) => (
+          <ServiceCard
+            key={service.key}
+            service={service}
+            index={index}
+            onMenu={(x, y, s) => setMenu({ x, y, service: s })}
           />
         ))}
-      </motion.div>
-      {menu && <ContextMenu x={menu.x} y={menu.y} items={menuItems} onClose={() => setMenu(null)} />}
-    </div>
-  )
-}
+      </section>
+      <section className="quick-grid">
+        <button className="quick-card" onClick={() => navigate("/diagnostics")}>
+          <div className="quick-icon">
+            <Activity size={18} />
+          </div>
+          <div>
+            <strong>{t("home.quickDiagnostics")}</strong>
+            <span>{t("home.quickDiagnosticsNote")}</span>
+          </div>
+          <ArrowUpRight size={16} />
+        </button>
+        <button
+          className="quick-card"
+          onClick={() => navigate("/subscriptions")}
+        >
+          <div className="quick-icon">
+            <Terminal size={18} />
+          </div>
+          <div>
+            <strong>{t("home.quickConfigurator")}</strong>
+            <span>{t("home.quickConfiguratorNote")}</span>
+          </div>
+          <ArrowUpRight size={16} />
+        </button>
+        <div className="activity-card">
+          <div className="activity-head">
+            <span>{t("home.activity")}</span>
+            <small>
+              {activity.length > 0
+                ? t("home.activityNow")
+                : t("home.activityNone")}
+            </small>
+          </div>
+          {activity.length === 0 && (
+            <div className="activity-row muted">
+              <span className="activity-dot is-idle" />
+              <span>{t("home.noServices")}</span>
+              <time>—</time>
+            </div>
+          )}
+          {activity.map((s) => (
+            <div
+              key={s.key}
+              className={`activity-row ${s.state === "running" ? "" : "muted"}`}
+            >
+              <span
+                className={`activity-dot ${s.state === "error" ? "is-bad" : s.state === "running" ? "" : "is-idle"}`}
+              />
+              <span>
+                {s.name} — {t(STATE_KEYS[s.state] ?? "home.state.stopped")}
+              </span>
+              <time>{s.since ? timeFmt(s.since) : "—"}</time>
+            </div>
+          ))}
+        </div>
+      </section>
+      {/* Подсказки: палитра, контекстное меню и горячие клавиши не видны сами по себе —
+          напоминаем о них там, где пользователь закончил читать состояние системы. */}
+      <section className="home-hints">
+        <span className="home-hint">{t("home.hints.palette")}</span>
+        <span className="home-hint">{t("home.hints.context")}</span>
+        <span className="home-hint">{t("home.hints.shortcuts")}</span>
+      </section>
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          items={menuItems}
+          onClose={() => setMenu(null)}
+        />
+      )}
+    </main>
+  );
+};
 
-export default Home
+export default Home;

@@ -17,6 +17,17 @@ export const getAppConfig = (): Promise<AppConfig> => invoke('app:getConfig')
 export const patchAppConfig = (patch: Partial<AppConfig>): Promise<void> =>
   invoke('app:patchConfig', patch)
 export const getAppVersion = (): Promise<string> => invoke('app:version')
+/** Масштаб интерфейса окна (0.8–1.4). Возвращает применённое значение. */
+export const setUiZoom = (scale: number): Promise<number> => invoke('app:setZoom', scale)
+
+export interface BinaryStatus {
+  name: string
+  path: string
+  installed: boolean
+}
+
+/** Наличие бинарников сервисов — проверяется без сети и без запуска. */
+export const binariesStatus = (): Promise<BinaryStatus[]> => invoke('app:binaries')
 
 // ---- TG WS Proxy
 export const tgwsStatus = (): Promise<CoreStatus> => invoke('tgws:status')
@@ -51,6 +62,37 @@ export const warpStart = (): Promise<void> => invoke('warp:start')
 export const warpStop = (): Promise<void> => invoke('warp:stop')
 export const warpRestart = (): Promise<void> => invoke('warp:restart')
 export const warpScan = (): Promise<string[]> => invoke('warp:scan')
+/** Проверка реального выхода: IP, colo и признак WARP через SOCKS5. */
+export const warpTest = (): Promise<WarpTestResult> => invoke('warp:test')
+/** Pro: подобрать самый быстрый endpoint. Право проверяется в main. */
+export const warpAutoEndpoint = (): Promise<string> => invoke('warp:autoEndpoint')
+export const licenseStatus = (): Promise<LicenseStatus> => invoke('license:status')
+export const licenseActivate = (key: string): Promise<LicenseStatus> => invoke('license:activate', key)
+export const licenseDeactivate = (): Promise<LicenseStatus> => invoke('license:deactivate')
+
+// ---- Underworld Cloud (аккаунты) --------------------------------------------
+export const cloudStatus = (force = false): Promise<CloudStatus> => invoke('cloud:status', force)
+export const cloudRegister = (input: { email: string; password: string; name?: string; acceptTerms: boolean }): Promise<CloudStatus> =>
+  invoke('cloud:register', input)
+export const cloudLogin = (input: { email: string; password: string }): Promise<CloudStatus> =>
+  invoke('cloud:login', input)
+export const cloudLogout = (): Promise<CloudStatus> => invoke('cloud:logout')
+export const cloudUpdateProfile = (name: string): Promise<CloudStatus> => invoke('cloud:updateProfile', name)
+export const cloudDelete = (password: string): Promise<CloudStatus> => invoke('cloud:delete', password)
+export const cloudSetEndpoint = (endpoint: string): Promise<CloudStatus> => invoke('cloud:setEndpoint', endpoint)
+export const cloudChangePassword = (currentPassword: string, newPassword: string): Promise<void> =>
+  invoke('cloud:changePassword', currentPassword, newPassword)
+export const cloudSessions = (): Promise<CloudSession[]> => invoke('cloud:sessions')
+export const cloudRevokeSession = (id: string): Promise<void> => invoke('cloud:revokeSession', id)
+export const cloudRevokeOtherSessions = (): Promise<number> => invoke('cloud:revokeOtherSessions')
+
+// ---- Анонимная статистика ---------------------------------------------------
+export const telemetryStatus = (): Promise<TelemetryStatus> => invoke('telemetry:status')
+export const telemetrySet = (enabled: boolean, version?: string): Promise<TelemetryStatus> =>
+  invoke('telemetry:set', enabled, version)
+export const telemetryEvent = (name: string, props?: Record<string, unknown>): Promise<void> =>
+  invoke('telemetry:event', name, props)
+export const openExternal = (url: string): Promise<void> => invoke('shell:openExternal', url)
 export const warpCheckUpdate = (force = false): Promise<WarpUpdateInfo> =>
   invoke('warp:checkUpdate', force)
 export const warpInstallUpdate = (url: string, expectedVersion?: string): Promise<{ installedVersion?: string; sizeBytes: number }> =>
@@ -89,8 +131,46 @@ export const zapretCheckServiceHealth = (ids?: ServiceProfileId[]): Promise<Serv
 // ---- Elevation
 export const isAdmin = (): Promise<boolean> => invoke('app:isAdmin')
 
+// ---- Subscriptions & accounts
+export const subsGetStore = (): Promise<SubStore> => invoke('subs:getStore')
+export const subsCreateAccount = (name: string): Promise<SubAccount> =>
+  invoke('subs:createAccount', name)
+export const subsDeleteAccount = (id: string): Promise<boolean> =>
+  invoke('subs:deleteAccount', id)
+export const subsSelectAccount = (id: string): Promise<boolean> =>
+  invoke('subs:selectAccount', id)
+export const subsRenameAccount = (id: string, name: string): Promise<boolean> =>
+  invoke('subs:renameAccount', id, name)
+export const subsToggleTemplate = (accountId: string, templateId: string): Promise<boolean> =>
+  invoke('subs:toggleTemplate', accountId, templateId)
+export const subsAddSubscription = (
+  accountId: string,
+  name: string,
+  url: string,
+  links = ''
+): Promise<SubSubscription | null> =>
+  invoke('subs:addSubscription', accountId, name, url, links)
+export const subsRemoveSubscription = (accountId: string, subId: string): Promise<boolean> =>
+  invoke('subs:removeSubscription', accountId, subId)
+export const subsRefreshSubscription = (
+  accountId: string,
+  subId: string
+): Promise<{ ok: boolean; message?: string; nodeCount?: number }> =>
+  invoke('subs:refreshSubscription', accountId, subId)
+export const subsRenderAccount = (accountId: string): Promise<SubRenderResult | null> =>
+  invoke('subs:renderAccount', accountId)
+export const subsCreateTemplate = (
+  name: string,
+  description: string,
+  rules: string[]
+): Promise<SubTemplate> => invoke('subs:createTemplate', name, description, rules)
+export const subsDeleteTemplate = (id: string): Promise<boolean> =>
+  invoke('subs:deleteTemplate', id)
+
 // ---- Diagnostics
 export const runDiagnostics = (): Promise<DiagnosticsReport> => invoke('diagnostics:run')
+/** Pro: сохранить отчёт в JSON через диалог. */
+export const exportDiagnostics = (report: DiagnosticsReport): Promise<string | null> => invoke('diagnostics:export', report)
 
 // ---- Export / Import
 export const exportConfig = (): Promise<string | null> => invoke('config:export')
@@ -111,6 +191,7 @@ export const appRelaunch = (): Promise<void> => invoke('app:relaunch')
 
 // ---- Update info types
 export interface TgwsUpdateInfo {
+  error?: string
   installed?: string
   latest?: string
   hasUpdate: boolean
@@ -122,6 +203,7 @@ export interface TgwsUpdateInfo {
   dismissed?: boolean
 }
 export interface ZapretUpdateInfo {
+  error?: string
   installed?: string
   latest?: string
   hasUpdate: boolean
@@ -133,6 +215,7 @@ export interface ZapretUpdateInfo {
   dismissed?: boolean
 }
 export interface WarpUpdateInfo {
+  error?: string
   installed?: string
   latest?: string
   hasUpdate: boolean

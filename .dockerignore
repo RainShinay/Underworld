@@ -1,0 +1,14 @@
+node_modules
+out
+dist
+release
+shots
+site
+docs
+deploy/data
+deploy/secrets
+server/data
+server/test
+.git
+.gitignore
+*.log

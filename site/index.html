@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Underworld — сеть под контролем</title>
+    <meta name="description" content="Underworld — Windows-приложение для Telegram WS, Zapret, Cloudflare WARP, hosts и диагностики сети. Локальные лицензии, ноль телеметрии по умолчанию." />
+    <meta name="theme-color" content="#050607" />
+    <meta property="og:title" content="Underworld — сеть под контролем" />
+    <meta property="og:description" content="Один центр управления соединением. Бесплатная база, честный Pro и никакой слежки по умолчанию." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="assets/home.png" />
+    <meta property="og:image:alt" content="Интерфейс Underworld" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="assets/home.png" />
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Unbounded:wght@300;400;500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="grain" aria-hidden="true"></div>
+    <header class="nav" id="top">
+      <a class="brand" href="#top" aria-label="Underworld">
+        <svg viewBox="0 0 200 220" aria-hidden="true"><path d="M40 20 L40 130 A60 60 0 0 0 160 130 L160 20 L130 20 L130 130 A30 30 0 0 1 70 130 L70 20 Z"/></svg>
+        <span><b>UNDERWORLD</b><small>NETWORK CONTROL</small></span>
+      </a>
+      <nav class="nav-links" id="navLinks">
+        <a href="#features">Возможности</a>
+        <a href="#pro">Pro</a>
+        <a href="#download">Скачать</a>
+        <a href="#faq">FAQ</a>
+        <a href="privacy.html">Приватность</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-sm btn-ghost nav-github" data-github href="#" rel="noreferrer" target="_blank">GitHub</a>
+        <a class="btn btn-sm btn-primary" data-download href="#download">Скачать</a>
+        <button class="nav-toggle" id="navToggle" aria-label="Меню" aria-expanded="false"><span></span><span></span></button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-glow" aria-hidden="true"></div>
+        <div class="hero-orbit" aria-hidden="true"></div>
+        <div class="hero-copy reveal">
+          <span class="eyebrow"><i></i> WINDOWS 10/11 · ЛОКАЛЬНО · БЕЗ ОБЛАКА ПО УМОЛЧАНИЮ</span>
+          <h1>Сеть<br /><em>под контролем.</em></h1>
+          <p class="lead">Telegram WS, Zapret, Cloudflare WARP, hosts и диагностика — в одном спокойном интерфейсе. Без подписок на базовые функции и без скрытых отправок данных.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary btn-lg" data-download href="#download"><span class="win-dot"></span> Скачать для Windows</a>
+            <a class="btn btn-ghost btn-lg" href="#pro">Что даёт Pro <span class="arr">↗</span></a>
+          </div>
+          <div class="hero-meta">
+            <span id="versionLabel">v1.0.0</span><span>·</span><span>64-bit</span><span>·</span><span id="sizeLabel">~110 МБ</span>
+            <span class="hero-meta-note" id="buildNote">сборка готовится к релизу</span>
+          </div>
+        </div>
+        <div class="hero-visual reveal" data-delay="1">
+          <div class="shot-frame">
+            <div class="shot-bar"><i></i><i></i><i></i><span>Underworld · Обзор</span></div>
+            <img src="assets/home.png" alt="Главный экран Underworld с состоянием сервисов" width="1920" height="1078" />
+            <div class="shot-fade" aria-hidden="true"></div>
+          </div>
+          <div class="float-card float-a"><b>WARP</b><span>endpoint выбран</span><i class="ok"></i></div>
+          <div class="float-card float-b"><b>0</b><span>телеметрии без согласия</span></div>
+        </div>
+      </section>
+
+      <section class="ticker" aria-label="Принципы">
+        <div class="ticker-track">
+          <span>ЛОКАЛЬНАЯ ЛИЦЕНЗИЯ</span><i></i><span>3 СЕТЕВЫХ ИНСТРУМЕНТА</span><i></i><span>РУССКИЙ · ENGLISH · 中文</span><i></i><span>БЕЗ РЕКЛАМЫ</span><i></i><span>ОТКРЫТАЯ ДИАГНОСТИКА</span><i></i>
+          <span>ЛОКАЛЬНАЯ ЛИЦЕНЗИЯ</span><i></i><span>3 СЕТЕВЫХ ИНСТРУМЕНТА</span><i></i><span>РУССКИЙ · ENGLISH · 中文</span><i></i><span>БЕЗ РЕКЛАМЫ</span><i></i><span>ОТКРЫТАЯ ДИАГНОСТИКА</span><i></i>
+        </div>
+      </section>
+
+      <section class="section" id="features">
+        <div class="section-head reveal">
+          <span class="eyebrow"><i></i> ВОЗМОЖНОСТИ</span>
+          <h2>Не набор утилит.<br /><span class="dim">Один центр управления.</span></h2>
+          <p>Каждый инструмент показывает реальное состояние: процесс, порт, версию, фактический выход. Никаких «успешно» без проверки.</p>
+        </div>
+        <div class="bento">
+          <article class="card card-wide reveal">
+            <div class="card-icon">TG</div>
+            <h3>Telegram WS Proxy</h3>
+            <p>Локальный прокси с FakeTLS, пулом соединений и понятным статусом. Порт, версия и хвост логов — на одном экране.</p>
+            <div class="mini-ui"><span class="dot ok"></span> localhost:1443 <span class="pill">running</span><span class="mini-line"></span></div>
+          </article>
+          <article class="card reveal" data-delay="1">
+            <div class="card-icon">ZP</div>
+            <h3>Zapret</h3>
+            <p>Стратегии, тесты и установка из сборки. Видно, что реально применилось.</p>
+          </article>
+          <article class="card reveal" data-delay="2">
+            <div class="card-icon">CF</div>
+            <h3>Cloudflare WARP</h3>
+            <p>SOCKS5 через WARP+, ручной endpoint или автовыбор самого быстрого.</p>
+          </article>
+          <article class="card reveal">
+            <div class="card-icon">HS</div>
+            <h3>Hosts</h3>
+            <p>Генератор, резервные копии и безопасное применение.</p>
+          </article>
+          <article class="card reveal">
+            <div class="card-icon">SB</div>
+            <h3>Сайдбар уступает место</h3>
+            <p>Панель не перекрывает интерфейс: открываясь, сдвигает контент вправо, закрываясь — возвращает его в центр. Язычок-ручка и Ctrl+B.</p>
+            <div class="mini-ui"><span class="dot ok"></span> 238 px <span class="pill">shift</span><span class="mini-line"></span></div>
+          </article>
+          <article class="card card-wide reveal" data-delay="1">
+            <div class="card-icon">DX</div>
+            <h3>Диагностика без украшательств</h3>
+            <p>DNS, доступность сервисов, права администратора, локальные порты и версии бинарников. Один отчёт — одна правда.</p>
+            <div class="diag-row"><span class="dot ok"></span> DNS 1.1.1.1 <b>18 ms</b><span class="dot ok"></span> Discord <b>HTTP 200</b><span class="dot warn"></span> admin <b>warn</b></div>
+          </article>
+          <article class="card reveal" data-delay="2">
+            <div class="card-icon">FX</div>
+            <h3>Анимация с предохранителем</h3>
+            <p>Полный режим — дрейф фона, свечение и параллакс. Перед включением показываем честное предупреждение о нагрузке; «Сниженная» — в один клик.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="section split" id="privacy-home">
+        <div class="split-copy reveal">
+          <span class="eyebrow"><i></i> ПРИВАТНОСТЬ</span>
+          <h2>По умолчанию —<br /><span class="dim">ничего о вас.</span></h2>
+          <p>Приложение не отправляет ключи, конфиги и историю. Анонимная статистика — только по явному согласию, отдельным тумблером, с понятным списком полей.</p>
+          <a class="text-link" href="privacy.html">Что именно собирается <span>→</span></a>
+        </div>
+        <div class="privacy-cards">
+          <div class="privacy-card reveal"><b>01</b><h3>Локальная лицензия</h3><p>Подпись Ed25519 проверяется на устройстве. Ключ не уходит в сеть.</p></div>
+          <div class="privacy-card reveal" data-delay="1"><b>02</b><h3>Согласие по умолчанию выключено</h3><p>Пока вы не включили тумблер, телеметрия не отправляется.</p></div>
+          <div class="privacy-card reveal" data-delay="2"><b>03</b><h3>Без рекламных SDK</h3><p>Ни трекеров, ни рекламных идентификаторов, ни продажи данных.</p></div>
+        </div>
+      </section>
+
+      <section class="section pro" id="pro">
+        <div class="section-head reveal">
+          <span class="eyebrow"><i></i> UNDERWORLD PRO</span>
+          <h2>Больше автоматизации.<br /><span class="dim">Та же честная база.</span></h2>
+          <p>Подключение, WARP, Zapret, hosts и диагностика остаются бесплатными навсегда. Pro добавляет то, что экономит время.</p>
+        </div>
+        <div class="pricing">
+          <article class="price-card reveal">
+            <div class="price-head"><h3>Free</h3><span>навсегда</span></div>
+            <div class="price"><b>0 ₽</b></div>
+            <p class="price-note">Всё базовое. Без ограничений по времени.</p>
+            <ul><li>TG WS, Zapret, WARP</li><li>Hosts и диагностика</li><li>Ручной выбор endpoint</li><li>Экспорт конфигурации</li></ul>
+            <a class="btn btn-ghost btn-block" data-download href="#download">Скачать</a>
+          </article>
+          <article class="price-card reveal" data-delay="1">
+            <div class="price-head"><h3>Pro · месяц</h3><span>30 дней</span></div>
+            <div class="price"><b>299 ₽</b></div>
+            <p class="price-note">Попробовать автоматизацию без долгой подписки.</p>
+            <ul><li>Автовыбор WARP endpoint</li><li>Экспорт диагностики в JSON</li><li>Ранний доступ к функциям</li></ul>
+            <button class="btn btn-ghost btn-block" data-purchase>Купить Pro</button>
+            <small class="price-small">Оплата пока не подключена.</small>
+          </article>
+          <article class="price-card featured reveal" data-delay="2">
+            <span class="price-badge">ВЫГОДНЕЕ ВСЕГО</span>
+            <div class="price-head"><h3>Pro · год</h3><span>12 месяцев</span></div>
+            <div class="price"><b>2 490 ₽</b><s>2 988 ₽</s></div>
+            <p class="price-note">Два месяца в подарок. Ключ активируется офлайн.</p>
+            <ul><li>Автовыбор WARP endpoint</li><li>Экспорт диагностики в JSON</li><li>Ранний доступ к функциям</li><li>Поддержка независимой разработки</li></ul>
+            <button class="btn btn-primary btn-block" data-purchase>Купить Pro</button>
+            <small class="price-small">Оплата подключается на этом сайте. Сейчас доступен демо-ключ для проверки.</small>
+          </article>
+          <article class="price-card reveal" data-delay="3">
+            <div class="price-head"><h3>Pro · навсегда</h3><span>один платёж</span></div>
+            <div class="price"><b>5 990 ₽</b></div>
+            <p class="price-note">Для тех, кто не хочет продлевать каждый год.</p>
+            <ul><li>Всё из Pro · год</li><li>Без ежегодного продления</li><li>Обновления Pro в рамках 1.x</li><li>Приоритетная поддержка</li></ul>
+            <button class="btn btn-ghost btn-block" data-purchase>Купить навсегда</button>
+            <small class="price-small">Лимитированная цена до запуска оплаты.</small>
+          </article>
+        </div>
+        <div class="team-strip reveal">
+          <div>
+            <span class="eyebrow"><i></i> TEAM</span>
+            <h3>Несколько рабочих мест?</h3>
+            <p>Отдельного командного тарифа пока нет. Напишите — обсудим ручную выдачу ключей и интеграцию, без обещаний функции, которой ещё не существует.</p>
+          </div>
+          <a class="btn btn-ghost" data-mail href="mailto:hello@underworld.app">Написать</a>
+        </div>
+        <p class="pricing-foot reveal">Цены ориентировочные до запуска оплаты. Никаких списаний без явного подтверждения.</p>
+      </section>
+
+      <section class="section support" id="support">
+        <div class="support-card reveal">
+          <div>
+            <span class="eyebrow"><i></i> ПОДДЕРЖАТЬ</span>
+            <h2>Если Underworld<br /><span class="dim">экономит вам время.</span></h2>
+            <p>Чаевые — не подписка и не обязательство. Любая сумма помогает выпускать обновления и поддерживать бесплатную базу.</p>
+            <p class="tips-meta" id="tipsMeta">Реквизиты для РФ: СБП / карта — скоро появится здесь.</p>
+          </div>
+          <div class="tip-box">
+            <span class="tip-label">СБП · ПЕРЕВОД ПО НОМЕРУ</span>
+            <code id="tipsSbp">+7 ··· ··· ·· ··</code>
+            <button class="btn btn-ghost btn-sm" id="copyTips" type="button">Скопировать</button>
+            <a class="btn btn-primary btn-sm" id="tipsLink" href="#" hidden>Открыть страницу</a>
+            <small>Никаких автосписаний. Только добровольный перевод.</small>
+          </div>
+        </div>
+      </section>
+
+      <section class="section download" id="download">
+        <div class="download-card reveal">
+          <div class="download-copy">
+            <span class="eyebrow"><i></i> СКАЧАТЬ</span>
+            <h2>Windows 10/11<br /><span class="dim">64-bit</span></h2>
+            <p>Установщик NSIS или portable-архив. SHA-256 — рядом с файлом в релизе; установщик пока без code signing.</p>
+            <div class="download-actions">
+              <a class="btn btn-primary btn-lg" data-download href="#" id="downloadMain"><span class="win-dot"></span> Скачать установщик</a>
+              <a class="btn btn-ghost btn-lg" data-portable href="#" id="downloadPortable">Portable .7z</a>
+            </div>
+            <p class="download-note" id="downloadNote">Сборка ещё не опубликована. Кнопки станут активны после первого GitHub Release.</p>
+          </div>
+          <div class="checksum">
+            <span>ПРОВЕРКА ФАЙЛА</span>
+            <code id="shaLabel">SHA-256 появится после сборки</code>
+            <span>ЛИЦЕНЗИЯ</span>
+            <code>Ed25519 · публичный ключ в приложении</code>
+            <span>СИСТЕМА</span>
+            <code>Windows 10 1809+ · x64</code>
+          </div>
+        </div>
+      </section>
+
+      <section class="section faq" id="faq">
+        <div class="section-head reveal"><span class="eyebrow"><i></i> FAQ</span><h2>Коротко о важном.</h2></div>
+        <div class="faq-list">
+          <details class="reveal"><summary>Underworld действительно бесплатный?</summary><p>Да. Подключение, WARP, Zapret, hosts и диагностика не ограничены по времени и не требуют аккаунта. Pro — только автоматизация WARP и экспорт диагностики.</p></details>
+          <details class="reveal"><summary>Куда уходят мои данные?</summary><p>Ключи и конфиги остаются на устройстве. Аккаунт необязателен. Анонимная статистика выключена по умолчанию и включается только вручную. Подробности — в <a href="privacy.html">политике приватности</a>.</p></details>
+          <details class="reveal"><summary>Почему WARP иногда не работает в РФ?</summary><p>Cloudflare WARP может быть ограничен на стороне провайдера. Приложение не подделывает успех: показывает фактический IP, colo и ошибку.</p></details>
+          <details class="reveal"><summary>Можно ли перенести Pro на другой компьютер?</summary><p>Да, ключ офлайн и не привязан к железу. Деактивируйте его на старом устройстве и активируйте на новом.</p></details>
+          <details class="reveal"><summary>Полная анимация сильно нагружает компьютер?</summary><p>На слабых ноутбуках — может: дрейф фона и свечение расходуют GPU и батарею. Поэтому полный режим включается только после предупреждения, а «Сниженная» доступна в настройках и палитре команд. При системном «уменьшить движение» приложение уважает настройку ОС.</p></details>
+          <details class="reveal"><summary>Где исходники и обновления?</summary><p>Релизы и журнал изменений публикуются в GitHub. Ссылка появится после настройки репозитория; приложение проверяет обновления компонентов отдельно.</p></details>
+        </div>
+      </section>
+
+      <section class="cta">
+        <div class="cta-glow" aria-hidden="true"></div>
+        <span class="eyebrow"><i></i> ГОТОВЫ НАЧАТЬ?</span>
+        <h2>Ваша сеть.<br /><span class="dim">Ваши правила.</span></h2>
+        <div class="hero-actions center"><a class="btn btn-primary btn-lg" data-download href="#download">Скачать Underworld</a><a class="btn btn-ghost btn-lg" href="#pro">Сравнить тарифы</a></div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-brand"><a class="brand" href="#top"><svg viewBox="0 0 200 220" aria-hidden="true"><path d="M40 20 L40 130 A60 60 0 0 0 160 130 L160 20 L130 20 L130 130 A30 30 0 0 1 70 130 L70 20 Z"/></svg><span><b>UNDERWORLD</b><small>NETWORK CONTROL</small></span></a><p>Спокойный контроль над соединением.<br />Сделано для Windows.</p></div>
+      <div class="footer-cols">
+        <div><b>Продукт</b><a href="#features">Возможности</a><a href="#pro">Тарифы</a><a href="#download">Скачать</a></div>
+        <div><b>Документы</b><a href="privacy.html">Приватность</a><a href="terms.html">Условия</a><a href="#faq">FAQ</a></div>
+        <div><b>Связь</b><a data-github href="#" target="_blank" rel="noreferrer">GitHub</a><a data-telegram href="#" target="_blank" rel="noreferrer">Telegram</a><a data-mail href="mailto:hello@underworld.app">hello@underworld.app</a></div>
+      </div>
+      <div class="footer-bottom"><span>© <span id="year"></span> Underworld</span><span>Сделано с уважением к вашему трафику.</span></div>
+    </footer>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="config.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

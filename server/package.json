@@ -1,0 +1,15 @@
+{
+  "name": "underworld-api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Underworld accounts, anonymous telemetry and offline license API",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node test/server.test.mjs",
+    "backup": "node scripts/backup.mjs"
+  }
+}

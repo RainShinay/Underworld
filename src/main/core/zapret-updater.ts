@@ -1,6 +1,6 @@
 import { installZapretBundle } from './zapret'
 import { getAppConfig, patchAppConfig } from '../config'
-import { loadUpdateCache, saveUpdateCache } from '../utils/update-cache'
+import { clearUpdateCache, loadUpdateCache, saveUpdateCache } from '../utils/update-cache'
 
 const REPO = 'Flowseal/zapret-discord-youtube'
 const RELEASES_LATEST_URL = `https://api.github.com/repos/${REPO}/releases/latest`
@@ -19,6 +19,8 @@ export interface ZapretUpdateInfo {
   releaseUrl?: string
   publishedAt?: string
   dismissed?: boolean
+  /** Ошибка проверки (сеть, лимит GitHub API) — UI не должен выдавать её за «актуальную версию». */
+  error?: string
 }
 
 function compareVersion(a: string, b: string): number {
@@ -105,8 +107,13 @@ export async function checkZapretUpdate(force = false): Promise<ZapretUpdateInfo
     saveUpdateCache(CACHE_NAME, info)
     return info
   } catch (e) {
+    const message = e instanceof Error ? e.message : String(e)
     console.warn('[zapret-updater] check failed:', e)
-    return cache?.data ?? { hasUpdate: false }
+    // Ошибка сети/лимита не должна превращать установленный компонент в
+    // «не установлено»: версию берём из конфига, если кэша ещё нет.
+    const cfg = await getAppConfig().catch(() => null)
+    const installed = cache?.data?.installed ?? cfg?.zapret?.installedVersion
+    return { ...(cache?.data ?? { hasUpdate: false }), installed, error: message }
   }
 }
 
@@ -125,6 +132,8 @@ export async function installZapretUpdate(
   await patchAppConfig({
     zapret: { ...(cfg.zapret!), installedVersion: version }
   })
+  cache = null
+  clearUpdateCache(CACHE_NAME)
 
   return { strategies: result.strategies, installedVersion: version }
 }

@@ -13,6 +13,8 @@ import { isRunningAsAdmin } from './utils/elevation'
 import { createTray, destroyTray } from './core/tray'
 import { setAutoLaunch } from './core/autolaunch'
 import { startWatchdog, stopWatchdog } from './core/watchdog'
+import { autoCheckComponentUpdates } from './core/update-check'
+import { mt } from './utils/i18n'
 
 app.setName(is.dev ? 'underworld-dev' : 'underworld')
 
@@ -50,12 +52,7 @@ app.whenReady().then(async () => {
   appLog('info', `Underworld запущен (v${app.getVersion()}, ${process.platform}-${process.arch})`)
 
   if (process.platform === 'win32' && !is.dev && !(await isRunningAsAdmin())) {
-    dialog.showErrorBox(
-      'Underworld — нужны права администратора',
-      'Underworld должен быть запущен с правами администратора для работы ' +
-        'Zapret (WinDivert), WARP и модификации hosts.\n\n' +
-        'Закройте приложение и запустите его через «Запустить от имени администратора».'
-    )
+    dialog.showErrorBox(mt('dialog.adminTitle'), mt('dialog.adminBody'))
     app.quit()
     return
   }
@@ -65,7 +62,7 @@ app.whenReady().then(async () => {
     appLog('info', 'Инициализация завершена')
   } catch (e) {
     appLog('error', `Ошибка инициализации: ${e}`)
-    dialog.showErrorBox('Underworld init failed', `${e}`)
+    dialog.showErrorBox(mt('dialog.initFailed'), `${e}`)
     app.quit()
     return
   }
@@ -104,6 +101,14 @@ app.whenReady().then(async () => {
 
   // Start service watchdog
   startWatchdog()
+
+  // Фоновая проверка обновлений компонентов: сеть и уведомление — после того,
+  // как окно и сервисы уже поднялись, чтобы не тормозить старт.
+  if (appConfig.autoCheckUpdate) {
+    setTimeout(() => {
+      void autoCheckComponentUpdates()
+    }, 4000)
+  }
 
   app.on('activate', () => {
     showMainWindow()
@@ -212,6 +217,14 @@ export async function createWindow(appConfig?: AppConfig): Promise<void> {
     mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
   } else {
     mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+
+  // Сохранённый масштаб интерфейса: ставим сразу и повторяем после загрузки,
+  // иначе окно успевает показаться в 100%.
+  const zoom = Math.min(1.4, Math.max(0.8, appConfig?.uiScale ?? 1))
+  mainWindow.webContents.setZoomFactor(zoom)
+  mainWindow.webContents.once('did-finish-load', () => {
+    mainWindow?.webContents.setZoomFactor(zoom)
+  })
   }
 }
 

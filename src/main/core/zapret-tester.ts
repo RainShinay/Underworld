@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'fs'
 import path from 'path'
 import { BrowserWindow } from 'electron'
 import { zapretBundleDir } from '../utils/dirs'
+import { mt } from '../utils/i18n'
 import { listStrategies } from './zapret'
 
 const HTTP_TARGETS: string[] = [
@@ -117,10 +118,10 @@ export async function runStrategyTests(): Promise<StrategyTestReport> {
   const startedAt = Date.now()
   runningPromise = (async () => {
     const bundle = zapretBundleDir()
-    if (!existsSync(bundle)) throw new Error('Zapret bundle не найден')
+    if (!existsSync(bundle)) throw new Error(mt('zapret.errNoBundle'))
 
     const strategies = listStrategies()
-    if (strategies.length === 0) throw new Error('Нет доступных стратегий для тестирования')
+    if (strategies.length === 0) throw new Error(mt('zapret.errNoStrategies'))
 
     const report: StrategyTestReport = {
       ranAt: startedAt,

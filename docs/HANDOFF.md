@@ -1,0 +1,279 @@
+# Underworld — handoff
+
+Обновлено: 2026-11-30. Это точка входа для следующей сессии: сначала прочитать
+этот файл, затем ROADMAP.md. Контекст чата может быть потерян — здесь зафиксированы
+решения, файлы и проверки.
+
+## Передача в новый чат (2026-11-30)
+
+- Краткая карта для продолжения: `docs/obsidian/Underworld/09 Current Handoff.md`.
+- Репозиторий: `D:\Underworld`, ветка `master`, последний коммит `d108541`.
+- Текущая работа **не закоммичена** (sidebar/CSS/settings/tray/config/notifications,
+  единый UI категорий, центрирование коротких страниц, новая сетка Settings,
+  действия «копировать/логи» и история проверок WARP, новые `tray-menu.ts`,
+  `theme-presets.ts`, `CHANGELOG.md`, `docs/HANDOFF.md`).
+  Не делать `git reset --hard` и `git clean`.
+- Сборка `out/` актуальна; приложение запущено с remote debugging port 9222.
+- Тестовый конфиг: `C:\Users\Pusha\AppData\Roaming\underworld-dev\config.yaml`;
+  сейчас holo + animated + ru-RU + full/motionOverride + pinned sidebar.
+- Последняя задача закрыта: короткие страницы центрируются по высоте,
+  Settings перестроены на сетку Home-карточек и добавлены действия
+  (см. «Единый каркас страниц» ниже); до этого — аккаунт в нижней кнопке
+  сайдбара, кастомный трей, акцентные уведомления, 10 тем, HSV-пикер,
+  lazy routes, ambient 30 fps и синхронизация настроек.
+- Следующие шаги: прогнать tsc/сборку и глянуть страницы в Electron (в этой
+  сессии `pwsh` не запускался, проверка была только статической); физический
+  ПКМ по трею и toast на Windows; решить коммит;
+  публичный релиз/ссылки; e-mail verification/reset, оплата и выдача ключей;
+  юридические реквизиты; чистая Windows VM; Oracle Free + VPS.
+
+## Что уже сделано (UI v2)
+
+- **Сайдбар** (src/renderer/src/components/app-sidebar.tsx):
+  - единый glass/accent-стиль, логотип-плитка, иконки в плитках;
+  - закрепление/автоскрытие кнопкой в шапке панели;
+  - при автоскрытии панель плавно уезжает влево (420 мс), остаётся язычок;
+  - язычок открывает/закрывает панель, Ctrl+B дублирует; при открытии контент
+    сдвигается вправо на ширину панели, при закрытии возвращается в центр;
+    scrim и закрытие по уходу курсора убраны, Escape/переход закрывают;
+  - состояние хранится в конфиге: sidebarAutoHide (default false);
+  - аккаунт вынесен из рабочего списка в отдельную карточку-кнопку внизу
+    (над статусом ядра и настройками), в иконочном рельсе остаётся аватар;
+  - на ширине ≤680 px панель снова оверлей, контент не сдвигается.
+- **Анимация**: полная включается только через общее предупреждение
+  (components/motion-warning.tsx, store/motion-warning-store.ts). Настройки и
+  палитра вызывают requestMotionLevel(); отмена оставляет reduced. CSS модалки —
+  .uw-modal-*.
+  - если Windows просит reduced, кнопка «Полная» не заблокирована: модалка
+    объясняет override, подтверждение пишет motionOverride:true в конфиг,
+    «Сниженная» сбрасывает его; после перезапуска выбор сохраняется;
+- **Заставка** (components/intro-splash.tsx): full — ready 2.85 с (после
+  анимации), авто-закрытие 4.2 с; reduced — 0.6/2.4 с; Skip появляется только
+  после ready, оверлей по клику не закрывается.
+- **Фон** (src/renderer/src/components/ambient-background.tsx):
+  - добавлен крупный wireframe-полиэдр (икосаэдр) справа от центра, кольца,
+    ядро и плавающие осколки; фокус взгляда на фоне, не поверх текста;
+  - рисуется в canvas вместе с орбитами; учитывает reduced-motion и
+    backgroundAnimated:false (замирает);
+  - при необходимости двигать drawFocus(): cx=0.745, cy=0.5, scale=min*0.29.
+- **Темы и цвет** (main.css, shared/theme-presets.ts, appearance-store.ts):
+  - 10 пресетов: graphite, nord, ember, violet, ocean, sakura, solar, cyber,
+    aurora (голубой→фиолетовый) и holo (розовый→жёлтый→циан), два последних
+    переливаются; каталог общий с main для трея и иконки уведомлений;
+  - валидация конфига использует isThemePreset(), поэтому новые пресеты не
+    сбрасываются в graphite после перезапуска;
+  - настройки → Фон: для gradient/solid открывается круговой HSV-пикер
+    (components/color-wheel-picker.tsx): кольцо оттенка, SV-квадрат, яркость,
+    HEX, 12 образцов; цвет применяется только по «Применить».
+- **Неон** (main.css, appearance-store.ts, settings.tsx):
+  - neonStyle: 'off' | 'line' | 'duo' | 'pulse' (default line);
+  - переключатель в Настройки → Оформление → Неон, 4 превью;
+  - варианты: тонкий контур, двойной градиент с mask, пульсация, выкл.;
+  - навигация в line-режиме получает обводку только у активного пункта;
+  - для reduced-motion pulse отключается.
+- **Единый каркас страниц** (main.css, components/page-header.tsx,
+  components/service-overview.tsx, components/collapsible-section.tsx, все pages/*):
+  - `.page-head` — тот же заголовок, что у Главной: надзаголовок с линией,
+    стрелка-чип назад, крупный h1, подзаголовок и чип состояния справа;
+    `PageTopBar`/`ActionBar` страницами больше не используются (файлы пока есть);
+  - `.page-shell` = `.dashboard-shell` (1120 px, 58/48/70) и flex-колонка с gap 16,
+    поэтому отступы секций задаёт сам каркас, а не `mt-*` в разметке;
+  - `.uw-panel`/`.uw-panel-title`/`.uw-panel-head` — панели на `surface-1`,
+    как карточки Главной; `.set-cat` — плитки категорий в настройках;
+  - `.overview-card` получил перенос строк (`flex-wrap`) и блок `.overview-actions`
+    с разделителем; `.overview-note` — приписка под заголовком;
+  - неоновые контуры задаёт только `data-neon` (акцент), самостоятельные
+    `.neon*` больше нигде не используются; белые `#fff`/`rgba(255,255,255)`
+    и `text-white`/`bg-white` со страниц убраны;
+  - `App.tsx` оборачивает страницу в `.page-stage` (flex-колонка,
+    `min-height:100%`), а `.page-shell` получает `flex:1` и
+    `justify-content: safe center`: короткая страница встаёт по центру окна,
+    длинная начинается сверху и не обрезается;
+  - Settings: язык отдельной строкой, 8 разделов сеткой `2/3/4` колонок
+    (`.set-cat` — иконка в плашке, название, число параметров), панель
+    параметров во всю ширину под сеткой; раздел «Горячие клавиши» — справка
+    по Ctrl K, Ctrl 1…7, ↑↓/Enter и Esc;
+  - действия: Diagnostics — «Копировать отчёт» (JSON) и «Логи» (`logs:export`,
+    без Pro), Hosts — копирование записей, WARP — копирование endpoint и
+    история проверок (время, colo, RTT в сессии).
+- **Плотные кнопки**:
+  - opaqueButtons: boolean (default false), data-buttons="solid"|"glass";
+  - при включении action-кнопки/ghost/select/segmented получают непрозрачную
+    подложку; сайдбар и статус-карточки специально оставлены стеклянными,
+    чтобы рельс не превращался в набор коробок;
+  - активные состояния сохраняют акцент.
+- **WARP endpoint/region** (pages/warp.tsx, main/utils/ipc.ts, core/warp.ts,
+  renderer/utils/ipc.ts):
+  - пресеты anycast-адресов + ручной host:port + «Авто»;
+  - режимы direct / gool / cfon; для cfon — подсказка страны (--country);
+  - скан эндпоинтов и выбор результата;
+  - сохранение в конфиг, «Применить и переподключить»;
+  - фактический выход: warp:test → testWarpConnection() (IP, colo, WARP,
+    RTT) через SOCKS5; расшифровка кода colo в город;
+  - честная подпись: anycast не гарантирует страну, в РФ WARP может быть
+    недоступен/ограничен — смотреть фактический colo после подключения.
+
+## Underworld Pro (фундамент готов)
+
+- Офлайн-лицензия Ed25519: UW1.<payload>.<signature>, публичный ключ в
+  src/main/core/license.ts, приватный — ВНЕ репозитория:
+  C:\Users\Pusha\.underworld-secrets\license-private.pem (не коммитить!).
+- Проверка подписи и срока в main; правка config.yaml не даёт Pro.
+- config.license: key, plan, email, validUntil, features, activatedAt.
+- IPC: license:status / activate / deactivate; warp:autoEndpoint.
+- Страница /pro: статус, активация, деактивация, честное «ключи скоро».
+- Pro-функции (обе проверяются в main, UI-гейт обходится — backend не даст):
+  1) автовыбор самого быстрого WARP endpoint (кнопка «Авто PRO» на WARP,
+     requirePro('warp-auto'));
+  2) экспорт диагностики в JSON (кнопка «Экспорт отчёта» на Диагностике,
+     requirePro('diagnostics-export')). В файл не попадают ключи и конфиг.
+- Демо-ключ для теста: C:\Users\Pusha\.underworld-secrets\demo-license.txt
+  (email demo@underworld.app, до 2030, features warp-auto и diagnostics-export).
+- Скрипт проверки: scratch/underworld-tools/stage-pro.mjs.
+- Тесты прошли: FREE → активация → PRO → деактивация → FREE; неверный ключ;
+  backend-гейт PRO_REQUIRED; реальный автовыбор endpoint; экспорт JSON через
+  подменённый нативный диалог. Ошибок консоли 0.
+
+## Аккаунты и телеметрия (2026-11-30)
+
+- **Страница /account** (pages/account.tsx): вход/регистрация, переименование профиля,
+  смена пароля (другие сессии завершаются), список устройств/сессий с отзывом,
+  endpoint, удаление в два шага, consent-карточка. Статус очереди опрашивается раз в 15 с.
+- **Cloud** (main/core/cloud.ts): HTTPS-only endpoint (localhost разрешён), таймаут
+  12 с, токен в `cloud-session.bin` через `safeStorage`; renderer токен не видит.
+  IPC: cloud:status/register/login/logout/delete/updateProfile/changePassword/sessions/
+  revokeSession/revokeOtherSessions/setEndpoint.
+- **Telemetry** (main/core/telemetry.ts): opt-in, consent `2026-11-29`, allowlist
+  app.start/page.view/feature.use/error/telemetry.consent, очередь до 100, flush 30 с/10 событий,
+  установочный ID 32 hex. IPC: telemetry:status/set/event.
+- **App.tsx** отправляет page.view на смену pathname; ошибки проглатываются.
+- **Сервер** (server/src/server.mjs): аккаунты (scrypt, сессии 30 дней, SHA-256 токена),
+  телеметрия, admin stats/licenses/retention, CORS allowlist, без сохранения IP.
+  Тесты: server/test/server.test.mjs (34 assertion PASS), включая переименование профиля,
+  смену пароля, список сессий, отзыв одной и всех чужих сессий.
+- **UI**: command palette и Настройки → Данные содержат /account; i18n account.* в ru/en/zh;
+  CSS `.account-*` и responsive 1060/780/560.
+
+## Системная интеграция и производительность (2026-11-30)
+
+- **Трей** (main/core/tray.ts, main/core/tray-menu.ts): нативное меню заменено
+  кастомным frameless-окном 324×370 рядом с иконкой; живое состояние TG WS,
+  Zapret и WARP, переключатели, Start all/Stop all, Show window и Quit, Escape
+  и потеря фокуса закрывают. ПКМ открывает меню, двойной клик — главное окно.
+  Иконка трея рисуется под акцент темы (utils/accent-icon.ts, BGRA).
+- **Уведомления** (main/core/notifications.ts): иконка 64 px тонируется текущим
+  акцентом; Windows может заменить её своим логотипом — это ограничение ОС.
+- **Производительность**: страницы в routes/index.tsx загружаются через lazy +
+  Suspense; ambient-background рисует не чаще 30 fps и замирает при hidden/blur;
+  settings слушает config:updated, поэтому импорт и правки из другого окна
+  видны сразу.
+
+## Деплой и сайт
+
+- deploy/Dockerfile, docker-compose.yml, Caddyfile, .env.example, README.md.
+- deploy/free/README.md — выбранная бесплатная схема: Oracle Always Free ARM
+  (1 OCPU/6 GB), тот же Compose/Caddy/SQLite, DuckDNS, перенос на платный VPS.
+  Это документация, не развёрнутый сервер: Docker в этой среде отсутствует.
+- server/scripts/backup.mjs — VACUUM INTO, retention 14 дней.
+- .github/workflows/release.yml — pnpm 10 + Node 24 + typecheck + build:win; unsigned.
+- build/icon.ico — брендовая иконка 16–256 px, подключена через `win.icon`. Локальная
+  сборка без admin может упасть на распаковке winCodeSign (symlink); включите Developer
+  Mode или используйте CI. Проверочная сборка: `Underworld_x64.exe` 183 МБ и portable
+  7z 168 МБ; для локальной проверки без rcedit добавлялся
+  `-c.win.signAndEditExecutable=false`.
+- site/: 4 тарифа + Team-strip, OG-мета, 404, robots, legal.js (без inline JS из-за CSP).
+- Obsidian vault: docs/obsidian/Underworld/ (MOC, архитектура, Pro, приватность, деплой,
+  маркетинг, roadmap, ADR Electron/Rust).
+
+## Ключевые файлы
+
+| Что | Где |
+|---|---|
+| Тема/токены/все стили | src/renderer/src/assets/main.css |
+| Сайдбар | components/app-sidebar.tsx, store/sidebar-store.ts |
+| Внешний вид | store/appearance-store.ts, pages/settings.tsx |
+| Пресеты тем | src/shared/theme-presets.ts |
+| Цветовой пикер | components/color-wheel-picker.tsx |
+| Трей и меню | main/core/tray.ts, main/core/tray-menu.ts, utils/accent-icon.ts |
+| Предупреждение анимации | components/motion-warning.tsx, store/motion-warning-store.ts |
+| Фон | components/ambient-background.tsx |
+| WARP UI | pages/warp.tsx |
+| WARP backend | src/main/core/warp.ts |
+| IPC | src/main/utils/ipc.ts, src/renderer/src/utils/ipc.ts |
+| Конфиг | src/shared/types/app.d.ts, src/main/utils/template.ts |
+| i18n | src/renderer/src/i18n/{ru,en,zh}.ts |
+| Pro UI | pages/pro.tsx, main/core/license.ts |
+| Аккаунт UI | pages/account.tsx, assets/main.css (.account-*) |
+| Cloud | main/core/cloud.ts, renderer/utils/ipc.ts |
+| Telemetry | main/core/telemetry.ts, server/src/server.mjs |
+| Деплой | deploy/, .github/workflows/release.yml |
+| Obsidian | docs/obsidian/Underworld/00 Underworld MOC.md, 09 Current Handoff.md |
+
+Конфиг: C:\Users\Pusha\AppData\Roaming\underworld-dev\config.yaml.
+Новые ключи: sidebarAutoHide, neonStyle, opaqueButtons, motionOverride,
+warp.endpoint, warp.mode, warp.country, cloudApiUrl, telemetryEnabled,
+telemetryConsentVersion, telemetryInstallId. CONFIG_VERSION = 2.
+
+## Проверка
+
+В этом окружении npm.cmd/pwsh-обёртки иногда падают с EINVAL/UNKNOWN.
+Надёжный путь — прямой node:
+
+D:/nodejs/node.exe node_modules/typescript/bin/tsc --noEmit -p tsconfig.node.json --composite false
+D:/nodejs/node.exe node_modules/typescript/bin/tsc --noEmit -p tsconfig.web.json --composite false
+D:/nodejs/node.exe node_modules/electron-vite/bin/electron-vite.js build
+
+Playwright Electron:
+- перед запуском убить старые инстансы: taskkill /F /IM electron.exe
+  (приложение single-instance, иначе ECONNRESET);
+- executable: D:/Underworld/node_modules/electron/dist/electron.exe, args ['.'], cwd D:/Underworld;
+- скриншоты: D:/Underworld/shots;
+- готовые скрипты: C:/Users/Pusha/.deepai-code/scratch/underworld-tools/
+  (stage-sidebar.mjs, stage-refine.mjs, audit.mjs).
+
+Последний прогон: typecheck node/web 0, build 0; серверные тесты не
+затрагивались (ранее 34 PASS). UI-тесты: аккаунт больше не в рабочем списке,
+кнопка внизу ведёт на /account и получает is-active; в автоскрытии панель
+открывается/закрывается вместе с контентом, в рельсе 78 px остаётся только
+аватар (copy/arrow display:none). Пресеты: holo переживает перезапуск;
+config:updated обновляет поле цвета в настройках без перехода. Пикер:
+Применить пишет HEX в конфиг, Отмена не пишет. Трей: ПКМ-превью 324×370,
+Show window скрывает меню и фокусирует главное окно; иконка уведомления
+#A78BFA даёт пиксели [167,139,250,255]. Заставка: Skip скрыт до ready,
+full 2.85/4.2 с, reduced 0.6/2.4 с; предупреждение полной анимации
+открывается и сохраняет motionOverride. Скриншоты: screenshots/sidebar-account-*.png,
+color-picker.png, tray-menu-holo.png.
+
+Проверочный конфиг в этой среде: holo, animated background, full +
+motionOverride true, ru-RU, neon line, sidebarAutoHide false (после тестов).
+Продуктовые дефолты — в src/main/utils/template.ts; не путать одно с другим.
+Исправлено: safeWriteConfig больше не удаляет config.yaml перед rename
+(на Windows это оставляло окно, когда принудительный выход терял конфиг).
+
+## Ближайшие шаги
+
+1. Проверить физический ПКМ по трею и реальную иконку Windows toast (ОС может
+   заменить её своим логотипом).
+2. Решить судьбу незакоммиченного дерева; не коммитить `.underworld-secrets`.
+3. Публичный запуск: подтверждение e-mail/сброс пароля, платежи и идемпотентная
+   выдача ключей, админ-UI, юридические реквизиты, чистая Windows VM, подпись.
+4. Сделать репозиторий/релизы доступными; сейчас download-ссылки на сайте пустые.
+5. Развернуть Oracle Always Free по `deploy/free/README.md` на живой VM
+   (Docker в этой среде отсутствует), затем проверить Caddy/HTTPS/бэкапы.
+6. По желанию — дробить главный renderer chunk (~1,319 kB) через manualChunks.
+
+## Подводные камни
+
+- Репозиторий с CRLF: читать/писать с сохранением CRLF, не переформатировать целиком.
+- Не трогать .claude/, .continue/, graphify-out/, src/graphify-out/.
+- В i18n плоские dot-ключи; ru.ts задаёт TKey, en/zh — Record<TKey,string>.
+  После вставки блоков проверять запятые (частая TS1005).
+- WARP test работает только при запущенном туннеле; если SOCKS5 не поднялся,
+  вернуть понятную ошибку, не выдумывать результат.
+- На страницах сервисов верхняя стрелка в PageTopBar, а ActionBar тоже содержит
+  скрытую стрелку — при следующей унификации убрать дубль (оставить PageTopBar).
+- Acкаунт без подтверждения e-mail и сброса пароля — не запускать как «готовый».
+- Оплата не подключена: не включать purchaseUrl и не обещать выдачу ключа.
+- Docker-стек не проверен вживую: Docker в этой среде отсутствует.
+- Сайт использует Google Fonts; CSP Caddy разрешает fonts.googleapis/gstatic.
+  Inline-скрипты на юридических страницах заменены на legal.js.

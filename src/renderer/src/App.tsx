@@ -1,114 +1,173 @@
-import { useEffect } from 'react'
-import { useRoutes, useLocation, useNavigate } from 'react-router-dom'
-import { Toaster } from 'sonner'
-import { AnimatePresence, motion } from 'framer-motion'
-import routes from '@renderer/routes'
-import AppSidebar from '@renderer/components/app-sidebar'
-import WindowControls from '@renderer/components/window-controls'
-import BackgroundLayer from '@renderer/components/background-layer'
-import { getAppConfig } from '@renderer/utils/ipc'
-import { attachTgwsStore } from '@renderer/store/tgws-store'
-import { attachZapretStore } from '@renderer/store/zapret-store'
-import { attachWarpStore } from '@renderer/store/warp-store'
+import { Suspense, useEffect } from "react";
+import { useRoutes, useLocation, useNavigate } from "react-router-dom";
+import { Toaster, toast } from "sonner";
+import { AnimatePresence, motion } from "framer-motion";
+import routes from "@renderer/routes";
+import AppSidebar from "@renderer/components/app-sidebar";
+import WindowControls from "@renderer/components/window-controls";
+import BackgroundLayer from "@renderer/components/background-layer";
+import ServiceToasts from "@renderer/components/service-toasts";
+import CommandPalette from "@renderer/components/command-palette";
+import IntroSplash from "@renderer/components/intro-splash";
+import MotionWarningDialog from "@renderer/components/motion-warning";
+import { getAppConfig, setUiZoom, telemetryEvent } from "@renderer/utils/ipc";
+import { attachTgwsStore } from "@renderer/store/tgws-store";
+import { attachZapretStore } from "@renderer/store/zapret-store";
+import { attachWarpStore } from "@renderer/store/warp-store";
+import { loadBackgroundSettings } from "@renderer/store/background-store";
+import { initSidebar, useSidebarStore } from "@renderer/store/sidebar-store";
+import {
+  initAppearance,
+  useAppearanceStore,
+} from "@renderer/store/appearance-store";
 
 const pageVariants = {
   initial: { opacity: 0, y: 8 },
   animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: -8 }
-}
+  exit: { opacity: 0, y: -8 },
+};
+
+// Щадящий режим: только смена прозрачности, без сдвига страницы.
+const pageVariantsReduced = {
+  initial: { opacity: 0 },
+  animate: { opacity: 1 },
+  exit: { opacity: 0 },
+};
+
+const PageFallback: React.FC = () => (
+  <div className="page-loading" aria-hidden="true">
+    <i />
+    <i />
+    <i />
+  </div>
+);
 
 const PAGE_SHORTCUTS: Record<string, string> = {
-  '1': '/home',
-  '2': '/tgws',
-  '3': '/zapret',
-  '4': '/warp',
-  '5': '/hosts',
-  '6': '/diagnostics',
-  '7': '/settings'
-}
+  "1": "/home",
+  "2": "/tgws",
+  "3": "/zapret",
+  "4": "/warp",
+  "5": "/hosts",
+  "6": "/diagnostics",
+  "7": "/settings",
+};
 
 const App: React.FC = () => {
-  const page = useRoutes(routes)
-  const location = useLocation()
-  const navigate = useNavigate()
+  const page = useRoutes(routes);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const reduceMotion = useAppearanceStore((s) => s.reduced);
+  const sidebarAutoHide = useSidebarStore((s) => s.autoHide);
+  const sidebarRevealed = useSidebarStore((s) => s.revealed);
 
   useEffect(() => {
-    const d1 = attachTgwsStore()
-    const d2 = attachZapretStore()
-    const d3 = attachWarpStore()
+    const d1 = attachTgwsStore();
+    const d2 = attachZapretStore();
+    const d3 = attachWarpStore();
+    // Тема и уровень движения применяются к <html> до первого кадра:
+    // CSS-переменные пресета действуют на весь интерфейс, не только на текущую страницу.
+    const stopAppearance = initAppearance();
+    const stopSidebar = initSidebar();
+    // Настройки фона (интерактивный след) живут в конфиге на диске —
+    // подтягиваем их при старте, чтобы эффект сразу был в нужном состоянии.
+    void loadBackgroundSettings();
     return () => {
-      d1()
-      d2()
-      d3()
-    }
-  }, [])
+      d1();
+      d2();
+      d3();
+      stopAppearance();
+      stopSidebar();
+    };
+  }, []);
+
+  // Анонимная статистика принимает только стабильное имя маршрута.
+  // Если согласие не дано, main-процесс молча отбросит событие.
+  useEffect(() => {
+    void telemetryEvent("page.view", { page: location.pathname }).catch(() => void 0);
+  }, [location.pathname]);
 
   // Keyboard shortcuts: Ctrl+1..7 for page navigation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent): void => {
+      // Палитра перехватывает клавиатуру: Ctrl+1..7 при открытом поиске не должны
+      // уводить пользователя со страницы, пока он набирает запрос.
+      if (document.documentElement.dataset.palette === "open") return;
       if (e.ctrlKey && !e.shiftKey && !e.altKey) {
-        const path = PAGE_SHORTCUTS[e.key]
+        const path = PAGE_SHORTCUTS[e.key];
         if (path) {
-          e.preventDefault()
-          navigate(path)
+          e.preventDefault();
+          navigate(path);
         }
       }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [navigate])
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [navigate]);
 
-  // UI scale from config -> CSS variable on <html>
+  // Масштаб интерфейса живёт у окна (zoomFactor): применяем из конфига при
+  // старте и на каждый config:updated — включая импорт конфига.
   useEffect(() => {
     const apply = (cfg: AppConfig): void => {
-      document.documentElement.style.setProperty('--ui-scale', String(cfg.uiScale ?? 1))
-    }
+      if (typeof cfg?.uiScale === "number")
+        void setUiZoom(cfg.uiScale).catch(() => void 0);
+    };
     getAppConfig()
       .then(apply)
-      .catch(() => void 0)
+      .catch(() => void 0);
     const listener = (_e: unknown, cfg: AppConfig): void => {
-      if (cfg) apply(cfg)
-    }
-    window.electron.ipcRenderer.on('config:updated', listener)
+      if (cfg) apply(cfg);
+    };
+    window.electron.ipcRenderer.on("config:updated", listener);
     return () => {
-      window.electron.ipcRenderer.removeListener('config:updated', listener)
-    }
-  }, [])
+      window.electron.ipcRenderer.removeListener("config:updated", listener);
+    };
+  }, []);
 
   useEffect(() => {
-    const handleShowError = (_e: unknown, title: string, message: string): void => {
-      console.error(`[showError] ${title}: ${message}`)
-    }
-    window.electron.ipcRenderer.on('showError', handleShowError)
+    const handleShowError = (
+      _e: unknown,
+      title: string,
+      message: string,
+    ): void => {
+      // Ошибки из главного процесса раньше уходили только в консоль —
+      // пользователь о них не узнавал.
+      toast.error(title, { description: message, duration: 8000 });
+    };
+    window.electron.ipcRenderer.on("showError", handleShowError);
     return () => {
-      window.electron.ipcRenderer.removeAllListeners('showError')
-    }
-  }, [])
+      window.electron.ipcRenderer.removeAllListeners("showError");
+    };
+  }, []);
 
   return (
     <div className="flex w-full h-screen overflow-hidden text-white relative">
+      <IntroSplash />
       <BackgroundLayer />
       <div className="fixed top-0 left-0 right-0 h-8 z-50 flex items-center justify-end app-drag">
         <WindowControls />
       </div>
       <AppSidebar />
-      <div className="flex-1 h-full overflow-y-auto pt-8">
+      <div className={"app-main relative z-[2] flex-1 h-full overflow-y-auto pt-8" + (sidebarAutoHide ? (sidebarRevealed ? " is-shifted" : " is-full") : "")}>
         <AnimatePresence mode="wait">
           <motion.div
             key={location.pathname}
-            variants={pageVariants}
+            className="page-stage"
+            variants={reduceMotion ? pageVariantsReduced : pageVariants}
             initial="initial"
             animate="animate"
             exit="exit"
-            transition={{ duration: 0.2, ease: 'easeInOut' }}
+            transition={{ duration: reduceMotion ? 0 : 0.2, ease: "easeInOut" }}
           >
-            {page}
+            <Suspense fallback={<PageFallback />}>{page}</Suspense>
           </motion.div>
         </AnimatePresence>
       </div>
+      <ServiceToasts />
+      <CommandPalette />
+      <MotionWarningDialog />
       <Toaster position="bottom-right" theme="dark" />
     </div>
-  )
-}
+  );
+};
 
-export default App
+export default App;

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'fs'
+import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'fs'
 import path from 'path'
 import { dataDir } from './dirs'
 
@@ -21,6 +21,16 @@ export function loadUpdateCache<T>(name: string): PersistedUpdateCache<T> | null
     return parsed
   } catch {
     return null
+  }
+}
+
+/** Сбрасывает кэш проверки обновлений: после установки он гарантированно устарел. */
+export function clearUpdateCache(name: string): void {
+  try {
+    const p = cachePath(name)
+    if (existsSync(p)) unlinkSync(p)
+  } catch (e) {
+    console.warn(`[update-cache:${name}] clear failed:`, e)
   }
 }
 

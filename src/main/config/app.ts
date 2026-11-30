@@ -1,10 +1,12 @@
 import { readFile, writeFile, rename, copyFile, unlink } from 'fs/promises'
+import { BrowserWindow } from 'electron'
 import { appConfigPath } from '../utils/dirs'
 import { parseYaml, stringifyYaml } from '../utils/yaml'
 import { deepMerge } from '../utils/merge'
 import { defaultConfig, CONFIG_VERSION } from '../utils/template'
 import { randomBytes } from 'crypto'
 import { readFileSync, existsSync } from 'fs'
+import { isThemePreset } from '../../shared/theme-presets'
 
 let appConfig: AppConfig | undefined
 let writePromise: Promise<void> = Promise.resolve()
@@ -21,9 +23,6 @@ async function safeWriteConfig(content: string): Promise<void> {
     await writeFile(tmpPath, content, 'utf-8')
     if (existsSync(configPath)) {
       await copyFile(configPath, backupPath)
-      if (process.platform === 'win32') {
-        await unlink(configPath)
-      }
     }
     if (existsSync(tmpPath)) {
       await rename(tmpPath, configPath)
@@ -65,6 +64,18 @@ export async function getAppConfig(force = false): Promise<AppConfig> {
 
   if ((appConfig.appTheme as string) !== 'light' && (appConfig.appTheme as string) !== 'dark') {
     appConfig = { ...appConfig, appTheme: 'dark' }
+  }
+
+  if (!isThemePreset(appConfig.themePreset)) {
+    appConfig = { ...appConfig, themePreset: 'graphite' }
+  }
+
+  if (appConfig.motionLevel !== 'full' && appConfig.motionLevel !== 'reduced') {
+    appConfig = { ...appConfig, motionLevel: 'full' }
+  }
+
+  if (typeof appConfig.motionOverride !== 'boolean') {
+    appConfig = { ...appConfig, motionOverride: false }
   }
 
   // Per-build reset
@@ -150,6 +161,11 @@ export async function patchAppConfig(patch: Partial<AppConfig>): Promise<void> {
     await previous
     appConfig = deepMerge(appConfig ?? defaultConfig, patch)
     await safeWriteConfig(stringifyYaml(appConfig))
+    for (const w of BrowserWindow.getAllWindows()) {
+      if (!w.isDestroyed()) {
+        w.webContents.send('config:updated', appConfig)
+      }
+    }
   })()
   await writePromise
 }

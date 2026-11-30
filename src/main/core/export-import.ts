@@ -3,6 +3,7 @@ import { readFile, writeFile } from 'fs/promises'
 import { logDir } from '../utils/dirs'
 import { getAppConfig, patchAppConfig } from '../config'
 import { appLog } from '../utils/app-logger'
+import { mt } from '../utils/i18n'
 import { join } from 'path'
 import { readdir } from 'fs/promises'
 
@@ -11,7 +12,7 @@ export async function exportConfig(): Promise<string | null> {
   if (!win) return null
 
   const result = await dialog.showSaveDialog(win, {
-    title: 'Экспорт конфигурации',
+    title: mt('dialog.exportConfig'),
     defaultPath: 'underworld-config.json',
     filters: [{ name: 'JSON', extensions: ['json'] }]
   })
@@ -39,7 +40,7 @@ export async function importConfig(): Promise<boolean> {
   if (!win) return false
 
   const result = await dialog.showOpenDialog(win, {
-    title: 'Импорт конфигурации',
+    title: mt('dialog.importConfig'),
     filters: [{ name: 'JSON', extensions: ['json'] }],
     properties: ['openFile']
   })
@@ -50,7 +51,7 @@ export async function importConfig(): Promise<boolean> {
     const raw = await readFile(result.filePaths[0], 'utf-8')
     const data = JSON.parse(raw)
     if (!data.config || typeof data.config !== 'object') {
-      throw new Error('Неверный формат файла конфигурации')
+      throw new Error(mt('err.invalidConfig'))
     }
     await patchAppConfig(data.config as Partial<AppConfig>)
     appLog('info', `Конфигурация импортирована: ${result.filePaths[0]}`)
@@ -66,7 +67,7 @@ export async function exportLogs(): Promise<string | null> {
   if (!win) return null
 
   const result = await dialog.showSaveDialog(win, {
-    title: 'Экспорт логов',
+    title: mt('dialog.exportLogs'),
     defaultPath: 'underworld-logs.txt',
     filters: [{ name: 'Text', extensions: ['txt'] }]
   })
@@ -83,7 +84,7 @@ export async function exportLogs(): Promise<string | null> {
         content += `=== ${file} ===\n${data}\n\n`
       }
     }
-    if (!content) content = 'Логи не найдены.'
+    if (!content) content = mt('err.noLogs')
     await writeFile(result.filePath, content, 'utf-8')
     appLog('info', `Логи экспортированы: ${result.filePath}`)
     return result.filePath

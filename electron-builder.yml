@@ -22,6 +22,7 @@ extraResources:
       - '!**/README.md'
       - '!**/LICENSE.txt'
 win:
+  icon: build/icon.ico
   target:
     - nsis
     - 7z

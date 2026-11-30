@@ -1,0 +1,52 @@
+# Changelog
+
+## Unreleased
+
+### Desktop
+
+- Единый каркас внутренних страниц: WARP, TG WS, Zapret, Hosts, Diagnostics, Subscriptions, Pro, Account и Settings собраны на том же ритме, что и Главная — `.page-shell`/`.page-head` с надзаголовком, чипом состояния и стрелкой назад, акцентная карточка-обзор, панели `.uw-panel` на `surface-1` и сетки `.page-stack`/`.page-grid`.
+- Белые неоновые обводки и `text-white`/`bg-white` убраны из внутренних страниц: контуры, кнопки и акценты берутся из `--accent`, как на Главной.
+- `PageTopBar` и `ActionBar` больше не используются страницами: назад и статус живут в `PageHeader`, дублирование заголовка и стрелки убрано.
+- Метрики Zapret и подписи карточек переведены (ru/en/zh) вместо английских строк в разметке.
+- Короткие страницы встают по центру свободной высоты (обёртка `.page-stage`, `justify-content: safe center`): TG WS, WARP, Hosts и Pro больше не прижимаются к верху и не оставляют пустоту снизу, а длинные страницы по-прежнему начинаются сверху и не обрезаются.
+- Settings перестроены: язык — отдельной строкой, разделы — сеткой Home-карточек (иконка в плашке, название, число параметров) во всю ширину, панель параметров под ними. Семь плиток больше не висят в колонке напротив одного контрола и не оставляют пустое место сбоку; добавлен восьмой раздел «Горячие клавиши».
+- Новые действия: Diagnostics — «Копировать отчёт» (JSON в буфер) и «Логи» (экспорт файла журнала без Pro), Hosts — копирование текущих записей и переведённая подпись метрики, WARP — копирование endpoint и история проверок выхода (время, colo, RTT) в правой колонке.
+
+## 1.0.0 — 2026-11-30
+
+### Desktop
+
+- Neon UI v2: sidebar with auto-hide, four neon modes, animated background, compact action buttons.
+- Ten routes with unified page framing and command palette (Ctrl/Cmd+K).
+- Accounts: optional profile, login/register, encrypted session, profile rename, password change with session invalidation, device/session list with revoke-one and sign-out-other-devices, endpoint management, two-step account deletion.
+- Sidebar auto-hide now slides smoothly, pushes page content aside instead of overlaying it, returns content to centre when closed, and toggles with its edge handle or Ctrl+B. Added a command-palette action.
+- Enabling full animation always opens a performance warning first (settings and palette); it can be cancelled, and reduced mode stays one click away. If Windows requests reduced motion, Full is no longer disabled: the warning explains the override, confirmation saves `motionOverride`, and Reduced clears it.
+- Intro splash now waits for the 2.85-second branding animation before exposing Skip, then auto-closes at 4.2 seconds; reduced mode uses 0.6/2.4 seconds. Skip is larger, brighter and only appears once the animation has played.
+- Appearance: ten theme presets, including animated Aurora and Holo gradients, plus an HSV colour wheel with hue ring, saturation/value square, brightness slider and swatches for solid and gradient backgrounds. New presets persist correctly across restarts.
+- Account is no longer a workspace nav item: a dedicated profile button now sits at the bottom of the sidebar, above core status and settings, and collapses to its avatar in the icon rail.
+- Windows integration: right-click on the tray opens a custom dark accent popover with live service state, per-service toggles, Start all/Stop all, Show window and Quit; system notifications use an accent-tinted logo instead of the static icon.
+- Performance: routes are lazy-loaded, the ambient canvas is capped at 30 fps and pauses when the window is hidden or unfocused, and settings now react to external `config:updated` events without reopening the page.
+- Config replacement is now atomic on Windows; a forced quit during save no longer leaves the app without `config.yaml`.
+- Anonymous telemetry: explicit opt-in, consent version, in-memory queue, 30-second flush, no PII.
+- Pro: offline Ed25519 license, WARP endpoint auto-selection, diagnostics JSON export.
+- WARP endpoint presets/scan, honest connection test and colo output.
+- Russian, English and Chinese UI.
+- Branded multi-size Windows icon and NSIS/portable artifacts.
+
+### Server and site
+
+- Zero-dependency Node 24 API: accounts, sessions, telemetry, admin stats, license issuing, retention.
+- Static landing with four pricing tiers, Team contact strip, RU tips template, privacy policy and terms.
+- Landing feature grid and FAQ now explain the content-pushing sidebar and animation performance guard.
+- Free-first deployment plan: one Oracle Cloud Always Free ARM VM runs the existing Compose/Caddy stack; paid VPS migration is documented as a database+DNS move (`deploy/free/README.md`).
+- 404 page, robots.txt, social metadata, CSP-friendly legal scripts.
+- Docker + Caddy deployment, healthcheck, online SQLite backups, GitHub Actions Windows release.
+
+### Known limitations
+
+- No email verification, self-service password reset, billing or admin UI.
+- Oracle Always Free deployment is documented but not yet executed; Docker/Caddy have not been validated on a live host.
+- GitHub repository/releases are not publicly reachable without authentication, so download links remain intentionally empty.
+- Installer is unsigned.
+- Payment and tips links are templates until a real provider is configured.
+- Legal operator details are placeholders.

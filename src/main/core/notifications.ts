@@ -1,10 +1,20 @@
 import { Notification } from 'electron'
 import { appLog } from '../utils/app-logger'
+import { mt } from '../utils/i18n'
+import { buildAccentIcon } from '../utils/accent-icon'
+import { getCurrentAccent } from '../utils/current-accent'
 
 export function notify(title: string, body: string): void {
   try {
     if (Notification.isSupported()) {
-      const n = new Notification({ title, body })
+      // Системный toast использует тот же фирменный контур, что и трей,
+      // окрашенный в активный акцент. ОС может заменить иконку на иконку
+      // приложения, но в поддерживаемом режиме цвет совпадает с темой.
+      const n = new Notification({
+        title,
+        body,
+        icon: buildAccentIcon(getCurrentAccent(), 64)
+      })
       n.show()
     }
   } catch {
@@ -18,13 +28,13 @@ export function notifyError(title: string, body: string): void {
 }
 
 export function notifyServiceError(service: string, error: string): void {
-  notifyError(`${service} — ошибка`, error)
+  notifyError(mt('notify.error', { service }), error)
 }
 
 export function notifyServiceStarted(service: string): void {
-  notify(`${service} запущен`, 'Сервис успешно запущен')
+  notify(mt('notify.startedTitle', { service }), mt('notify.startedBody'))
 }
 
 export function notifyServiceStopped(service: string): void {
-  notify(`${service} остановлен`, 'Сервис остановлен')
+  notify(mt('notify.stoppedTitle', { service }), mt('notify.stoppedBody'))
 }

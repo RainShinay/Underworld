@@ -23,11 +23,16 @@ const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, items, onClose }) => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') onClose()
     }
-    window.addEventListener('click', close)
-    window.addEventListener('contextmenu', close)
-    window.addEventListener('resize', close)
-    window.addEventListener('keydown', onKey)
+    // Подписываемся на следующем тике: событие contextmenu, которым меню
+    // открыли, ещё всплывает до window и мгновенно закрыло бы его.
+    const id = window.setTimeout(() => {
+      window.addEventListener('click', close)
+      window.addEventListener('contextmenu', close)
+      window.addEventListener('resize', close)
+      window.addEventListener('keydown', onKey)
+    }, 0)
     return () => {
+      window.clearTimeout(id)
       window.removeEventListener('click', close)
       window.removeEventListener('contextmenu', close)
       window.removeEventListener('resize', close)
@@ -43,7 +48,7 @@ const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, items, onClose }) => {
       initial={{ opacity: 0, scale: 0.9, y: -4 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       transition={{ duration: 0.15, ease: 'easeOut' }}
-      className="fixed z-[100] glass-strong neon rounded-xl overflow-hidden py-1.5"
+      className="fixed z-[100] ctx-menu rounded-xl overflow-hidden py-1.5"
       style={{ left, top, minWidth: MENU_WIDTH }}
       onContextMenu={(e) => e.preventDefault()}
     >
@@ -56,7 +61,7 @@ const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, items, onClose }) => {
             onClose()
           }}
           className={`w-full text-left px-4 py-2 text-sm flex items-center gap-2.5 cursor-pointer transition-colors ${
-            item.danger ? 'text-neutral-400 hover:bg-white/10 hover:text-white' : 'text-neutral-200 hover:bg-white/10 hover:text-white'
+            item.danger ? 'text-[var(--text-2)] hover:bg-[var(--wash-hover)] hover:text-white' : 'text-[var(--text-1)] hover:bg-[var(--wash-hover)] hover:text-white'
           }`}
         >
           {item.icon}

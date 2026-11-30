@@ -1,66 +1,533 @@
-import React from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useWarpStore } from '@renderer/store/warp-store'
-import { warpStart, warpStop, warpRestart, warpScan } from '@renderer/utils/ipc'
+import {
+  getAppConfig,
+  patchAppConfig,
+  warpStart,
+  warpStop,
+  warpRestart,
+  warpScan,
+  warpAutoEndpoint,
+  warpTest,
+  warpCheckUpdate,
+  warpInstallUpdate,
+  type WarpUpdateInfo
+} from '@renderer/utils/ipc'
 import { toast } from 'sonner'
-import { Globe, Search, Play, Square, RotateCcw } from 'lucide-react'
+import {
+  Copy,
+  DownloadCloud,
+  Globe,
+  History,
+  MapPin,
+  Play,
+  RotateCcw,
+  Save,
+  Search,
+  Sparkles,
+  Square,
+  Zap
+} from 'lucide-react'
 import PageHeader from '@renderer/components/page-header'
-import PageTopBar from '@renderer/components/page-top-bar'
-import ActionBar from '@renderer/components/action-bar'
+import ServiceOverview from '@renderer/components/service-overview'
+import UpdatePanel from '@renderer/components/update-panel'
+import UiSelect from '@renderer/components/ui-select'
+import { useT } from '@renderer/i18n'
+
+/** Популярные anycast-адреса Cloudflare. Это не страны выхода. */
+const ENDPOINT_PRESETS = [
+  '162.159.192.1:2408',
+  '162.159.193.10:2408',
+  '188.114.96.1:2408',
+  '188.114.97.1:2408',
+  '190.93.240.1:2408'
+]
+
+/** Коды стран для --country (используется только режимом cfon). */
+const COUNTRY_CODES = [
+  'AT', 'BE', 'CH', 'CZ', 'DE', 'DK', 'ES', 'FI', 'FR', 'GB',
+  'IE', 'IT', 'NL', 'NO', 'PL', 'PT', 'RO', 'RS', 'SE', 'TR',
+  'AE', 'GE', 'IL', 'IN', 'JP', 'KZ', 'SG', 'US', 'CA', 'BR'
+]
+
+/** Читаемые названия для кодов colo из cloudflare.com/cdn-cgi/trace. */
+const COLO_REGIONS: Record<string, string> = {
+  AMS: 'Amsterdam, NL',
+  ARN: 'Stockholm, SE',
+  ATH: 'Athens, GR',
+  BEG: 'Belgrade, RS',
+  BRU: 'Brussels, BE',
+  BUD: 'Budapest, HU',
+  CDG: 'Paris, FR',
+  CPH: 'Copenhagen, DK',
+  DME: 'Moscow, RU',
+  DUB: 'Dublin, IE',
+  DUS: 'Düsseldorf, DE',
+  FCO: 'Rome, IT',
+  FRA: 'Frankfurt, DE',
+  GVA: 'Geneva, CH',
+  HEL: 'Helsinki, FI',
+  IST: 'Istanbul, TR',
+  KBP: 'Kyiv, UA',
+  LED: 'St. Petersburg, RU',
+  LHR: 'London, GB',
+  MAD: 'Madrid, ES',
+  MXP: 'Milan, IT',
+  OTP: 'Bucharest, RO',
+  PRG: 'Prague, CZ',
+  SVO: 'Moscow, RU',
+  VIE: 'Vienna, AT',
+  WAW: 'Warsaw, PL',
+  ZRH: 'Zurich, CH',
+  DXB: 'Dubai, AE',
+  TBS: 'Tbilisi, GE',
+  TLV: 'Tel Aviv, IL',
+  BOM: 'Mumbai, IN',
+  SIN: 'Singapore, SG',
+  NRT: 'Tokyo, JP',
+  ICN: 'Seoul, KR',
+  LAX: 'Los Angeles, US',
+  JFK: 'New York, US',
+  SEA: 'Seattle, US',
+  ORD: 'Chicago, US',
+  DFW: 'Dallas, US',
+  YYZ: 'Toronto, CA',
+  GRU: 'São Paulo, BR',
+  SYD: 'Sydney, AU'
+}
 
 const WarpPage: React.FC = () => {
+  const t = useT()
+  const navigate = useNavigate()
   const status = useWarpStore((s) => s.status)
   const running = status.state === 'running'
+  const [update, setUpdate] = useState<WarpUpdateInfo | null>(null)
+  const [checking, setChecking] = useState(false)
+  const [installing, setInstalling] = useState(false)
+
+  const [endpoint, setEndpoint] = useState('')
+  const [mode, setMode] = useState<WarpConfig['mode']>('direct')
+  const [country, setCountry] = useState('AT')
+  const [saving, setSaving] = useState(false)
+  const [scanning, setScanning] = useState(false)
+  const [autoBusy, setAutoBusy] = useState(false)
+  const [scanList, setScanList] = useState<string[]>([])
+  const [test, setTest] = useState<WarpTestResult | null>(null)
+  const [testing, setTesting] = useState(false)
+  // История проверок выхода живёт в сессии: помогает понять, меняется ли colo
+  // и задержка после переподключений, не открывая логи.
+  const [history, setHistory] = useState<{ at: string; colo: string; rtt: number | null }[]>([])
+
+  useEffect(() => {
+    getAppConfig()
+      .then((cfg) => {
+        setEndpoint(cfg.warp?.endpoint ?? '')
+        setMode(cfg.warp?.mode ?? 'direct')
+        setCountry(cfg.warp?.country || 'AT')
+      })
+      .catch(() => void 0)
+  }, [])
 
   const handleStart = async (): Promise<void> => {
-    try { await warpStart() } catch (e) { toast.error(`${e}`) }
+    try { await warpStart() } catch (e) { toast.error(String(e)) }
   }
   const handleStop = async (): Promise<void> => {
-    try { await warpStop() } catch (e) { toast.error(`${e}`) }
+    try { await warpStop() } catch (e) { toast.error(String(e)) }
   }
   const handleRestart = async (): Promise<void> => {
-    try { await warpRestart() } catch (e) { toast.error(`${e}`) }
+    try { await warpRestart() } catch (e) { toast.error(String(e)) }
   }
+
+  const handleSave = async (reconnect = false): Promise<void> => {
+    const value = endpoint.trim()
+    if (value && !/^[a-zA-Z0-9.\-]+:\d{2,5}$/.test(value)) {
+      toast.error(t('warp.endpointInvalid'))
+      return
+    }
+    setSaving(true)
+    try {
+      const cfg = await getAppConfig()
+      const previous: WarpConfig = cfg.warp ?? {
+        enabled: false,
+        bind: '127.0.0.1:1080',
+        mode: 'direct'
+      }
+      await patchAppConfig({
+        warp: {
+          ...previous,
+          endpoint: value,
+          mode,
+          country
+        }
+      })
+      toast.success(t('warp.saved'))
+      if (reconnect && running) await warpRestart()
+    } catch (e) {
+      toast.error(t('warp.saveError', { error: String(e) }))
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const handleScan = async (): Promise<void> => {
+    setScanning(true)
     try {
       const endpoints = await warpScan()
-      toast.success(`Найдено ${endpoints.length} эндпоинтов`)
-    } catch (e) { toast.error(`Скан: ${e}`) }
+      setScanList(endpoints)
+      toast.success(t('warp.scanOk', { n: endpoints.length }))
+    } catch (e) {
+      toast.error(t('warp.scanError', { error: String(e) }))
+    } finally {
+      setScanning(false)
+    }
   }
 
+  const handleAutoEndpoint = async (): Promise<void> => {
+    setAutoBusy(true)
+    try {
+      const picked = await warpAutoEndpoint()
+      setEndpoint(picked)
+      toast.success(t('warp.autoOk', { endpoint: picked }))
+      if (running) await warpRestart()
+    } catch (e) {
+      if (String(e).includes('PRO_REQUIRED')) {
+        toast.error(t('warp.proRequired'))
+        navigate('/pro')
+      } else {
+        toast.error(t('warp.scanError', { error: String(e) }))
+      }
+    } finally {
+      setAutoBusy(false)
+    }
+  }
+
+  const handleTest = async (): Promise<void> => {
+    setTesting(true)
+    try {
+      const result = await warpTest()
+      setTest(result)
+      if (result.ok) {
+        const at = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        setHistory((prev) =>
+          [{ at, colo: result.colo ?? '—', rtt: result.latencyMs ?? null }, ...prev].slice(0, 6)
+        )
+      }
+    } catch (e) {
+      setTest({ ok: false, error: String(e) })
+    } finally {
+      setTesting(false)
+    }
+  }
+
+  const handleCopyEndpoint = async (): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(endpoint)
+      toast.success(t('common.copied'))
+    } catch (e) {
+      toast.error(String(e))
+    }
+  }
+
+  // Когда туннель поднялся, показываем фактический выход, а не обещание endpoint.
+  useEffect(() => {
+    if (!running) {
+      setTest(null)
+      return
+    }
+    const timer = window.setTimeout(() => { void handleTest() }, 700)
+    return () => window.clearTimeout(timer)
+  }, [running])
+
+  const handleCheck = async (force: boolean): Promise<void> => {
+    setChecking(true)
+    try {
+      setUpdate(await warpCheckUpdate(force))
+    } catch (e) {
+      if (force) toast.error(t('update.checkError', { error: String(e) }))
+    } finally {
+      setChecking(false)
+    }
+  }
+
+  const handleInstall = async (): Promise<void> => {
+    if (!update?.assetUrl) return
+    setInstalling(true)
+    try {
+      const res = await warpInstallUpdate(update.assetUrl, update.latest)
+      toast.success(t('update.installedToast', { version: res.installedVersion ?? update.latest ?? '' }))
+      setUpdate(await warpCheckUpdate(true))
+    } catch (e) {
+      toast.error(t('update.installError', { error: String(e) }))
+    } finally {
+      setInstalling(false)
+    }
+  }
+
+  useEffect(() => {
+    void handleCheck(false)
+  }, [])
+
+  const countryOptions = useMemo(
+    () => [
+      { value: '', label: t('warp.countryAuto') },
+      ...COUNTRY_CODES.map((code) => ({ value: code, label: code }))
+    ],
+    [t]
+  )
+
+  const showCountry = mode === 'cfon'
+  const region = test?.colo ? COLO_REGIONS[test.colo] : undefined
+
   return (
-    <div className="p-8 max-w-3xl mx-auto min-h-[calc(100vh-2rem)] flex flex-col gap-4">
-      <PageTopBar to="/home" state={status.state} />
+    <main className="page-shell">
+      <PageHeader
+        icon={<Globe size={26} />}
+        accent="indigo"
+        eyebrow={t('nav.tools')}
+        back="/home"
+        title="Cloudflare WARP"
+        subtitle={t('warp.subtitle')}
+        state={status.state}
+        pillLabel={running ? t('warp.stateRunning') : t('warp.stateStopped')}
+      />
 
-      <div className="flex-1 flex flex-col gap-4 my-auto">
-        <PageHeader
-          icon={<Globe size={26} />}
-          accent="indigo"
-          title="Cloudflare WARP"
-          subtitle="SOCKS5 прокси через Cloudflare WARP+"
-        />
-
-        <div className="glass rounded-2xl px-5 py-4 neon">
-          <ActionBar to="/home" rowClassName="flex flex-wrap gap-3 mb-4">
-            <button onClick={handleStart} disabled={running || status.state === 'starting'} className="btn-primary">
-              <Play size={14} />
-              Подключить
-            </button>
-            <button onClick={handleStop} disabled={status.state === 'stopped' || status.state === 'stopping'} className="btn-ghost">
-              <Square size={14} />
-              Отключить
-            </button>
+      <ServiceOverview
+        icon={<Globe size={20} />}
+        label={t('common.state')}
+        title={running ? t('warp.stateRunning') : t('warp.stateStopped')}
+        note={t('warp.modeHint')}
+        tone={status.state === 'error' ? 'error' : 'ok'}
+        metrics={[
+          { value: mode === 'direct' ? 'Direct' : mode, label: t('warp.modeLabel') },
+          { value: test?.colo ?? '—', label: 'COLO' },
+          { value: test?.latencyMs != null ? test.latencyMs + ' ms' : '—', label: 'RTT' }
+        ]}
+        actions={
+          <>
+            {running ? (
+              <button onClick={handleStop} disabled={status.state === 'stopping'} className="btn-primary">
+                <Square size={13} />
+                {t('warp.disconnect')}
+              </button>
+            ) : (
+              <button onClick={handleStart} disabled={status.state === 'starting'} className="btn-primary">
+                <Play size={13} />
+                {t('warp.connect')}
+              </button>
+            )}
             <button onClick={handleRestart} disabled={!running} className="btn-ghost">
-              <RotateCcw size={14} />
-              Перезапуск
+              <RotateCcw size={13} />
+              {t('common.restartShort')}
             </button>
-          </ActionBar>
-          <button onClick={handleScan} className="btn-ghost">
-            <Search size={14} />
-            Сканировать эндпоинты
-          </button>
+          </>
+        }
+      />
+
+      <div className="page-grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+        <div className="page-stack">
+          <section className="uw-panel p-5 flex flex-col gap-3.5">
+            <div>
+              <div className="uw-panel-title" style={{ marginBottom: 5 }}><MapPin size={14} /><strong>{t('warp.endpointTitle')}</strong></div>
+              <p className="warp-note">{t('warp.endpointHint')}</p>
+            </div>
+
+            <div className="warp-presets">
+              {ENDPOINT_PRESETS.map((preset, index) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setEndpoint(preset)}
+                  aria-pressed={endpoint === preset}
+                  className={'warp-preset ' + (endpoint === preset ? 'is-active' : '')}
+                  title={preset}
+                >
+                  {t('warp.endpointPreset', { n: index + 1 })}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setEndpoint('')}
+                aria-pressed={endpoint === ''}
+                className={'warp-preset ' + (endpoint === '' ? 'is-active' : '')}
+              >
+                {t('warp.endpointAuto')}
+              </button>
+            </div>
+
+            <div className="warp-field-row">
+              <input
+                value={endpoint}
+                onChange={(e) => setEndpoint(e.target.value)}
+                placeholder={t('warp.endpointPlaceholder')}
+                aria-label={t('warp.endpointLabel')}
+                className="glass-input font-mono"
+              />
+              <button
+                type="button"
+                onClick={() => void handleCopyEndpoint()}
+                disabled={!endpoint}
+                className="btn-ghost shrink-0 !px-2.5"
+                title={t('common.copy')}
+                aria-label={t('common.copy')}
+              >
+                <Copy size={14} />
+              </button>
+              <button onClick={() => void handleSave(false)} disabled={saving} className="btn-primary shrink-0">
+                {saving ? <RotateCcw size={14} className="animate-spin" /> : <Save size={14} />}
+                {t('warp.save')}
+              </button>
+            </div>
+
+            <div className="warp-field-row">
+              <div className="segmented warp-mode" role="group" aria-label={t('warp.modeLabel')}>
+                {(['direct', 'gool', 'cfon'] as const).map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setMode(id)}
+                    aria-pressed={mode === id}
+                    className={mode === id ? 'is-active' : ''}
+                  >
+                    {id === 'direct' ? 'Direct' : id === 'gool' ? 'gool' : 'cfon'}
+                  </button>
+                ))}
+              </div>
+              {showCountry && (
+                <div className="warp-country">
+                  <UiSelect
+                    value={country}
+                    onChange={setCountry}
+                    options={countryOptions}
+                    ariaLabel={t('warp.countryLabel')}
+                  />
+                </div>
+              )}
+              {running && (
+                <button onClick={() => void handleSave(true)} disabled={saving} className="btn-ghost ml-auto shrink-0">
+                  <Zap size={14} />
+                  {t('warp.saveReconnect')}
+                </button>
+              )}
+            </div>
+
+            <p className="warp-note">{t('warp.modeHint')}</p>
+            <p className="warp-note warp-note-warn">{t('warp.ruNote')}</p>
+          </section>
+
+          <section className="uw-panel p-5">
+            <div className="uw-panel-title">
+              <Search size={14} />
+              <strong>{t('warp.scan')}</strong>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button onClick={() => void handleScan()} disabled={scanning} className="btn-ghost shrink-0" style={{ whiteSpace: 'nowrap' }}>
+                {scanning ? <RotateCcw size={14} className="animate-spin" /> : <Search size={14} />}
+                {t('warp.scan')}
+              </button>
+              <button onClick={() => void handleAutoEndpoint()} disabled={autoBusy || scanning} className="btn-ghost shrink-0" style={{ whiteSpace: 'nowrap' }} title={t('warp.autoHint')}>
+                {autoBusy ? <RotateCcw size={14} className="animate-spin" /> : <Sparkles size={14} />}
+                {t('warp.autoPick')}
+                <span className="pro-inline">PRO</span>
+              </button>
+              <span className="warp-scan-note">{t('warp.scanHint')}</span>
+            </div>
+            {scanList.length > 0 && (
+              <div className="warp-scan-list">
+                {scanList.slice(0, 18).map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => setEndpoint(item)}
+                    className={'warp-scan-chip ' + (endpoint === item ? 'is-active' : '')}
+                  >
+                    {item}
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+
+        <div className="page-stack">
+          <section className="uw-panel p-5">
+            <div className="uw-panel-title">
+              <Globe size={14} />
+              <strong>{t('warp.exitTitle')}</strong>
+              <button
+                type="button"
+                onClick={() => void handleTest()}
+                disabled={!running || testing}
+                className="btn-ghost uw-panel-actions !px-2.5 !py-1.5 !text-[11px]"
+              >
+                {testing ? <RotateCcw size={12} className="animate-spin" /> : <Search size={12} />}
+                {t('warp.check')}
+              </button>
+            </div>
+
+            {!running && <p className="warp-note">{t('warp.exitOffline')}</p>}
+            {running && testing && <p className="warp-note">{t('warp.checking')}</p>}
+            {running && !testing && test?.ok && (
+              <div className="warp-exit">
+                <div className="warp-exit-colo">
+                  <strong>{test.colo ?? '—'}</strong>
+                  <span>{region ?? t('warp.regionUnknown')}</span>
+                </div>
+                <dl className="warp-exit-grid">
+                  <div><dt>IP</dt><dd>{test.ip ?? '—'}</dd></div>
+                  <div><dt>WARP</dt><dd>{test.warp ?? '—'}</dd></div>
+                  <div><dt>RTT</dt><dd>{test.latencyMs != null ? test.latencyMs + ' ms' : '—'}</dd></div>
+                </dl>
+                <p className="warp-note">{t('warp.actualNote')}</p>
+              </div>
+            )}
+            {running && !testing && test && !test.ok && (
+              <p className="warp-note warp-note-warn">{t('warp.checkFailed', { error: test.error ?? '—' })}</p>
+            )}
+          </section>
+
+          <section className="uw-panel p-5">
+            <div className="uw-panel-title">
+              <DownloadCloud size={14} />
+              <strong>{t('update.title')}</strong>
+              <span className="uw-panel-actions text-[11px] font-mono normal-case tracking-normal text-[var(--text-3)]">warp-plus</span>
+            </div>
+            <UpdatePanel
+              update={update}
+              checking={checking}
+              installing={installing}
+              onCheck={() => void handleCheck(true)}
+              onInstall={() => void handleInstall()}
+            />
+          </section>
+
+          <section className="uw-panel p-5">
+            <div className="uw-panel-title">
+              <History size={14} />
+              <strong>{t('warp.history')}</strong>
+            </div>
+            {history.length === 0 ? (
+              <p className="warp-note">{t('warp.historyEmpty')}</p>
+            ) : (
+              <div className="flex flex-col">
+                {history.map((row, i) => (
+                  <div
+                    key={row.at + i}
+                    className="flex items-center gap-2 border-b border-[var(--line-soft)] py-1.5 text-[11px] last:border-0"
+                  >
+                    <span className="font-mono text-[var(--text-3)]">{row.at}</span>
+                    <span className="font-mono text-[var(--accent)]">{row.colo}</span>
+                    <span className="ml-auto font-mono text-[var(--text-2)]">
+                      {row.rtt != null ? row.rtt + ' ms' : '—'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
         </div>
       </div>
-    </div>
+    </main>
   )
 }
 
