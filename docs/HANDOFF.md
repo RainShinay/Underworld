@@ -7,8 +7,8 @@
 ## Передача в новый чат (2026-12-01)
 
 - Краткая карта для продолжения: `docs/obsidian/Underworld/09 Current Handoff.md`.
-- Репозиторий: `D:\Underworld`, ветка `master`. Коммит `f17fbbb` — единый каркас
-  страниц и Settings; задача «свой фон» закоммичена следом.
+- Репозиторий: `D:\Underworld`, ветка `master`. Коммиты: `f17fbbb` — единый
+  каркас страниц и Settings, `25b9866` — свой фон из проводника (эта задача).
 - Сборка `out/` актуальна, `tsc` для node и web проходит без ошибок.
 - Тестовый конфиг: `C:\Users\Pusha\AppData\Roaming\underworld-dev\config.yaml`;
   сейчас `ru-RU`, holo, свой видеофон из `C:\Users\Pusha\Downloads`.
