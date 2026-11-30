@@ -9,7 +9,7 @@
 - Краткая карта для продолжения: `docs/obsidian/Underworld/09 Current Handoff.md`.
 - Репозиторий: `D:\Underworld`, ветка `master`. Коммиты: `f17fbbb` — единый
   каркас страниц и Settings, `25b9866` — свой фон из проводника, `7206089`
-  — акцент из фона, `<privacy-commit>` — приватность при первом запуске.
+  — акцент из фона, `36826c6` — приватность при первом запуске.
 - Сборка `out/` актуальна, `tsc` для node и web проходит без ошибок.
 - Тестовый конфиг: `C:\Users\Pusha\AppData\Roaming\underworld-dev\config.yaml`;
   сейчас `ru-RU`, holo, свой видеофон из `C:\Users\Pusha\Downloads`,
