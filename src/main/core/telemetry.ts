@@ -63,6 +63,7 @@ export async function getTelemetryStatus(): Promise<TelemetryStatus> {
     available: Boolean(String(cfg.cloudApiUrl || process.env.UNDERWORLD_API_URL || '').trim()),
     consentVersion: TELEMETRY_CONSENT_VERSION,
     acceptedVersion: cfg.telemetryConsentVersion,
+    promptVersion: cfg.telemetryPromptVersion,
     installId: cfg.telemetryInstallId,
     queued: queue.length,
     lastSentAt
@@ -73,19 +74,24 @@ export async function setTelemetryConsent(enabled: boolean, acceptedVersion?: st
   const cfg = await getAppConfig()
   if (enabled) {
     if (acceptedVersion !== TELEMETRY_CONSENT_VERSION) throw new Error('TELEMETRY_CONSENT_REQUIRED')
-    if (!String(cfg.cloudApiUrl || process.env.UNDERWORLD_API_URL || '').trim()) {
-      throw new Error('TELEMETRY_UNAVAILABLE')
-    }
+    // Согласие хранится и без настроенного сервера: отправка просто не начнётся,
+    // пока endpoint не появится, а спрашивать пользователя дважды не нужно.
     const installId = cfg.telemetryInstallId || randomUUID().replace(/-/g, '')
     await patchAppConfig({
       telemetryEnabled: true,
       telemetryConsentVersion: TELEMETRY_CONSENT_VERSION,
+      telemetryPromptVersion: TELEMETRY_CONSENT_VERSION,
       telemetryInstallId: installId
     })
     await track('telemetry.consent', { version: TELEMETRY_CONSENT_VERSION })
   } else {
     queue.length = 0
-    await patchAppConfig({ telemetryEnabled: false })
+    // Отказ тоже запоминаем: иначе экран приватности возвращался бы при каждом
+    // запуске. Ответ на новую версию согласия спросим снова.
+    await patchAppConfig({
+      telemetryEnabled: false,
+      telemetryPromptVersion: acceptedVersion ?? TELEMETRY_CONSENT_VERSION
+    })
   }
   return getTelemetryStatus()
 }

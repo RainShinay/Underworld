@@ -57,6 +57,8 @@ interface AppConfig {
   telemetryEnabled?: boolean
   /** Версия согласия, которую подтвердил пользователь. */
   telemetryConsentVersion?: string
+  /** Версия экрана приватности, на который пользователь уже ответил (да или нет). */
+  telemetryPromptVersion?: string
   /** Случайный идентификатор установки, не связанный с аккаунтом. */
   telemetryInstallId?: string
 
@@ -202,6 +204,7 @@ interface TelemetryStatus {
   available: boolean
   consentVersion: string
   acceptedVersion?: string
+  promptVersion?: string
   installId?: string
   queued: number
   lastSentAt?: number

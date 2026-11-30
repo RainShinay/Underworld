@@ -59,6 +59,12 @@ const IntroSplash: React.FC = () => {
     }
   }, [close, reduced, visible])
 
+  // Экран приватности ждёт заставку: событие говорит, что окно уже свободно.
+  useEffect(() => {
+    if (visible) return
+    window.dispatchEvent(new Event('uw:intro-done'))
+  }, [visible])
+
   useEffect(() => {
     if (!visible || !ready) return
     const onKey = (event: KeyboardEvent): void => {

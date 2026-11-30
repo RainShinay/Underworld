@@ -3352,6 +3352,44 @@ h3 {
   animation: none;
 }
 
+/* ==== Приватность при первом запуске ==== */
+.uw-modal.uw-privacy {
+  width: min(560px, 100%);
+  max-height: min(86vh, 740px);
+  overflow-y: auto;
+}
+.uw-privacy-collect {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 15px;
+}
+.uw-privacy-label {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.uw-privacy-collect .account-field-chips { margin: 0; }
+.uw-privacy-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 13px;
+}
+.uw-privacy-version {
+  font-size: 10px;
+  color: var(--text-3);
+}
+/* Системное кольцо фокуса Windows спорит с темой — красим в акцент. */
+.uw-privacy button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  outline-offset: 2px;
+}
+
 /* ==== Круговой выбор цвета ==== */
 .color-picker-backdrop {
   position: fixed;

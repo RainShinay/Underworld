@@ -40,10 +40,10 @@ import {
   cloudStatus,
   cloudUpdateProfile,
   openExternal,
-  telemetryEvent,
   telemetrySet,
   telemetryStatus
 } from '@renderer/utils/ipc'
+import { requestTelemetryConsent } from '@renderer/store/privacy-consent-store'
 import { useLocale, useT } from '@renderer/i18n'
 import type { TKey } from '@renderer/i18n'
 
@@ -76,7 +76,6 @@ const AccountPage: React.FC = () => {
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
   const [acceptTerms, setAcceptTerms] = useState(false)
-  const [consent, setConsent] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -326,30 +325,22 @@ const AccountPage: React.FC = () => {
     }
   }
 
+  // Включение идёт через общий экран приватности: он же показывается один раз
+  // при первом запуске. Выключение доступно всегда и без вопросов.
   const saveTelemetry = async (enabled: boolean): Promise<void> => {
     setBusy(true)
     setError('')
     try {
-      if (enabled && !consent) {
-        setError(t('account.consentRequired'))
-        return
-      }
-      const next = await telemetrySet(enabled, CONSENT_VERSION)
-      setTelemetry(next)
       if (enabled) {
-        setConsent(false)
-        void telemetryEvent('feature.use', { feature: 'telemetry.enable' })
+        const allowed = await requestTelemetryConsent()
+        if (!allowed) return
+      } else {
+        await telemetrySet(false, CONSENT_VERSION)
       }
+      setTelemetry(await telemetryStatus())
       toast.success(t(enabled ? 'account.telemetryOn' : 'account.telemetryOff'))
-    } catch (e) {
-      const code = String(e)
-      setError(
-        code.includes('UNAVAILABLE')
-          ? t('account.telemetryUnavailable')
-          : code.includes('CONSENT')
-            ? t('account.consentRequired')
-            : t('account.error.generic')
-      )
+    } catch {
+      setError(t('account.error.generic'))
     } finally {
       setBusy(false)
     }
@@ -791,7 +782,11 @@ const AccountPage: React.FC = () => {
                 <span key={field}>{t(('account.field.' + field) as TKey)}</span>
               ))}
             </div>
-            {!telemetry?.available && <p className="account-fine warn">{t('account.telemetryUnavailable')}</p>}
+            {!telemetry?.available && (
+              <p className="account-fine warn">
+                {t('account.telemetryNotSent')}
+              </p>
+            )}
             {telemetry?.enabled ? (
               <>
                 <div className="account-kv">
@@ -814,15 +809,12 @@ const AccountPage: React.FC = () => {
               </>
             ) : (
               <>
-                <label className="account-check">
-                  <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-                  <span>{t('account.consentLabel')}</span>
-                </label>
+                <p className="account-copy">{t('account.telemetryEnableHint')}</p>
                 <div className="account-row">
                   <button
                     className="btn-primary"
                     onClick={() => void saveTelemetry(true)}
-                    disabled={busy || !consent || !telemetry?.available}
+                    disabled={busy}
                   >
                     {busy ? <Loader2 size={14} className="spin" /> : <ShieldCheck size={14} />}
                     {t('account.enableTelemetry')}
@@ -835,7 +827,9 @@ const AccountPage: React.FC = () => {
             )}
             <div className="account-fine account-consent-meta">
               <span><Database size={12} /> {t('account.retention')}</span>
-              <span><Globe2 size={12} /> {t('account.consentVersion', { version: CONSENT_VERSION })}</span>
+              {telemetry?.acceptedVersion === CONSENT_VERSION && (
+                <span><Globe2 size={12} /> {t('account.consentVersion', { version: CONSENT_VERSION })}</span>
+              )}
             </div>
             {error && <div className="account-error">{error}</div>}
           </div>

@@ -28,6 +28,7 @@ export const defaultConfig: AppConfig = {
   cloudApiUrl: '',
   telemetryEnabled: false,
   telemetryConsentVersion: undefined,
+  telemetryPromptVersion: undefined,
   telemetryInstallId: undefined,
   autoCheckUpdate: true,
   maxLogDays: 7,

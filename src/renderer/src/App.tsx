@@ -10,11 +10,13 @@ import ServiceToasts from "@renderer/components/service-toasts";
 import CommandPalette from "@renderer/components/command-palette";
 import IntroSplash from "@renderer/components/intro-splash";
 import MotionWarningDialog from "@renderer/components/motion-warning";
+import PrivacyConsentDialog from "@renderer/components/privacy-consent";
 import { getAppConfig, setUiZoom, telemetryEvent } from "@renderer/utils/ipc";
 import { attachTgwsStore } from "@renderer/store/tgws-store";
 import { attachZapretStore } from "@renderer/store/zapret-store";
 import { attachWarpStore } from "@renderer/store/warp-store";
 import { loadBackgroundSettings } from "@renderer/store/background-store";
+import { maybePromptPrivacyConsent } from "@renderer/store/privacy-consent-store";
 import { initSidebar, useSidebarStore } from "@renderer/store/sidebar-store";
 import {
   initAppearance,
@@ -85,6 +87,31 @@ const App: React.FC = () => {
   useEffect(() => {
     void telemetryEvent("page.view", { page: location.pathname }).catch(() => void 0);
   }, [location.pathname]);
+
+  // Экран приватности — один раз, после заставки: одновременно с ней он
+  // выглядел бы частью анимации. Если заставку уже видели в этой сессии,
+  // показываем сразу; таймер — страховка на случай пропущенного события.
+  useEffect(() => {
+    let handled = false;
+    const run = (): void => {
+      if (handled) return;
+      handled = true;
+      void maybePromptPrivacyConsent();
+    };
+    window.addEventListener("uw:intro-done", run);
+    let seen = false;
+    try {
+      seen = sessionStorage.getItem("uw.intro.seen") === "1";
+    } catch {
+      seen = false;
+    }
+    if (seen) run();
+    const fallback = window.setTimeout(run, 6500);
+    return () => {
+      window.removeEventListener("uw:intro-done", run);
+      window.clearTimeout(fallback);
+    };
+  }, []);
 
   // Keyboard shortcuts: Ctrl+1..7 for page navigation
   useEffect(() => {
@@ -165,6 +192,7 @@ const App: React.FC = () => {
       <ServiceToasts />
       <CommandPalette />
       <MotionWarningDialog />
+      <PrivacyConsentDialog />
       <Toaster position="bottom-right" theme="dark" />
     </div>
   );
