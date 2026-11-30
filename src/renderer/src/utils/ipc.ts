@@ -20,6 +20,16 @@ export const getAppVersion = (): Promise<string> => invoke('app:version')
 /** Масштаб интерфейса окна (0.8–1.4). Возвращает применённое значение. */
 export const setUiZoom = (scale: number): Promise<number> => invoke('app:setZoom', scale)
 
+export interface PickedBackgroundFile {
+  path: string
+  kind: BackgroundMediaKind
+  name: string
+  size: number
+}
+
+/** Проводник для своих обоев: картинка, GIF или видео. null — отменили выбор. */
+export const pickBackgroundFile = (): Promise<PickedBackgroundFile | null> => invoke('background:pickFile')
+
 export interface BinaryStatus {
   name: string
   path: string

@@ -1,9 +1,25 @@
+type BackgroundMediaKind = 'image' | 'video'
+
+interface BackgroundMediaEntry {
+  /** Абсолютный путь к файлу, выбранному в проводнике. */
+  path: string
+  kind: BackgroundMediaKind
+  /** Когда файл добавили (мс): история идёт от новых к старым. */
+  addedAt: number
+}
+
 interface BackgroundConfig {
   type: 'solid' | 'gradient' | 'image' | 'animated'
   color?: string
   gradientFrom?: string
   gradientTo?: string
+  /** Внешняя ссылка или data:URL из старых версий. */
   imageUrl?: string
+  /** Свой фон: картинка, GIF или видео с диска (абсолютный путь). */
+  mediaPath?: string
+  mediaKind?: BackgroundMediaKind
+  /** Недавно выбранные файлы, новые первыми; не больше 8. */
+  mediaHistory?: BackgroundMediaEntry[]
   opacity?: number
   glassmorphism?: boolean
   glassOpacity?: number

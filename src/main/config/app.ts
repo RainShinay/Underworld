@@ -7,6 +7,7 @@ import { defaultConfig, CONFIG_VERSION } from '../utils/template'
 import { randomBytes } from 'crypto'
 import { readFileSync, existsSync } from 'fs'
 import { isThemePreset } from '../../shared/theme-presets'
+import { refreshMediaAllowlist } from '../core/media-protocol'
 
 let appConfig: AppConfig | undefined
 let writePromise: Promise<void> = Promise.resolve()
@@ -160,6 +161,19 @@ export async function patchAppConfig(patch: Partial<AppConfig>): Promise<void> {
   writePromise = (async () => {
     await previous
     appConfig = deepMerge(appConfig ?? defaultConfig, patch)
+    // Свой файл важнее старого imageUrl: не держим в конфиге оба пути.
+    // Если файл убрали, пустые ключи тоже не храним — иначе в YAML остаются null.
+    if (appConfig.background) {
+      if (appConfig.background.mediaPath) {
+        delete appConfig.background.imageUrl
+      } else {
+        delete appConfig.background.mediaPath
+        delete appConfig.background.mediaKind
+      }
+    }
+    // Свои обои отдаются по схеме uw-media только из белого списка: после
+    // каждого изменения конфига список пересобирается, старые пути отпадают.
+    refreshMediaAllowlist(appConfig.background)
     await safeWriteConfig(stringifyYaml(appConfig))
     for (const w of BrowserWindow.getAllWindows()) {
       if (!w.isDestroyed()) {

@@ -72,6 +72,7 @@ import {
   parseNodeLinks
 } from '../core/subscriptions'
 import { isRunningAsAdmin } from './elevation'
+import { pickBackgroundFile } from '../core/background-picker'
 import {
   getCloudStatus,
   registerCloudAccount,
@@ -116,6 +117,8 @@ export function registerIpcMainHandlers(): void {
   })
 )
   ipcMain.handle('app:version', h(() => app.getVersion()))
+  // Свой фон выбирается только в проводнике: путь руками не вводится.
+  ipcMain.handle('background:pickFile', h(() => pickBackgroundFile()))
   ipcMain.handle('license:status', h(() => getLicenseStatus()))
   ipcMain.handle('license:activate', h((key) => activateLicense(String(key ?? ''))))
   ipcMain.handle('license:deactivate', h(() => deactivateLicense()))

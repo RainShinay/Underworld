@@ -1,6 +1,6 @@
 ---
 tags: [underworld, handoff, next-session]
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # Передача в новый чат
@@ -11,16 +11,37 @@ updated: 2026-11-30
 ## Где сейчас работа
 
 - Репозиторий: `D:\Underworld`.
-- Ветка: `master`, последний коммит `d108541`.
-- Текущая работа **не закоммичена**: изменены sidebar, CSS, settings, tray,
-  config, notifications, все страницы категорий; новые `tray-menu.ts`,
-  `theme-presets.ts`, `CHANGELOG.md`, `docs/HANDOFF.md`. Не делать
+- Ветка: `master`; `f17fbbb` — единый каркас страниц и Settings, коммит
+  со «своим фоном» идёт следом за ним.
+- Рабочее дерево чистое, если `git status` ничего не показывает. Не делать
   `git reset --hard` и не запускать `git clean`.
-- Сборка: `out/` актуальна; приложение запущено с `--remote-debugging-port=9222`.
+- Сборка: `out/` актуальна; для проверки приложение запускается с
+  `--remote-debugging-port=9333`.
 - Тестовый профиль: `C:\Users\Pusha\AppData\Roaming\underworld-dev\config.yaml`.
-  Сейчас: `holo`, animated background, `ru-RU`, full + `motionOverride: true`,
-  `sidebarAutoHide: false`, `neonStyle: line`. Это тестовые значения, не
-  продуктовые дефолты (они в `src/main/utils/template.ts`).
+  Сейчас: `holo`, `ru-RU`, свой видеофон, `sidebarAutoHide: false`,
+  `neonStyle: line`. Это тестовые значения, не продуктовые дефолты (они в
+  `src/main/utils/template.ts`).
+
+## Свой фон (2026-12-01)
+
+- Тип фона `image` = свой файл: картинка, GIF или видео из системного
+  проводника; ручного ввода пути больше нет.
+- Файлы отдаются по схеме `uw-media:` (`src/main/core/media-protocol.ts`):
+  белый список путей из конфига, Range-ответы (206 + `Content-Range`) — без них
+  MP4 не открывался (`DEMUXER_ERROR_COULD_NOT_OPEN`); чужие пути получают 403.
+- Выбор файла: `dialog.showOpenDialog` в `src/main/core/background-picker.ts`,
+  IPC `background:pickFile`; отмена возвращает `null`.
+- Настройки → Фон → Цвета: «Выбрать/Заменить файл», «Убрать файл», превью
+  текущего файла и сетка недавних (до 8, новые первыми, без дублей),
+  «Очистить» историю.
+- История хранится в `background.mediaHistory`; при выборе файла пишутся
+  `mediaPath`/`mediaKind`, старый `imageUrl` удаляется, при удалении файла
+  пустые ключи не остаются в YAML.
+- Слой: `.bg-video` для видео, вуаль `.is-media` для читаемости, пауза при
+  скрытом окне, откат на `AmbientBackground` для удалённого файла.
+- Проверено через CDP: GIF/MP4 как фон, перемотка, история и её очистка,
+  «Убрать файл», откат на атмосферный фон, отмена диалога. Выбор файла мышью
+  в проводнике не автоматизирован.
 
 ## Что только что сделано
 

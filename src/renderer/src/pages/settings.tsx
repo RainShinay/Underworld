@@ -4,13 +4,14 @@ import { motion } from 'framer-motion'
 import {
   getAppConfig, patchAppConfig, getAppVersion, appQuit, appRelaunch, setUiZoom,
   exportConfig, importConfig, exportLogs, setAutoLaunch,
-  runDiagnostics,
+  runDiagnostics, pickBackgroundFile,
   hostsStatus, hostsGenerate, hostsApply, hostsRemove, hostsRestore
 } from '@renderer/utils/ipc'
 import { toast } from 'sonner'
 import {
   Download, Upload, FileText, RefreshCw, X, Palette, Settings2, Activity,
-  HardDrive, Globe, Cpu, Loader2, Database, Sparkles, Check, Keyboard
+  HardDrive, Globe, Cpu, Loader2, Database, Sparkles, Check, Keyboard,
+  FolderOpen, Film
 } from 'lucide-react'
 import PageHeader from '@renderer/components/page-header'
 import UiSelect from '@renderer/components/ui-select'
@@ -29,6 +30,7 @@ import {
 } from '@renderer/store/appearance-store'
 import { useSidebarStore } from '@renderer/store/sidebar-store'
 import { requestMotionLevel } from '@renderer/store/motion-warning-store'
+import { mediaKindOf, mediaName, mediaUrl } from '@renderer/utils/media'
 
 type CatKey = 'general' | 'appearance' | 'background' | 'data' | 'diagnostics' | 'hosts' | 'app' | 'shortcuts'
 
@@ -172,6 +174,103 @@ const ColorField: React.FC<{
   </div>
 )
 
+/** Свои обои: файл из проводника и история недавних файлов. */
+const BackgroundMediaPicker: React.FC<{
+  mediaPath: string
+  mediaKind?: BackgroundMediaKind
+  history: BackgroundMediaEntry[]
+  busy: boolean
+  onPick: () => void
+  onClear: () => void
+  onApply: (entry: BackgroundMediaEntry) => void
+  onRemove: (path: string) => void
+  onClearHistory: () => void
+}> = ({ mediaPath, mediaKind, history, busy, onPick, onClear, onApply, onRemove, onClearHistory }) => {
+  const { t } = useI18n()
+  const kind = mediaKindOf(mediaPath, mediaKind)
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={onPick} disabled={busy} className="btn-primary">
+          {busy ? <Loader2 className="ui-icon animate-spin" /> : <FolderOpen className="ui-icon" />}
+          {mediaPath ? t('set.ui.mediaChange') : t('set.ui.mediaChoose')}
+        </button>
+        {mediaPath && (
+          <button type="button" onClick={onClear} className="btn-ghost">
+            <X className="ui-icon" /> {t('set.ui.mediaRemove')}
+          </button>
+        )}
+      </div>
+      <p className="text-[11px] text-[var(--text-3)]">{t('set.ui.mediaHint')}</p>
+
+      {mediaPath ? (
+        <div className="flex items-center gap-3 rounded-xl border border-[var(--line-soft)] bg-[var(--wash)] p-2.5">
+          <div className="h-12 w-20 shrink-0 overflow-hidden rounded-md bg-black/40">
+            {kind === 'video' ? (
+              <video src={mediaUrl(mediaPath) + '#t=0.1'} muted playsInline preload="metadata" className="h-full w-full object-cover" />
+            ) : (
+              <img src={mediaUrl(mediaPath)} alt="" className="h-full w-full object-cover" />
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-xs text-[var(--text-1)]">{mediaName(mediaPath)}</div>
+            <div className="mt-0.5 text-[11px] text-[var(--text-3)]">
+              {kind === 'video' ? t('set.ui.mediaVideo') : t('set.ui.mediaImage')}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <p className="text-xs text-[var(--text-3)]">{t('set.ui.mediaEmpty')}</p>
+      )}
+
+      {history.length > 0 && (
+        <div>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <span className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-3)]">{t('set.ui.mediaHistory')}</span>
+            <button type="button" onClick={onClearHistory} className="cursor-pointer text-[11px] text-[var(--text-3)] hover:text-[var(--text-1)]">
+              {t('set.ui.mediaHistoryClear')}
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {history.map((entry) => {
+              const entryKind = mediaKindOf(entry.path, entry.kind)
+              const active = entry.path === mediaPath
+              return (
+                <div
+                  key={entry.path}
+                  className={`group relative overflow-hidden rounded-lg border bg-[var(--wash)] ${active ? 'border-[var(--accent-line)]' : 'border-[var(--line-soft)]'}`}
+                >
+                  <button type="button" onClick={() => onApply(entry)} title={entry.path} className="block w-full cursor-pointer text-left">
+                    <div className="relative h-16">
+                      {entryKind === 'video' ? (
+                        <video src={mediaUrl(entry.path) + '#t=0.1'} muted playsInline preload="metadata" className="h-full w-full object-cover" />
+                      ) : (
+                        <img src={mediaUrl(entry.path)} alt="" loading="lazy" className="h-full w-full object-cover" />
+                      )}
+                      {entryKind === 'video' && <Film size={12} className="pointer-events-none absolute left-1.5 top-1.5 text-white/80" />}
+                    </div>
+                    <div className="truncate px-2 py-1.5 text-[11px] text-[var(--text-2)]">{mediaName(entry.path)}</div>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={t('set.ui.mediaHistoryRemove')}
+                    title={t('set.ui.mediaHistoryRemove')}
+                    onClick={() => onRemove(entry.path)}
+                    className="absolute right-1 top-1 grid h-5 w-5 cursor-pointer place-items-center rounded-full bg-black/60 text-white/80 opacity-0 transition-opacity group-hover:opacity-100 hover:text-white"
+                  >
+                    <X size={11} />
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 const SettingsPage: React.FC = () => {
   const { locale, t, setLocale } = useI18n()
   const navigate = useNavigate()
@@ -183,6 +282,9 @@ const SettingsPage: React.FC = () => {
   const [diagLoading, setDiagLoading] = useState(false)
   const [hostsState, setHostsState] = useState<{ active: boolean; entries: string[]; backupExists: boolean }>({ active: false, entries: [], backupExists: false })
   const [hostsDomainInput, setHostsDomainInput] = useState('')
+  // Пока открыт проводник, кнопка выбора показывает спиннер и не открывает
+  // второй диалог.
+  const [mediaBusy, setMediaBusy] = useState(false)
   const [pickerTarget, setPickerTarget] = useState<'gradientFrom' | 'gradientTo' | 'color' | null>(null)
   const closePicker = React.useCallback(() => setPickerTarget(null), [])
   const panelRef = useRef<HTMLDivElement>(null)
@@ -345,6 +447,46 @@ const SettingsPage: React.FC = () => {
       await patchAppConfig({ background: newBg } as Partial<AppConfig>)
       setConfig((prev) => prev ? { ...prev, background: newBg } : prev)
     } catch (e) { toast.error(`${e}`) }
+  }
+
+
+  // Свой фон: файл выбирается в проводнике, путь руками не вводим. Выбранный
+  // файл встаёт первым в историю (не больше 8) и сразу становится фоном.
+  const applyBackgroundMedia = async (file: string, kind: BackgroundMediaKind): Promise<void> => {
+    const current = config?.background
+    const rest = (current?.mediaHistory ?? []).filter((entry) => entry.path !== file)
+    await handleBackgroundChange({
+      type: 'image',
+      mediaPath: file,
+      mediaKind: kind,
+      mediaHistory: [{ path: file, kind, addedAt: Date.now() }, ...rest].slice(0, 8)
+    })
+  }
+
+  const handlePickBackground = async (): Promise<void> => {
+    setMediaBusy(true)
+    try {
+      const picked = await pickBackgroundFile()
+      if (!picked) return
+      await applyBackgroundMedia(picked.path, picked.kind)
+    } catch (e) {
+      toast.error(`${e}`)
+    } finally {
+      setMediaBusy(false)
+    }
+  }
+
+  const handleClearBackgroundFile = async (): Promise<void> => {
+    await handleBackgroundChange({ mediaPath: undefined, mediaKind: undefined })
+  }
+
+  const handleRemoveMediaHistory = async (file: string): Promise<void> => {
+    const rest = (config?.background?.mediaHistory ?? []).filter((entry) => entry.path !== file)
+    await handleBackgroundChange({ mediaHistory: rest })
+  }
+
+  const handleClearMediaHistory = async (): Promise<void> => {
+    await handleBackgroundChange({ mediaHistory: [] })
   }
 
   // Пикер отдаёт цвет только по «Применить»: перетаскивание по кругу не
@@ -599,10 +741,17 @@ const SettingsPage: React.FC = () => {
             />
           )}
           {(config?.background?.type ?? 'gradient') === 'image' && (
-            <div>
-              <label className="text-sm text-[var(--text-2)] mb-1 block">{t('set.ui.imagePath')}</label>
-              <input type="text" value={config?.background?.imageUrl ?? ''} onChange={(e) => handleBackgroundChange({ imageUrl: e.target.value })} placeholder="C:\path\to\image.png" className="w-full bg-[var(--wash)] border border-[var(--line)] rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus:border-[var(--line-strong)] transition-colors placeholder:text-[var(--text-3)]" />
-            </div>
+            <BackgroundMediaPicker
+              mediaPath={config?.background?.mediaPath ?? ''}
+              mediaKind={config?.background?.mediaKind}
+              history={config?.background?.mediaHistory ?? []}
+              busy={mediaBusy}
+              onPick={() => void handlePickBackground()}
+              onClear={() => void handleClearBackgroundFile()}
+              onApply={(entry) => void applyBackgroundMedia(entry.path, entry.kind)}
+              onRemove={(file) => void handleRemoveMediaHistory(file)}
+              onClearHistory={() => void handleClearMediaHistory()}
+            />
           )}
           {(config?.background?.type ?? 'animated') === 'animated' && (
             <p className="text-xs text-[var(--text-3)]">{t('set.ui.animatedNote')}</p>

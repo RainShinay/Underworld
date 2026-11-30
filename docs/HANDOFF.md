@@ -1,31 +1,52 @@
 # Underworld — handoff
 
-Обновлено: 2026-11-30. Это точка входа для следующей сессии: сначала прочитать
+Обновлено: 2026-12-01. Это точка входа для следующей сессии: сначала прочитать
 этот файл, затем ROADMAP.md. Контекст чата может быть потерян — здесь зафиксированы
 решения, файлы и проверки.
 
-## Передача в новый чат (2026-11-30)
+## Передача в новый чат (2026-12-01)
 
 - Краткая карта для продолжения: `docs/obsidian/Underworld/09 Current Handoff.md`.
-- Репозиторий: `D:\Underworld`, ветка `master`, последний коммит `d108541`.
-- Текущая работа **не закоммичена** (sidebar/CSS/settings/tray/config/notifications,
-  единый UI категорий, центрирование коротких страниц, новая сетка Settings,
-  действия «копировать/логи» и история проверок WARP, новые `tray-menu.ts`,
-  `theme-presets.ts`, `CHANGELOG.md`, `docs/HANDOFF.md`).
-  Не делать `git reset --hard` и `git clean`.
-- Сборка `out/` актуальна; приложение запущено с remote debugging port 9222.
+- Репозиторий: `D:\Underworld`, ветка `master`. Коммит `f17fbbb` — единый каркас
+  страниц и Settings; задача «свой фон» закоммичена следом.
+- Сборка `out/` актуальна, `tsc` для node и web проходит без ошибок.
 - Тестовый конфиг: `C:\Users\Pusha\AppData\Roaming\underworld-dev\config.yaml`;
-  сейчас holo + animated + ru-RU + full/motionOverride + pinned sidebar.
-- Последняя задача закрыта: короткие страницы центрируются по высоте,
-  Settings перестроены на сетку Home-карточек и добавлены действия
-  (см. «Единый каркас страниц» ниже); до этого — аккаунт в нижней кнопке
-  сайдбара, кастомный трей, акцентные уведомления, 10 тем, HSV-пикер,
-  lazy routes, ambient 30 fps и синхронизация настроек.
-- Следующие шаги: прогнать tsc/сборку и глянуть страницы в Electron (в этой
-  сессии `pwsh` не запускался, проверка была только статической); физический
-  ПКМ по трею и toast на Windows; решить коммит;
-  публичный релиз/ссылки; e-mail verification/reset, оплата и выдача ключей;
-  юридические реквизиты; чистая Windows VM; Oracle Free + VPS.
+  сейчас `ru-RU`, holo, свой видеофон из `C:\Users\Pusha\Downloads`.
+- Последняя задача закрыта: свой фон из проводника — картинка, GIF, видео; история
+  недавних файлов хранится в конфиге. Детали — в разделе «Свой фон» ниже.
+- Проверено вживую в Electron (CDP, `--remote-debugging-port=9333`): GIF и MP4 как
+  фон, перемотка видео (сервер отвечает 206 + `Content-Range`), история и её
+  очистка, «Убрать файл», откат на атмосферный фон при удалённом файле, отмена
+  системного диалога (`{ok:true,value:null}`). Сам выбор файла мышью в проводнике
+  не прокликан: нативный диалог из CDP не автоматизируется.
+- Следующие шаги: докрутить UX фона (например, затемнение/размытие как настройка),
+  проверить выбор файла руками на Windows, физический ПКМ по трею; публичный
+  релиз/ссылки; e-mail verification/reset, оплата и выдача ключей; юридические
+  реквизиты; чистая Windows VM; Oracle Free + VPS.
+
+## Свой фон (2026-12-01)
+
+- Тип фона `image` теперь означает «свой файл»: картинка, GIF или видео.
+  - `src/main/core/media-protocol.ts` — привилегированная схема `uw-media:`
+    (`standard`, `secure`, `supportFetchAPI`, `stream`, `bypassCSP`), белый список
+    путей из `background.mediaPath`/`mediaHistory`, ответы с `Accept-Ranges`,
+    `Content-Range` и потоком из `createReadStream` (без Range Chromium не открывал
+    MP4: `DEMUXER_ERROR_COULD_NOT_OPEN`).
+  - `src/main/core/background-picker.ts` — `dialog.showOpenDialog` с фильтрами
+    (медиа/картинки/видео/все файлы), проверка расширения и файла, добавление в
+    белый список; IPC `background:pickFile`.
+  - `src/renderer/src/utils/media.ts` — путь → URL схемы, тип по расширению, имя файла.
+  - `src/renderer/src/components/background-layer.tsx` — картинка/GIF через CSS,
+    видео через `<video autoPlay muted loop playsInline>` (пауза при скрытом окне),
+    проверка доступности файла и откат на `AmbientBackground`.
+  - `src/renderer/src/pages/settings.tsx` — `BackgroundMediaPicker`: «Выбрать/Заменить
+    файл», «Убрать файл», превью текущего файла, сетка недавних (до 8, новые первыми,
+    без дублей), удаление одного и очистка истории.
+  - Конфиг: в `patchAppConfig` при появлении `mediaPath` удаляется старый `imageUrl`,
+    при удалении файла — `mediaPath`/`mediaKind`, чтобы в YAML не оставались `null`.
+  - Обои с файлом получают класс `.is-media` и лёгкую вуаль `.bg-layer.is-media::after`
+    (0.46 → 0.28 → 0.44), иначе текст на светлых кадрах не читался.
+- Переводы: `dialog.*` в main (ru/en/zh) и `set.ui.media*` в renderer (ru/en/zh).
 
 ## Что уже сделано (UI v2)
 

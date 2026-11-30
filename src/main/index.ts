@@ -15,8 +15,12 @@ import { setAutoLaunch } from './core/autolaunch'
 import { startWatchdog, stopWatchdog } from './core/watchdog'
 import { autoCheckComponentUpdates } from './core/update-check'
 import { mt } from './utils/i18n'
+import { refreshMediaAllowlist, registerMediaProtocol, registerMediaScheme } from './core/media-protocol'
 
 app.setName(is.dev ? 'underworld-dev' : 'underworld')
+
+// Схема для своих обоев должна быть объявлена до app.whenReady().
+registerMediaScheme()
 
 export let mainWindow: BrowserWindow | null = null
 
@@ -72,7 +76,9 @@ app.whenReady().then(async () => {
   })
 
   registerIpcMainHandlers()
+  registerMediaProtocol()
   const appConfig = await getAppConfig()
+  refreshMediaAllowlist(appConfig.background)
 
   if (appConfig.tgws?.autoStart) {
     appLog('info', 'Автозапуск TG WS Proxy')
