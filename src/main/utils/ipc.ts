@@ -48,6 +48,7 @@ import {
 } from '../core/warp-updater'
 import { activateLicense, deactivateLicense, getLicenseStatus } from '../core/license'
 import { getBinaryStatus, runDiagnostics, exportDiagnosticsReport } from '../core/diagnostics'
+import { checkPort, traceRoute, dnsLookup, getExitInfo, listInterfaces, speedTest } from '../core/net-tools'
 import { exportConfig, importConfig, exportLogs } from '../core/export-import'
 import { setAutoLaunch, getAutoLaunchEnabled } from '../core/autolaunch'
 import { notify } from '../core/notifications'
@@ -260,6 +261,13 @@ export function registerIpcMainHandlers(): void {
   // ---- Diagnostics ---------------------------------------------------------------
   ipcMain.handle('diagnostics:run', h(() => runDiagnostics()))
   ipcMain.handle('diagnostics:export', h((report) => exportDiagnosticsReport(report as DiagnosticsReport)))
+  // ---- Network tools (бесплатные, без Pro) ---------------------------------------
+  ipcMain.handle('net:checkPort', h((host, port) => checkPort(String(host ?? ''), Number(port))))
+  ipcMain.handle('net:trace', h((host) => traceRoute(String(host ?? ''))))
+  ipcMain.handle('net:dns', h((name, type, server) => dnsLookup(String(name ?? ''), type as Parameters<typeof dnsLookup>[1], String(server ?? ''))))
+  ipcMain.handle('net:exit', h(() => getExitInfo()))
+  ipcMain.handle('net:interfaces', h(() => listInterfaces()))
+  ipcMain.handle('net:speed', h(() => speedTest()))
 
   // ---- Export / Import -----------------------------------------------------------
   ipcMain.handle('config:export', h(() => exportConfig()))

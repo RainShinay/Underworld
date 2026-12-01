@@ -251,12 +251,13 @@ export async function testWarpConnection(): Promise<WarpTestResult> {
         const idx = line.indexOf('=')
         if (idx > 0) map[line.slice(0, idx)] = line.slice(idx + 1).trim()
       }
-      log('info', `check OK: ip=${map.ip ?? '?'} warp=${map.warp ?? '?'} colo=${map.colo ?? '?'} (${latencyMs}ms)`)
+      log('info', `check OK: ip=${map.ip ?? '?'} loc=${map.loc ?? '?'} warp=${map.warp ?? '?'} colo=${map.colo ?? '?'} (${latencyMs}ms)`)
       resolve({
         ok: true,
         ip: map.ip,
         warp: map.warp,
         colo: map.colo,
+        loc: map.loc,
         latencyMs
       })
     })

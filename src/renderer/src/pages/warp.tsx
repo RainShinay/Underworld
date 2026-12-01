@@ -44,12 +44,66 @@ const ENDPOINT_PRESETS = [
   '190.93.240.1:2408'
 ]
 
-/** Коды стран для --country (используется только режимом cfon). */
-const COUNTRY_CODES = [
-  'AT', 'BE', 'CH', 'CZ', 'DE', 'DK', 'ES', 'FI', 'FR', 'GB',
-  'IE', 'IT', 'NL', 'NO', 'PL', 'PT', 'RO', 'RS', 'SE', 'TR',
-  'AE', 'GE', 'IL', 'IN', 'JP', 'KZ', 'SG', 'US', 'CA', 'BR'
+/**
+ * Каталог стран для режима cfon (Psiphon). Бесплатный выбор региона:
+ * Cloudflare в direct-режиме сам выбирает ближайший colo, а Psiphon позволяет
+ * выйти в выбранной стране без лицензии WARP+.
+ */
+const REGION_LIST: { code: string; name: string; group: string }[] = [
+  { code: 'AT', name: 'Австрия', group: 'Европа' },
+  { code: 'BE', name: 'Бельгия', group: 'Европа' },
+  { code: 'BG', name: 'Болгария', group: 'Европа' },
+  { code: 'CH', name: 'Швейцария', group: 'Европа' },
+  { code: 'CZ', name: 'Чехия', group: 'Европа' },
+  { code: 'DE', name: 'Германия', group: 'Европа' },
+  { code: 'DK', name: 'Дания', group: 'Европа' },
+  { code: 'EE', name: 'Эстония', group: 'Европа' },
+  { code: 'ES', name: 'Испания', group: 'Европа' },
+  { code: 'FI', name: 'Финляндия', group: 'Европа' },
+  { code: 'FR', name: 'Франция', group: 'Европа' },
+  { code: 'GB', name: 'Великобритания', group: 'Европа' },
+  { code: 'GR', name: 'Греция', group: 'Европа' },
+  { code: 'HR', name: 'Хорватия', group: 'Европа' },
+  { code: 'HU', name: 'Венгрия', group: 'Европа' },
+  { code: 'IE', name: 'Ирландия', group: 'Европа' },
+  { code: 'IS', name: 'Исландия', group: 'Европа' },
+  { code: 'IT', name: 'Италия', group: 'Европа' },
+  { code: 'LT', name: 'Литва', group: 'Европа' },
+  { code: 'LV', name: 'Латвия', group: 'Европа' },
+  { code: 'MD', name: 'Молдова', group: 'Европа' },
+  { code: 'NL', name: 'Нидерланды', group: 'Европа' },
+  { code: 'NO', name: 'Норвегия', group: 'Европа' },
+  { code: 'PL', name: 'Польша', group: 'Европа' },
+  { code: 'PT', name: 'Португалия', group: 'Европа' },
+  { code: 'RO', name: 'Румыния', group: 'Европа' },
+  { code: 'RS', name: 'Сербия', group: 'Европа' },
+  { code: 'SE', name: 'Швеция', group: 'Европа' },
+  { code: 'SK', name: 'Словакия', group: 'Европа' },
+  { code: 'UA', name: 'Украина', group: 'Европа' },
+  { code: 'AE', name: 'ОАЭ', group: 'Азия' },
+  { code: 'AM', name: 'Армения', group: 'Азия' },
+  { code: 'AZ', name: 'Азербайджан', group: 'Азия' },
+  { code: 'GE', name: 'Грузия', group: 'Азия' },
+  { code: 'HK', name: 'Гонконг', group: 'Азия' },
+  { code: 'IL', name: 'Израиль', group: 'Азия' },
+  { code: 'IN', name: 'Индия', group: 'Азия' },
+  { code: 'JP', name: 'Япония', group: 'Азия' },
+  { code: 'KZ', name: 'Казахстан', group: 'Азия' },
+  { code: 'KR', name: 'Южная Корея', group: 'Азия' },
+  { code: 'SG', name: 'Сингапур', group: 'Азия' },
+  { code: 'TH', name: 'Таиланд', group: 'Азия' },
+  { code: 'TR', name: 'Турция', group: 'Азия' },
+  { code: 'VN', name: 'Вьетнам', group: 'Азия' },
+  { code: 'BR', name: 'Бразилия', group: 'Америка' },
+  { code: 'CA', name: 'Канада', group: 'Америка' },
+  { code: 'MX', name: 'Мексика', group: 'Америка' },
+  { code: 'US', name: 'США', group: 'Америка' },
+  { code: 'AU', name: 'Австралия', group: 'Другое' },
+  { code: 'ZA', name: 'ЮАР', group: 'Другое' }
 ]
+const REGION_BY_CODE: Record<string, { code: string; name: string; group: string }> = Object.fromEntries(
+  REGION_LIST.map((region) => [region.code, region])
+)
 
 /** Читаемые названия для кодов colo из cloudflare.com/cdn-cgi/trace. */
 const COLO_REGIONS: Record<string, string> = {
@@ -108,13 +162,15 @@ const WarpPage: React.FC = () => {
 
   const [endpoint, setEndpoint] = useState('')
   const [mode, setMode] = useState<WarpConfig['mode']>('direct')
-  const [country, setCountry] = useState('AT')
+  const [country, setCountry] = useState('')
   const [saving, setSaving] = useState(false)
   const [scanning, setScanning] = useState(false)
   const [autoBusy, setAutoBusy] = useState(false)
   const [scanList, setScanList] = useState<string[]>([])
   const [test, setTest] = useState<WarpTestResult | null>(null)
   const [testing, setTesting] = useState(false)
+  const [regionBusy, setRegionBusy] = useState(false)
+  const [regionResult, setRegionResult] = useState<WarpTestResult | null>(null)
   // История проверок выхода живёт в сессии: помогает понять, меняется ли colo
   // и задержка после переподключений, не открывая логи.
   const [history, setHistory] = useState<{ at: string; colo: string; rtt: number | null }[]>([])
@@ -124,7 +180,7 @@ const WarpPage: React.FC = () => {
       .then((cfg) => {
         setEndpoint(cfg.warp?.endpoint ?? '')
         setMode(cfg.warp?.mode ?? 'direct')
-        setCountry(cfg.warp?.country || 'AT')
+        setCountry(cfg.warp?.country || '')
       })
       .catch(() => void 0)
   }, [])
@@ -220,6 +276,72 @@ const WarpPage: React.FC = () => {
     }
   }
 
+  /**
+   * Ждёт, пока SOCKS5 начнёт отвечать. Psiphon поднимается дольше direct, поэтому
+   * проверяем несколько раз с паузой: «нет соединения» сразу после старта — норма.
+   */
+  const waitForExit = async (): Promise<WarpTestResult> => {
+    let last: WarpTestResult = { ok: false, error: 'TIMEOUT' }
+    for (let attempt = 0; attempt < 9; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, attempt === 0 ? 1800 : 1200))
+      try {
+        last = await warpTest()
+      } catch (e) {
+        last = { ok: false, error: String(e) }
+      }
+      if (last.ok) return last
+    }
+    return last
+  }
+
+  const rememberTest = (result: WarpTestResult): void => {
+    if (!result.ok) return
+    const at = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    setHistory((prev) =>
+      [{ at, colo: (result.loc ? result.loc + ' · ' : '') + (result.colo ?? '—'), rtt: result.latencyMs ?? null }, ...prev].slice(0, 6)
+    )
+  }
+
+  /** Бесплатный выбор региона: cfon + страна, затем проверка фактического loc. */
+  const handleApplyRegion = async (): Promise<void> => {
+    if (!country) {
+      toast.error(t('warp.regionNeedCountry'))
+      return
+    }
+    setRegionBusy(true)
+    setRegionResult(null)
+    try {
+      const cfg = await getAppConfig()
+      const previous: WarpConfig = cfg.warp ?? { enabled: false, bind: '127.0.0.1:1080', mode: 'direct' }
+      await patchAppConfig({
+        warp: {
+          ...previous,
+          endpoint: endpoint.trim(),
+          mode: 'cfon',
+          country
+        }
+      })
+      setMode('cfon')
+      if (running) await warpRestart()
+      else await warpStart()
+      const result = await waitForExit()
+      setTest(result)
+      setRegionResult(result)
+      rememberTest(result)
+      if (result.ok && result.loc?.toUpperCase() === country) {
+        toast.success(t('warp.regionMatch', { country: REGION_BY_CODE[country]?.name ?? country }))
+      } else if (result.ok) {
+        toast.warning(t('warp.regionMismatch', { loc: result.loc ?? '—' }))
+      } else {
+        toast.error(t('warp.checkFailed', { error: result.error ?? '—' }))
+      }
+    } catch (e) {
+      toast.error(t('warp.checkFailed', { error: String(e) }))
+    } finally {
+      setRegionBusy(false)
+    }
+  }
+
   const handleCopyEndpoint = async (): Promise<void> => {
     try {
       await navigator.clipboard.writeText(endpoint)
@@ -271,13 +393,18 @@ const WarpPage: React.FC = () => {
   const countryOptions = useMemo(
     () => [
       { value: '', label: t('warp.countryAuto') },
-      ...COUNTRY_CODES.map((code) => ({ value: code, label: code }))
+      ...REGION_LIST.map((region) => ({
+        value: region.code,
+        label: `${region.name} · ${region.code}`,
+        hint: region.group
+      }))
     ],
     [t]
   )
 
-  const showCountry = mode === 'cfon'
   const region = test?.colo ? COLO_REGIONS[test.colo] : undefined
+  const actualCountry = test?.loc ? REGION_BY_CODE[test.loc.toUpperCase()] : undefined
+  const regionMatch = Boolean(regionResult?.ok && regionResult.loc?.toUpperCase() === country)
 
   return (
     <main className="page-shell">
@@ -389,12 +516,26 @@ const WarpPage: React.FC = () => {
                     aria-pressed={mode === id}
                     className={mode === id ? 'is-active' : ''}
                   >
-                    {id === 'direct' ? 'Direct' : id === 'gool' ? 'gool' : 'cfon'}
+                    {id === 'direct' ? 'Direct' : id === 'gool' ? 'gool' : 'Psiphon'}
                   </button>
                 ))}
               </div>
-              {showCountry && (
-                <div className="warp-country">
+              {running && (
+                <button onClick={() => void handleSave(true)} disabled={saving} className="btn-ghost ml-auto shrink-0">
+                  <Zap size={14} />
+                  {t('warp.saveReconnect')}
+                </button>
+              )}
+            </div>
+
+            <div className="warp-region-card">
+              <div className="warp-region-head">
+                <span className="warp-region-title"><MapPin size={13} /><strong>{t('warp.regionTitle')}</strong></span>
+                <span className="warp-region-free">FREE</span>
+              </div>
+              <p className="warp-note">{t('warp.regionHint')}</p>
+              <div className="warp-region-row">
+                <div className="warp-region-select">
                   <UiSelect
                     value={country}
                     onChange={setCountry}
@@ -402,12 +543,29 @@ const WarpPage: React.FC = () => {
                     ariaLabel={t('warp.countryLabel')}
                   />
                 </div>
-              )}
-              {running && (
-                <button onClick={() => void handleSave(true)} disabled={saving} className="btn-ghost ml-auto shrink-0">
-                  <Zap size={14} />
-                  {t('warp.saveReconnect')}
+                <button
+                  type="button"
+                  onClick={() => void handleApplyRegion()}
+                  disabled={regionBusy || !country}
+                  className="btn-primary shrink-0"
+                >
+                  {regionBusy ? <RotateCcw size={14} className="animate-spin" /> : <Sparkles size={14} />}
+                  {regionBusy ? t('warp.regionApplying') : t('warp.regionApply')}
                 </button>
+              </div>
+              <p className="warp-region-foot">{t('warp.regionFoot')}</p>
+              {regionResult && (
+                <div className={'warp-region-result ' + (regionMatch ? 'is-ok' : 'is-warn')}>
+                  <span>
+                    {regionMatch
+                      ? t('warp.regionMatch', { country: REGION_BY_CODE[country]?.name ?? country })
+                      : t('warp.regionMismatch', { loc: regionResult.loc ?? '—' })}
+                  </span>
+                  <span className="font-mono">
+                    {regionResult.ip ?? '—'} · {regionResult.colo ?? '—'}
+                    {regionResult.latencyMs != null ? ` · ${regionResult.latencyMs} ms` : ''}
+                  </span>
+                </div>
               )}
             </div>
 
@@ -475,6 +633,7 @@ const WarpPage: React.FC = () => {
                 </div>
                 <dl className="warp-exit-grid">
                   <div><dt>IP</dt><dd>{test.ip ?? '—'}</dd></div>
+                  <div><dt>LOC</dt><dd>{actualCountry ? `${test.loc} · ${actualCountry.name}` : test.loc ?? '—'}</dd></div>
                   <div><dt>WARP</dt><dd>{test.warp ?? '—'}</dd></div>
                   <div><dt>RTT</dt><dd>{test.latencyMs != null ? test.latencyMs + ' ms' : '—'}</dd></div>
                 </dl>

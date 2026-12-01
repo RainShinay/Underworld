@@ -182,6 +182,22 @@ export const runDiagnostics = (): Promise<DiagnosticsReport> => invoke('diagnost
 /** Pro: сохранить отчёт в JSON через диалог. */
 export const exportDiagnostics = (report: DiagnosticsReport): Promise<string | null> => invoke('diagnostics:export', report)
 
+// ---- Network tools (бесплатно)
+export interface PortCheckResult { ok: boolean; host: string; port: number; ip?: string; latencyMs?: number; error?: string }
+export interface TraceHop { n: number; ip?: string; latencyMs?: number; raw: string }
+export interface TraceResult { ok: boolean; host: string; hops: TraceHop[]; error?: string }
+export type DnsRecordType = 'A' | 'AAAA' | 'CNAME' | 'MX' | 'TXT' | 'NS'
+export interface DnsLookupResult { ok: boolean; name: string; type: DnsRecordType; server: string; latencyMs: number; records: string[]; error?: string }
+export interface ExitInfo { ok: boolean; ip?: string; loc?: string; colo?: string; warp?: string; tls?: string; latencyMs?: number; error?: string }
+export interface NetInterfaceInfo { name: string; address: string; family: 'IPv4' | 'IPv6'; mac: string; cidr?: string }
+export interface SpeedResult { ok: boolean; mbps?: number; bytes?: number; latencyMs?: number; error?: string }
+export const netCheckPort = (host: string, port: number): Promise<PortCheckResult> => invoke('net:checkPort', host, port)
+export const netTrace = (host: string): Promise<TraceResult> => invoke('net:trace', host)
+export const netDns = (name: string, type: DnsRecordType, server: string): Promise<DnsLookupResult> => invoke('net:dns', name, type, server)
+export const netExitInfo = (): Promise<ExitInfo> => invoke('net:exit')
+export const netInterfaces = (): Promise<NetInterfaceInfo[]> => invoke('net:interfaces')
+export const netSpeedTest = (): Promise<SpeedResult> => invoke('net:speed')
+
 // ---- Export / Import
 export const exportConfig = (): Promise<string | null> => invoke('config:export')
 export const importConfig = (): Promise<boolean> => invoke('config:import')

@@ -303,6 +303,8 @@ interface WarpTestResult {
   ip?: string
   warp?: string
   colo?: string
+  /** Страна выхода (loc из cdn-cgi/trace) — фактическая, а не выбранная. */
+  loc?: string
   latencyMs?: number
   error?: string
 }

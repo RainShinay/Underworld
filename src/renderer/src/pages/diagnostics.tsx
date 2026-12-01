@@ -4,6 +4,7 @@ import { exportDiagnostics, exportLogs, runDiagnostics } from '@renderer/utils/i
 import { toast } from 'sonner'
 import { Activity, HardDrive, Globe, Cpu, Download, Loader2, Copy, FileText } from 'lucide-react'
 import CollapsibleSection from '@renderer/components/collapsible-section'
+import { NetTools } from '@renderer/components/net-tools'
 import PageHeader from '@renderer/components/page-header'
 import { useT, type TKey } from '@renderer/i18n'
 
@@ -172,6 +173,8 @@ const DiagnosticsPage: React.FC = () => {
           <DiagSection title={t('diag.system')} icon={<Cpu size={14} className="text-[var(--text-2)]" />} items={report.system} />
         </div>
       )}
+
+      <NetTools />
     </main>
   )
 }
