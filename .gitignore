@@ -39,6 +39,10 @@ logs/
 # Temporary
 *.tmp
 *.backup
+*.tsbuildinfo
+# Local packaging checks
+dist-check*/
+dist-test.asar
 
 # Local AI tooling and generated maps
 .claude/

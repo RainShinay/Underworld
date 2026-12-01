@@ -5,7 +5,11 @@ electronLanguages:
   - ru
 directories:
   buildResources: build
+# Сжимаем установщик максимально и пакуем код в app.asar.
+compression: maximum
+asar: true
 files:
+  # Рабочие материалы — скриншоты, документация, сайт, карты — не нужны в архиве.
   - '!**/.vscode/*'
   - '!src/*'
   - '!scripts/*'
@@ -13,6 +17,22 @@ files:
   - '!{.eslintignore,.eslintrc.cjs,.prettierignore,.prettierrc.yaml,CHANGELOG.md,README.md}'
   - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+  - '!shots{,/**/*}'
+  - '!screenshots{,/**/*}'
+  - '!dist{,/**/*}'
+  - '!dist-*{,/**/*}'
+  - '!server{,/**/*}'
+  - '!deploy{,/**/*}'
+  - '!.github{,/**/*}'
+  - '!.claude{,/**/*}'
+  - '!.continue{,/**/*}'
+  - '!*.log'
+  - '!docs{,/**/*}'
+  - '!site{,/**/*}'
+  - '!**/graphify-out{,/**/*}'
+  - '!**/*.map'
+  - '!**/node_modules/**/{CHANGELOG.md,README.md,readme.md,README,readme}'
+  - '!**/node_modules/**/{test,tests,__tests__,example,examples}{,/**/*}'
 extraResources:
   - from: './resources/'
     to: ''
