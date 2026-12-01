@@ -184,6 +184,51 @@ export async function patchAppConfig(patch: Partial<AppConfig>): Promise<void> {
   await writePromise
 }
 
+/**
+ * Заменяет конфиг целиком, а не сливает его с текущим. Нужно для точек
+ * восстановления: при слиянии удалённые в снимке ключи остались бы снаружи.
+ *
+ * Версия конфига и build id всегда берутся текущие — иначе следующий запуск
+ * принял бы восстановленный старый снимок за миграцию и сбросил сервисы.
+ */
+export async function replaceAppConfig(next: AppConfig): Promise<void> {
+  const previous = writePromise
+  writePromise = (async () => {
+    await previous
+    let merged = deepMerge(defaultConfig, next) as AppConfig
+    merged = { ...merged, configVersion: CONFIG_VERSION, lastBuildId: __BUILD_ID__ }
+    if ((merged.appTheme as string) !== 'light' && (merged.appTheme as string) !== 'dark') {
+      merged = { ...merged, appTheme: 'dark' }
+    }
+    if (!isThemePreset(merged.themePreset)) {
+      merged = { ...merged, themePreset: 'graphite' }
+    }
+    if (merged.motionLevel !== 'full' && merged.motionLevel !== 'reduced') {
+      merged = { ...merged, motionLevel: 'full' }
+    }
+    if (typeof merged.motionOverride !== 'boolean') {
+      merged = { ...merged, motionOverride: false }
+    }
+    if (merged.background) {
+      if (merged.background.mediaPath) {
+        delete merged.background.imageUrl
+      } else {
+        delete merged.background.mediaPath
+        delete merged.background.mediaKind
+      }
+    }
+    appConfig = merged
+    refreshMediaAllowlist(appConfig.background)
+    await safeWriteConfig(stringifyYaml(appConfig))
+    for (const w of BrowserWindow.getAllWindows()) {
+      if (!w.isDestroyed()) {
+        w.webContents.send('config:updated', appConfig)
+      }
+    }
+  })()
+  await writePromise
+}
+
 export function getAppConfigSync(): AppConfig {
   try {
     const raw = readFileSync(appConfigPath(), 'utf-8')

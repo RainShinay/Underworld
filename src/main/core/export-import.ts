@@ -3,6 +3,7 @@ import { readFile, writeFile } from 'fs/promises'
 import { logDir } from '../utils/dirs'
 import { getAppConfig, patchAppConfig } from '../config'
 import { appLog } from '../utils/app-logger'
+import { createConfigSnapshot } from './config-snapshots'
 import { mt } from '../utils/i18n'
 import { join } from 'path'
 import { readdir } from 'fs/promises'
@@ -52,6 +53,13 @@ export async function importConfig(): Promise<boolean> {
     const data = JSON.parse(raw)
     if (!data.config || typeof data.config !== 'object') {
       throw new Error(mt('err.invalidConfig'))
+    }
+    // Импорт заменяет десятки настроек разом. Снимок делаем после проверки
+    // файла, но до записи, чтобы отменить неудачный импорт одной кнопкой.
+    try {
+      await createConfigSnapshot('before-import')
+    } catch (snapshotError) {
+      appLog('warn', `Не удалось создать снимок перед импортом: ${snapshotError}`)
     }
     await patchAppConfig(data.config as Partial<AppConfig>)
     appLog('info', `Конфигурация импортирована: ${result.filePaths[0]}`)

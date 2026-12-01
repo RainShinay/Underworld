@@ -43,6 +43,10 @@ export function appConfigPath(): string {
   return path.join(dataDir(), 'config.yaml')
 }
 
+export function configSnapshotsPath(): string {
+  return path.join(dataDir(), 'config-snapshots.json')
+}
+
 export function logDir(): string {
   return path.join(dataDir(), 'logs')
 }

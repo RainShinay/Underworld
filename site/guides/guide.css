@@ -103,6 +103,11 @@
 .guide-body strong, .guide-body b { color: var(--text); font-weight: 600; }
 .guide-body a { color: var(--accent); text-decoration: underline; text-decoration-color: rgba(184, 243, 107, 0.35); text-underline-offset: 3px; }
 .guide-body a:hover { text-decoration-color: currentColor; }
+/* Кнопки внутри статьи не должны наследовать акцентный цвет ссылки:
+   на .btn-primary он совпадал с фоном, и подпись исчезала. */
+.guide-body a.btn { text-decoration: none; }
+.guide-body a.btn-primary { color: #0b1008; }
+.guide-body a.btn-ghost { color: var(--text); }
 .guide-body ul, .guide-body ol { margin: 0 0 20px; padding-left: 22px; }
 .guide-body li { margin: 7px 0; padding-left: 4px; }
 .guide-body li::marker { color: var(--accent); }

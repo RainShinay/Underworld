@@ -36,6 +36,7 @@ import {
   zapretStatus,
   warpStatus,
   binariesStatus,
+  configSnapshotCreate,
   type BinaryStatus,
 } from "@renderer/utils/ipc";
 import ContextMenu, {
@@ -194,6 +195,13 @@ const Home: React.FC = () => {
     if (busy || bulkBusy) return;
     setBulkBusy(true);
     try {
+      // Массовое действие меняет сразу несколько сервисов. Снимок — страховка:
+      // его можно откатить в Настройки → Данные → Снимки.
+      try {
+        await configSnapshotCreate("before-bulk");
+      } catch {
+        // Снимок не должен блокировать запуск или остановку сервисов.
+      }
       const allRunning = activeCount === services.length;
       const targets = allRunning
         ? [

@@ -5,18 +5,20 @@ import {
   getAppConfig, patchAppConfig, getAppVersion, appQuit, appRelaunch, setUiZoom,
   exportConfig, importConfig, exportLogs, setAutoLaunch,
   runDiagnostics, pickBackgroundFile,
-  hostsStatus, hostsGenerate, hostsApply, hostsRemove, hostsRestore
+  hostsStatus, hostsGenerate, hostsApply, hostsRemove, hostsRestore,
+  configSnapshotsList, configSnapshotCreate, configSnapshotDelete, configSnapshotRestore,
+  type ConfigSnapshotMeta
 } from '@renderer/utils/ipc'
 import { toast } from 'sonner'
 import {
   Download, Upload, FileText, RefreshCw, X, Palette, Settings2, Activity,
   HardDrive, Globe, Cpu, Loader2, Database, Sparkles, Check, Keyboard,
-  FolderOpen, Film
+  FolderOpen, Film, History, Trash2, RotateCcw
 } from 'lucide-react'
 import PageHeader from '@renderer/components/page-header'
 import UiSelect from '@renderer/components/ui-select'
 import ColorWheelPicker from '@renderer/components/color-wheel-picker'
-import { LOCALES, useI18n, type TKey } from '@renderer/i18n'
+import { LOCALES, localeTag, useI18n, type TKey } from '@renderer/i18n'
 import {
   useBackgroundStore,
   saveBackgroundAnimated
@@ -66,6 +68,7 @@ const CATEGORIES: CatDef[] = [
   { key: 'data', titleKey: 'set.cat.data', icon: Database, items: [
     { key: 'account', labelKey: 'set.item.account' },
     { key: 'config', labelKey: 'set.item.config' },
+    { key: 'snapshots', labelKey: 'set.item.snapshots' },
     { key: 'logs', labelKey: 'set.item.logs' }
   ] },
   { key: 'diagnostics', titleKey: 'diag.title', icon: Activity, items: [
@@ -88,6 +91,13 @@ const CATEGORIES: CatDef[] = [
     { key: 'quit', labelKey: 'set.item.quit' }
   ] }
 ]
+
+const SNAPSHOT_REASON_KEY: Record<ConfigSnapshotMeta['reason'], TKey> = {
+  manual: 'set.ui.snapshotManual',
+  'before-import': 'set.ui.snapshotBeforeImport',
+  'before-bulk': 'set.ui.snapshotBeforeBulk',
+  'before-restore': 'set.ui.snapshotBeforeRestore'
+}
 
 function DiagStatusIcon({ status }: { status: 'ok' | 'warn' | 'fail' }): React.ReactElement {
   if (status === 'ok') return <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent)] inline-block shrink-0" />
@@ -285,6 +295,10 @@ const SettingsPage: React.FC = () => {
   // Пока открыт проводник, кнопка выбора показывает спиннер и не открывает
   // второй диалог.
   const [mediaBusy, setMediaBusy] = useState(false)
+  const [snapshots, setSnapshots] = useState<ConfigSnapshotMeta[]>([])
+  const [snapshotsLoading, setSnapshotsLoading] = useState(false)
+  const [snapshotBusy, setSnapshotBusy] = useState<string | null>(null)
+  const [snapshotConfirm, setSnapshotConfirm] = useState<{ id: string; kind: 'restore' | 'delete' } | null>(null)
   const [pickerTarget, setPickerTarget] = useState<'gradientFrom' | 'gradientTo' | 'color' | null>(null)
   const closePicker = React.useCallback(() => setPickerTarget(null), [])
   const panelRef = useRef<HTMLDivElement>(null)
@@ -320,6 +334,25 @@ const SettingsPage: React.FC = () => {
       window.electron.ipcRenderer.removeListener('config:updated', onConfig)
     }
   }, [])
+
+  const refreshSnapshots = async (): Promise<void> => {
+    setSnapshotsLoading(true)
+    try {
+      setSnapshots(await configSnapshotsList())
+    } catch (e) {
+      toast.error(t('set.ui.snapshotFailed', { error: String(e) }))
+    } finally {
+      setSnapshotsLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (selected?.cat === 'data' && selected.item === 'snapshots') {
+      void refreshSnapshots()
+    }
+    // Список перечитывается при переходе на вкладку; сами операции обновляют его явно.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected])
 
   // При открытии категории сразу показываем её первую настройку справа.
   // Без этого правая панель остаётся пустой и выглядит как сломанная вёрстка.
@@ -401,6 +434,55 @@ const SettingsPage: React.FC = () => {
         setConfig(await getAppConfig())
       }
     } catch (e) { toast.error(t('set.ui.importError', { error: String(e) })) }
+  }
+
+  const handleSnapshotCreate = async (): Promise<void> => {
+    setSnapshotBusy('create')
+    try {
+      await configSnapshotCreate('manual')
+      await refreshSnapshots()
+      toast.success(t('set.ui.snapshotCreated'))
+    } catch (e) {
+      toast.error(t('set.ui.snapshotFailed', { error: String(e) }))
+    } finally {
+      setSnapshotBusy(null)
+    }
+  }
+
+  const handleSnapshotRestore = async (id: string): Promise<void> => {
+    setSnapshotBusy(id)
+    try {
+      await configSnapshotRestore(id)
+      setSnapshotConfirm(null)
+      setConfig(await getAppConfig())
+      await refreshSnapshots()
+      toast.success(t('set.ui.snapshotRestored'), {
+        description: t('set.ui.snapshotRestoreHint'),
+        duration: 12000,
+        action: {
+          label: t('set.ui.snapshotRelaunch'),
+          onClick: () => void appRelaunch()
+        }
+      })
+    } catch (e) {
+      toast.error(t('set.ui.snapshotFailed', { error: String(e) }))
+    } finally {
+      setSnapshotBusy(null)
+    }
+  }
+
+  const handleSnapshotDelete = async (id: string): Promise<void> => {
+    setSnapshotBusy(id)
+    try {
+      await configSnapshotDelete(id)
+      setSnapshotConfirm(null)
+      await refreshSnapshots()
+      toast.success(t('set.ui.snapshotDeleted'))
+    } catch (e) {
+      toast.error(t('set.ui.snapshotFailed', { error: String(e) }))
+    } finally {
+      setSnapshotBusy(null)
+    }
   }
 
   const handleExportLogs = async (): Promise<void> => {
@@ -826,6 +908,103 @@ const SettingsPage: React.FC = () => {
           <button onClick={handleImportConfig} className="btn-ghost">
             <Upload className="ui-icon" /> {t('set.ui.importConfig')}
           </button>
+        </div>
+      )
+      if (item === 'snapshots') return (
+        <div className="space-y-4">
+          <div className="snapshot-intro">
+            <div>
+              <p className="text-sm text-[var(--text-2)]">{t('set.ui.snapshotsHint')}</p>
+              <p className="text-xs text-[var(--text-3)] mt-1">{t('set.ui.snapshotsLocal')}</p>
+            </div>
+            <button
+              onClick={() => void handleSnapshotCreate()}
+              disabled={snapshotBusy !== null}
+              className="btn-primary shrink-0"
+            >
+              {snapshotBusy === 'create' ? <Loader2 className="ui-icon animate-spin" /> : <History className="ui-icon" />}
+              {t('set.ui.snapshotCreate')}
+            </button>
+          </div>
+
+          {snapshotsLoading ? (
+            <div className="flex items-center gap-2 text-xs text-[var(--text-3)] py-4">
+              <Loader2 size={14} className="animate-spin" /> {t('set.ui.snapshotsLoading')}
+            </div>
+          ) : snapshots.length === 0 ? (
+            <div className="snapshot-empty">
+              <History size={17} />
+              <span>{t('set.ui.snapshotEmpty')}</span>
+            </div>
+          ) : (
+            <div className="snapshot-list">
+              {snapshots.map((snapshot) => {
+                const date = new Date(snapshot.createdAt).toLocaleString(localeTag())
+                const services = snapshot.enabledServices
+                  .map((key) => t(('nav.' + key) as TKey))
+                  .join(' · ')
+                const confirm = snapshotConfirm?.id === snapshot.id ? snapshotConfirm.kind : null
+                return (
+                  <div className="snapshot-row" key={snapshot.id}>
+                    <div className="snapshot-row-main">
+                      <div className="snapshot-row-head">
+                        <History size={13} className="text-[var(--text-3)] shrink-0" />
+                        <strong>{t(SNAPSHOT_REASON_KEY[snapshot.reason])}</strong>
+                        <span className="snapshot-date">{date}</span>
+                      </div>
+                      <p className="snapshot-meta">
+                        {snapshot.enabledServices.length > 0
+                          ? t('set.ui.snapshotServices', { n: snapshot.enabledServices.length })
+                          : t('set.ui.snapshotNoServices')}
+                        {services ? ` · ${services}` : ''}
+                        {snapshot.appVersion ? ` · v${snapshot.appVersion}` : ''}
+                      </p>
+                    </div>
+                    <div className="snapshot-actions">
+                      <button
+                        onClick={() => setSnapshotConfirm({ id: snapshot.id, kind: 'restore' })}
+                        disabled={snapshotBusy !== null}
+                        className="btn-ghost"
+                      >
+                        {snapshotBusy === snapshot.id ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />}
+                        {t('set.ui.snapshotRestore')}
+                      </button>
+                      <button
+                        onClick={() => setSnapshotConfirm({ id: snapshot.id, kind: 'delete' })}
+                        disabled={snapshotBusy !== null}
+                        className="btn-ghost is-danger snapshot-delete"
+                        aria-label={t('set.ui.snapshotDelete')}
+                        title={t('set.ui.snapshotDelete')}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                    {confirm && (
+                      <div className="snapshot-confirm" role="group" aria-label={confirm === 'restore' ? t('set.ui.snapshotRestore') : t('set.ui.snapshotDelete')}>
+                        <p>{confirm === 'restore' ? t('set.ui.snapshotConfirmRestore') : t('set.ui.snapshotConfirmDelete')}</p>
+                        <div className="snapshot-confirm-actions">
+                          <button
+                            onClick={() => void (confirm === 'restore' ? handleSnapshotRestore(snapshot.id) : handleSnapshotDelete(snapshot.id))}
+                            disabled={snapshotBusy !== null}
+                            className={confirm === 'restore' ? 'btn-primary' : 'btn-ghost is-danger'}
+                          >
+                            {confirm === 'restore' ? t('set.ui.snapshotRestore') : t('set.ui.snapshotDelete')}
+                          </button>
+                          <button
+                            onClick={() => setSnapshotConfirm(null)}
+                            disabled={snapshotBusy !== null}
+                            className="btn-ghost"
+                          >
+                            {t('set.ui.snapshotCancel')}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
         </div>
       )
       return (

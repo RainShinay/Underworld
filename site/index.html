@@ -220,9 +220,10 @@
             <div class="diag-row"><span class="dot ok"></span> DNS 1.1.1.1 <b>18 ms</b><span class="dot ok"></span> Discord <b>HTTP 200</b><span class="dot warn"></span> admin <b>warn</b></div>
           </article>
           <article class="card reveal" data-delay="2">
-            <div class="card-icon">FX</div>
-            <h3>Анимация с предохранителем</h3>
-            <p>Полный режим — дрейф фона, свечение и параллакс. Перед включением показываем честное предупреждение о нагрузке; «Сниженная» — в один клик.</p>
+            <div class="card-icon">SN</div>
+            <h3>Снимки настроек</h3>
+            <p>До 10 локальных точек восстановления. Создаются вручную и автоматически перед импортом или массовым запуском — откат в один клик.</p>
+            <div class="mini-ui"><span class="dot ok"></span> local <span class="pill">10 max</span><span class="mini-line"></span></div>
           </article>
         </div>
       </section>
@@ -313,14 +314,14 @@
         <div class="section-head reveal">
           <span class="eyebrow"><i></i> UNDERWORLD PRO</span>
           <h2>Больше автоматизации.<br /><span class="dim">Та же честная база.</span></h2>
-          <p>Подключение, WARP, Zapret, hosts и диагностика остаются бесплатными навсегда. Pro добавляет то, что экономит время.</p>
+          <p>Подключение, WARP, Zapret, hosts, диагностика и снимки настроек остаются бесплатными навсегда. Pro добавляет то, что экономит время.</p>
         </div>
         <div class="pricing">
           <article class="price-card reveal">
             <div class="price-head"><h3>Free</h3><span>навсегда</span></div>
             <div class="price"><b>0 ₽</b></div>
             <p class="price-note">Всё базовое. Без ограничений по времени.</p>
-            <ul><li>TG WS, Zapret, WARP</li><li>Hosts и диагностика</li><li>Ручной выбор endpoint</li><li>Выбор региона без WARP+</li><li>Экспорт конфигурации</li></ul>
+            <ul><li>TG WS, Zapret, WARP</li><li>Hosts и диагностика</li><li>Ручной выбор endpoint</li><li>Выбор региона без WARP+</li><li>Снимки настроек и экспорт конфигурации</li></ul>
             <a class="btn btn-ghost btn-block" data-download href="#download">Скачать</a>
           </article>
           <article class="price-card reveal" data-delay="1">
@@ -356,11 +357,11 @@
             <p>План, а не обещание даты. Эти функции появятся после текущих двух и не входят в сегодняшнюю цену.</p>
           </div>
           <ul>
-            <li><b>Точки восстановления</b><span>Снимок конфигурации перед массовыми действиями и откат в один клик.</span></li>
             <li><b>Профили сценариев</b><span>«Дом», «Работа», «Поездка»: сервисы, WARP, Zapret и hosts одним переключением.</span></li>
             <li><b>История диагностики</b><span>Сравнение RTT, colo и DNS до и после смены стратегии.</span></li>
+            <li><b>Синхронизация профилей</b><span>Перенос сценариев между устройствами — без облачной истории трафика.</span></li>
           </ul>
-          <p class="pro-roadmap-foot">Сейчас Pro — это автовыбор WARP endpoint и экспорт диагностики в JSON. Базовые функции остаются бесплатными.</p>
+          <p class="pro-roadmap-foot">Снимки настроек уже бесплатны: до 10 локальных копий. Сейчас Pro — это автовыбор WARP endpoint и экспорт диагностики в JSON; базовые функции остаются бесплатными.</p>
         </div>
         <div class="team-strip reveal">
           <div>
@@ -449,7 +450,7 @@
       <section class="section faq" id="faq">
         <div class="section-head reveal"><span class="eyebrow"><i></i> FAQ</span><h2>Коротко о важном.</h2></div>
         <div class="faq-list">
-          <details class="reveal"><summary>Underworld действительно бесплатный?</summary><p>Да. Подключение, WARP, Zapret, hosts и диагностика не ограничены по времени и не требуют аккаунта. Pro — только автоматизация WARP и экспорт диагностики.</p></details>
+          <details class="reveal"><summary>Underworld действительно бесплатный?</summary><p>Да. Подключение, WARP, Zapret, hosts, диагностика и снимки настроек не ограничены по времени и не требуют аккаунта. Pro — только автоматизация WARP и экспорт диагностики.</p></details>
           <details class="reveal"><summary>Куда уходят мои данные?</summary><p>Ключи и конфиги остаются на устройстве. Аккаунт необязателен. Анонимная статистика выключена по умолчанию и включается только вручную. Подробности — в <a href="privacy.html">политике приватности</a>.</p></details>
           <details class="reveal"><summary>Почему WARP иногда не работает в РФ?</summary><p>Cloudflare WARP может быть ограничен на стороне провайдера. Приложение не подделывает успех: показывает фактический IP, colo и ошибку.</p></details>
           <details class="reveal"><summary>Как выбрать регион WARP без WARP+?</summary><p>Включите режим Psiphon (cfon), выберите страну и нажмите «Применить и проверить». В Direct Cloudflare сам выбирает ближайший узел и страну указать нельзя, а Psiphon выпускает трафик в выбранной стране без лицензии. После подключения приложение сверяет фактический LOC и честно показывает, совпал ли регион.</p></details>

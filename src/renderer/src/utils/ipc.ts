@@ -203,6 +203,25 @@ export const exportConfig = (): Promise<string | null> => invoke('config:export'
 export const importConfig = (): Promise<boolean> => invoke('config:import')
 export const exportLogs = (): Promise<string | null> => invoke('logs:export')
 
+// ---- Config snapshots (local restore points)
+export type ConfigSnapshotReason = 'manual' | 'before-import' | 'before-bulk' | 'before-restore'
+export interface ConfigSnapshotMeta {
+  id: string
+  createdAt: string
+  reason: ConfigSnapshotReason
+  label?: string
+  appVersion: string
+  themePreset?: string
+  language?: string
+  enabledServices: string[]
+}
+export const configSnapshotsList = (): Promise<ConfigSnapshotMeta[]> => invoke('snapshots:list')
+export const configSnapshotCreate = (reason: 'manual' | 'before-bulk' = 'manual'): Promise<ConfigSnapshotMeta> =>
+  invoke('snapshots:create', reason)
+export const configSnapshotDelete = (id: string): Promise<boolean> => invoke('snapshots:delete', id)
+export const configSnapshotRestore = (id: string): Promise<{ restored: true; needsRelaunch: true }> =>
+  invoke('snapshots:restore', id)
+
 // ---- Auto-launch
 export const setAutoLaunch = (enabled: boolean): Promise<void> => invoke('autolaunch:set', enabled)
 export const getAutoLaunchEnabled = (): Promise<boolean> => invoke('autolaunch:get')

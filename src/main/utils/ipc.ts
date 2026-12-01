@@ -50,6 +50,12 @@ import { activateLicense, deactivateLicense, getLicenseStatus } from '../core/li
 import { getBinaryStatus, runDiagnostics, exportDiagnosticsReport } from '../core/diagnostics'
 import { checkPort, traceRoute, dnsLookup, getExitInfo, listInterfaces, speedTest } from '../core/net-tools'
 import { exportConfig, importConfig, exportLogs } from '../core/export-import'
+import {
+  createConfigSnapshot,
+  listConfigSnapshots,
+  deleteConfigSnapshot,
+  restoreConfigSnapshot
+} from '../core/config-snapshots'
 import { setBaseUiScale } from './ui-scale'
 import { setAutoLaunch, getAutoLaunchEnabled } from '../core/autolaunch'
 import { notify } from '../core/notifications'
@@ -271,6 +277,15 @@ export function registerIpcMainHandlers(): void {
   ipcMain.handle('config:import', h(() => importConfig()))
   ipcMain.handle('logs:export', h(() => exportLogs()))
 
+  // ---- Config snapshots (local restore points) -----------------------------------
+  ipcMain.handle('snapshots:list', h(() => listConfigSnapshots()))
+  ipcMain.handle('snapshots:create', h((reason) => {
+    const allowed = reason === 'before-bulk' ? 'before-bulk' : 'manual'
+    return createConfigSnapshot(allowed)
+  }))
+  ipcMain.handle('snapshots:delete', h((id) => deleteConfigSnapshot(String(id ?? ''))))
+  ipcMain.handle('snapshots:restore', h((id) => restoreConfigSnapshot(String(id ?? ''))))
+
   // ---- Auto-launch ---------------------------------------------------------------
   ipcMain.handle('autolaunch:set', h((enabled) => {
     setAutoLaunch(Boolean(enabled))
@@ -286,7 +301,9 @@ export function registerIpcMainHandlers(): void {
   ipcMain.handle('app:quit', h(() => app.quit()))
   ipcMain.handle('app:relaunch', h(() => {
     app.relaunch()
-    app.exit(0)
+    // app.quit(), а не app.exit(): before-quit останавливает сервисы и
+    // убивает дочерние процессы, иначе после перезапуска остались бы сироты.
+    app.quit()
   }))
 
   // ---- Window controls ---------------------------------------------------------
