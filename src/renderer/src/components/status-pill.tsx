@@ -29,6 +29,7 @@ const StatusPill: React.FC<StatusPillProps> = ({ state, label, className = '' })
       animate={{ opacity: 1, x: 0 }}
       transition={{ type: 'spring', stiffness: 340, damping: 26, delay: 0.12 }}
       className={`status-pill ${tone} ${className}`}
+      title={label ?? LABEL[state]}
     >
       <span className="status-pill-dot" />
       <motion.span

@@ -96,9 +96,11 @@ updated: 2026-12-01
 1. **Аккаунт** больше не категория: убран из `primaryNav`; внизу сайдбара
    отдельная карточка `.sidebar-account` с аватаром, подписью, активным
    состоянием и переходом на `/account`. В рельсе 78 px остаётся аватар.
-2. **Трей**: нативное меню заменено кастомным popover 324×370
-   (`main/core/tray-menu.ts`), live-статусы TG WS/Zapret/WARP, тумблеры,
-   Start all/Stop all, Show window, Quit; иконка тонируется акцентом.
+2. **Трей**: настоящее системное меню Windows через `Menu.setContextMenu`
+   (`main/core/tray.ts`), live-статусы TG WS/Zapret/WARP, тумблеры,
+   Start all/Stop all, Show window, Quit; закрывается вместе с областью
+   уведомлений. Кастомный popover `tray-menu.ts` удалён, иконка тонируется
+   акцентом.
 3. **Уведомления**: `buildAccentIcon()` даёт accent-tinted логотип 64 px.
 4. **Темы**: 10 пресетов, включая переливающиеся Aurora и Holo; каталог
    `src/shared/theme-presets.ts` используется и renderer, и main.
@@ -121,6 +123,13 @@ updated: 2026-12-01
 9. **Действия**: Diagnostics — копирование отчёта в JSON и экспорт логов без
    Pro; Hosts — копирование записей; WARP — копирование endpoint и история
    проверок (время, colo, RTT).
+10. **Адаптивный интерфейс**: `zoomFactor` = базовый масштаб × поправка на
+   размер окна (0,92–1,14, итог 0,8–1,4), плюс `html[data-density]`
+   `large/regular/compact/tiny`. На минимуме 720×520 сайдбар — рельс иконок,
+   подзаголовки и описания скрыты, обновление и запуск диагностики стали
+   иконками с `title`/`aria-label`; на низкой высоте убираются статус и
+   карточка аккаунта. `.page-shell` получил `width:100%`, иначе auto-поля в
+   column-flex сжимали страницу до ширины контента на большом окне.
 
 ## Проверено
 
@@ -130,7 +139,8 @@ updated: 2026-12-01
   через `isThemePreset()`.
 - Настройки: прямое `app:patchConfig` обновляет поле цвета без перезахода.
 - Пикер: Apply пишет HEX, Cancel не пишет.
-- Трей: dev-превью, Show window скрывает меню и фокусирует главное окно.
+- Трей: нативное меню собирается из живого состояния, dev-превью
+  `tray:preview` открывает его; Show window фокусирует главное окно.
 - UI категорий и центрирование: `tsc` node/web — 0, `electron-vite build` — 0;
   страницы смотрели в живом Electron через CDP (screenshots workspace):
   Settings (8 плиток, панель во всю ширину, «Горячие клавиши»), TG WS и WARP
@@ -139,8 +149,10 @@ updated: 2026-12-01
 - В этой сессии `pwsh` не стартовал (`spawn UNKNOWN`); git/tsc/build
   запускались через Node `child_process.execFile` из `run_code`.
 - Скриншоты: `screenshots/sidebar-account-home.png`,
-  `sidebar-account-active.png`, `sidebar-account-rail.png`, `color-picker.png`,
-  `tray-menu-holo.png`.
+  `sidebar-account-active.png`, `sidebar-account-rail.png`, `color-picker.png`.
+  Адаптив проверен на реальном окне 1600×950, 1100×800 и 720×520:
+  `screenshots/adaptive-native-1600.png`, `adaptive-native-1100.png`,
+  `adaptive-native-720.png`, `adaptive-native-720diag2.png`.
 
 ## Что осталось / следующие шаги
 
@@ -180,8 +192,10 @@ Playwright-хелперы: `C:/Users/Pusha/.deepai-code/scratch/underworld-tools
   `config.language`. Если UI не на ru при `language: ru-RU` — это не баг
   конфига, а сохранённый выбор (очистить `uw.locale` для проверки).
 - Не возвращать старый whitelist пресетов: только `isThemePreset()`.
-- `showMainWindow()` фильтрует окна с `data:` URL, иначе покажет tray-popover.
-- В dev остаётся только `tray:preview`; `accent:preview` и `tray:windows` удалены.
+- `showMainWindow()` фильтрует окна с `data:` URL; кастомного tray-popover
+  больше нет, но фильтр остаётся безвредной страховкой.
+- В dev остаётся только `tray:preview` (открывает нативное меню);
+  `accent:preview` и `tray:windows` удалены.
 - Сохранять CRLF в существующих `.ts/.css/.md`; новые файлы можно LF.
 - Не трогать `.claude/`, `.continue/`, `graphify-out/`, `src/graphify-out/`.
 
@@ -195,11 +209,10 @@ Playwright-хелперы: `C:/Users/Pusha/.deepai-code/scratch/underworld-tools
 08 Session Log, а также HANDOFF.md. Не пересказывай их — проверь текущее
 состояние репозитория и продолжай с раздела «Что осталось / следующие шаги».
 
-Важно: текущая работа не закоммичена. Не делай git reset --hard, git clean или
-checkout, пока не разберёшься с изменениями. Не коммить .underworld-secrets.
-Последняя закрытая задача — аккаунт вынесен из категорий в нижнюю кнопку сайдбара.
-До неё сделаны кастомный трей, акцентные уведомления, 10 тем, HSV-пикер,
-lazy routes и ambient 30 fps.
+Не делай git reset --hard, git clean или checkout. Не коммить
+.underworld-secrets. Последняя закрытая задача — нативный трей и адаптивный
+интерфейс (см. 09 Current Handoff). До неё сделаны аккаунт в нижней кнопке
+сайдбара, акцентные уведомления, 10 тем, HSV-пикер, lazy routes и ambient 30 fps.
 
 Перед изменениями проверь typecheck/build и перечитай актуальные файлы; не
 возвращай старый whitelist пресетов и не трогай .claude/, .continue/,

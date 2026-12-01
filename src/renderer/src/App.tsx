@@ -18,6 +18,7 @@ import { attachWarpStore } from "@renderer/store/warp-store";
 import { loadBackgroundSettings } from "@renderer/store/background-store";
 import { maybePromptPrivacyConsent } from "@renderer/store/privacy-consent-store";
 import { initSidebar, useSidebarStore } from "@renderer/store/sidebar-store";
+import { useAdaptiveDensity } from "@renderer/lib/adaptive-layout";
 import {
   initAppearance,
   useAppearanceStore,
@@ -61,6 +62,7 @@ const App: React.FC = () => {
   const reduceMotion = useAppearanceStore((s) => s.reduced);
   const sidebarAutoHide = useSidebarStore((s) => s.autoHide);
   const sidebarRevealed = useSidebarStore((s) => s.revealed);
+  useAdaptiveDensity();
 
   useEffect(() => {
     const d1 = attachTgwsStore();

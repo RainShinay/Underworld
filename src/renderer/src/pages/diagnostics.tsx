@@ -114,7 +114,13 @@ const DiagnosticsPage: React.FC = () => {
         title={t('diag.title')}
         subtitle={t('diag.subtitle')}
         right={
-          <button onClick={handleRun} disabled={loading} className="btn-primary">
+          <button
+            onClick={handleRun}
+            disabled={loading}
+            className="btn-primary"
+            title={loading ? t('diag.checking') : t('diag.run')}
+            aria-label={loading ? t('diag.checking') : t('diag.run')}
+          >
             {loading ? <Loader2 size={14} className="animate-spin" /> : <Activity size={14} />}
             {loading ? t('diag.checking') : t('diag.run')}
           </button>
@@ -122,7 +128,7 @@ const DiagnosticsPage: React.FC = () => {
       />
 
       {!report && (
-        <div className="uw-panel page-panel-pad flex items-center gap-3">
+        <div className="uw-panel page-panel-pad flex items-center gap-3 diag-hint">
           <Activity size={15} className="text-[var(--text-3)] shrink-0" />
           <p className="text-xs text-[var(--text-3)]">{t('diag.hint')}</p>
         </div>

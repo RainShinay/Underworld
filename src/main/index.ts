@@ -16,6 +16,7 @@ import { startWatchdog, stopWatchdog } from './core/watchdog'
 import { autoCheckComponentUpdates } from './core/update-check'
 import { mt } from './utils/i18n'
 import { refreshMediaAllowlist, registerMediaProtocol, registerMediaScheme } from './core/media-protocol'
+import { bindAdaptiveZoom } from './utils/ui-scale'
 
 app.setName(is.dev ? 'underworld-dev' : 'underworld')
 
@@ -184,8 +185,8 @@ export async function createWindow(appConfig?: AppConfig): Promise<void> {
   Menu.setApplicationMenu(null)
 
   mainWindow = new BrowserWindow({
-    minWidth: 860,
-    minHeight: 600,
+    minWidth: 720,
+    minHeight: 520,
     width: mainWindowState.width,
     height: mainWindowState.height,
     x: mainWindowState.x,
@@ -202,6 +203,9 @@ export async function createWindow(appConfig?: AppConfig): Promise<void> {
     }
   })
   mainWindowState.manage(mainWindow)
+  // Интерфейс масштабируется от размера окна: базовый масштаб из настроек
+  // умножается на поправку для маленьких/больших окон.
+  bindAdaptiveZoom(mainWindow, config.uiScale ?? 1)
 
   mainWindow.on('ready-to-show', () => {
     mainWindow?.show()
@@ -223,14 +227,6 @@ export async function createWindow(appConfig?: AppConfig): Promise<void> {
     mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
   } else {
     mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
-
-  // Сохранённый масштаб интерфейса: ставим сразу и повторяем после загрузки,
-  // иначе окно успевает показаться в 100%.
-  const zoom = Math.min(1.4, Math.max(0.8, appConfig?.uiScale ?? 1))
-  mainWindow.webContents.setZoomFactor(zoom)
-  mainWindow.webContents.once('did-finish-load', () => {
-    mainWindow?.webContents.setZoomFactor(zoom)
-  })
   }
 }
 

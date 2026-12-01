@@ -50,6 +50,7 @@ import { activateLicense, deactivateLicense, getLicenseStatus } from '../core/li
 import { getBinaryStatus, runDiagnostics, exportDiagnosticsReport } from '../core/diagnostics'
 import { checkPort, traceRoute, dnsLookup, getExitInfo, listInterfaces, speedTest } from '../core/net-tools'
 import { exportConfig, importConfig, exportLogs } from '../core/export-import'
+import { setBaseUiScale } from './ui-scale'
 import { setAutoLaunch, getAutoLaunchEnabled } from '../core/autolaunch'
 import { notify } from '../core/notifications'
 import { updateTrayMenu } from '../core/tray'
@@ -128,14 +129,10 @@ export function registerIpcMainHandlers(): void {
 
   // ---- Utility ---------------------------------------------------------------
   // Масштаб интерфейса через zoomFactor: масштабируется вся раскладка
-  // (сетки, отступы, ширина сайдбара), а не только размер шрифта.
+  // (сетки, отступы, ширина сайдбара), а не только размер шрифта. Базовое
+  // значение из настроек умножается на поправку под размер окна.
   ipcMain.handle('app:binaries', h(() => getBinaryStatus()))
-  ipcMain.handle('app:setZoom', h((scale) => {
-    const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
-    const value = Math.min(1.4, Math.max(0.8, Number(scale) || 1))
-    win?.webContents.setZoomFactor(value)
-    return value
-  }))
+  ipcMain.handle('app:setZoom', h((scale) => setBaseUiScale(Number(scale))))
   ipcMain.handle('shell:openExternal', h((url) => shell.openExternal(url as string)))
   ipcMain.handle('clipboard:writeText', h((text) => clipboard.writeText(text as string)))
 

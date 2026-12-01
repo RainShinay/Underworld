@@ -298,6 +298,7 @@ const Home: React.FC = () => {
         <button
           className="dashboard-refresh"
           onClick={() => window.location.reload()}
+          title={t("common.refresh")}
         >
           <RefreshCw size={15} /> {t("common.refresh")}
         </button>

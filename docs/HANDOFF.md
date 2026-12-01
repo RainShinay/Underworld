@@ -109,7 +109,7 @@
   `--accent-soft/line/glow` считаются из `--accent`, поэтому подложки, обводки
   и свечение подхватывают цвет сами.
 - Main: `getCurrentAccent()` (иконка уведомлений) и `currentPalette()` в
-  `tray.ts` (иконка и popover трея) используют тот же helper; `app:patchConfig`
+  `tray.ts` (иконка трея) используют тот же helper; `app:patchConfig`
   пересобирает трей и при изменении `background`, а не только языка и темы.
 - Settings → Оформление → Пресет темы: плашка «Акцент берётся из фона», образцы
   пресетов приглушены (`.accent-lock`,
@@ -284,17 +284,28 @@
 
 ## Системная интеграция и производительность (2026-11-30)
 
-- **Трей** (main/core/tray.ts, main/core/tray-menu.ts): нативное меню заменено
-  кастомным frameless-окном 324×370 рядом с иконкой; живое состояние TG WS,
-  Zapret и WARP, переключатели, Start all/Stop all, Show window и Quit, Escape
-  и потеря фокуса закрывают. ПКМ открывает меню, двойной клик — главное окно.
-  Иконка трея рисуется под акцент темы (utils/accent-icon.ts, BGRA).
+- **Трей** (main/core/tray.ts, utils/accent-icon.ts): настоящее системное меню
+  Windows через `Menu.setContextMenu` — ПКМ открывает его у иконки, а закрывается
+  оно вместе с областью уведомлений (в том числе когда сворачивается стрелка
+  скрытых иконок). Живое состояние TG WS, Zapret и WARP, переключатели,
+  Start all/Stop all, Show window и Quit; во время запуска/остановки пункты
+  блокируются. ЛКМ и двойной клик открывают главное окно. Иконка трея рисуется
+  под акцент темы (utils/accent-icon.ts, BGRA). Кастомного окна-поповера больше нет.
 - **Уведомления** (main/core/notifications.ts): иконка 64 px тонируется текущим
   акцентом; Windows может заменить её своим логотипом — это ограничение ОС.
 - **Производительность**: страницы в routes/index.tsx загружаются через lazy +
   Suspense; ambient-background рисует не чаще 30 fps и замирает при hidden/blur;
   settings слушает config:updated, поэтому импорт и правки из другого окна
   видны сразу.
+- **Адаптивный интерфейс** (main/utils/ui-scale.ts, renderer/lib/adaptive-layout.ts):
+  `zoomFactor` = базовый масштаб из настроек × поправка на размер окна
+  (0,92–1,14; итог ограничен 0,8–1,4). Renderer выставляет
+  `html[data-density]`: `tiny` (<820 px или <560 px высоты) — рельс иконок,
+  скрытые подзаголовки/описания, иконки вместо текста у обновления и запуска
+  диагностики; `compact` (<1220 px или <740 px) — рельс без подписей и
+  компактные отступы; `regular`; `large` (≥1420×840) — шире контент и больше
+  отступы. Минимум окна снижен до 720×520, при низкой высоте из рельса уходят
+  статус и карточка аккаунта, чтобы настройки оставались доступны.
 
 ## Деплой и сайт
 
@@ -325,7 +336,8 @@
 | Внешний вид | store/appearance-store.ts, pages/settings.tsx |
 | Пресеты тем | src/shared/theme-presets.ts |
 | Цветовой пикер | components/color-wheel-picker.tsx |
-| Трей и меню | main/core/tray.ts, main/core/tray-menu.ts, utils/accent-icon.ts |
+| Трей и меню | main/core/tray.ts, utils/accent-icon.ts |
+| Адаптивный масштаб | main/utils/ui-scale.ts, renderer/lib/adaptive-layout.ts |
 | Предупреждение анимации | components/motion-warning.tsx, store/motion-warning-store.ts |
 | Фон | components/ambient-background.tsx |
 | WARP UI | pages/warp.tsx |

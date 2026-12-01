@@ -1423,6 +1423,9 @@ h3 {
 }
 /* Блоки страницы категории идут одним ритмом, без ручных отступов у секций. */
 .page-shell {
+  /* В column-flex внутри .page-stage auto-поля иначе сжимают страницу
+     до ширины контента: на большом окне оставались пустые поля. */
+  width: 100%;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -5383,3 +5386,217 @@ h3 {
 }
 .net-family.is-v4 { color: var(--accent); border-color: var(--accent-line); }
 .net-iface-mac { grid-column: 2; font-family: var(--font-mono); font-size: 7.5px; color: var(--text-3); opacity: .8; }
+
+/* ==== Adaptive layout: вся оболочка подстраивается под окно ====
+   data-density выставляет renderer/lib/adaptive-layout.ts по фактическому
+   CSS-вьюпорту. Масштаб (zoomFactor) считает main/utils/ui-scale.ts:
+   на большом окне интерфейс крупнее, на маленьком — компактнее. */
+.dashboard-shell,
+.page-shell {
+  padding:
+    clamp(26px, 5.5vh, 58px)
+    clamp(18px, 3.4vw, 48px)
+    clamp(36px, 7vh, 70px);
+}
+
+/* --- Compact: 820–1220 px или низкое окно --- */
+html:is([data-density="compact"],[data-density="tiny"]) .app-main {
+  margin-left: 76px;
+}
+html:is([data-density="compact"],[data-density="tiny"]) .app-main.is-full {
+  margin-left: 0;
+}
+html:is([data-density="compact"],[data-density="tiny"]) .app-main.is-shifted {
+  margin-left: var(--sidebar-w);
+}
+html:is([data-density="compact"],[data-density="tiny"]) .app-sidebar:not(.is-auto) {
+  width: 76px;
+  min-width: 76px;
+}
+html:is([data-density="compact"],[data-density="tiny"]) .app-sidebar:not(.is-auto) .sidebar-inner {
+  padding: 36px 10px 12px;
+}
+html:is([data-density="compact"],[data-density="tiny"]) .app-sidebar:not(.is-auto) .sidebar-brand > span,
+html:is([data-density="compact"],[data-density="tiny"]) .app-sidebar:not(.is-auto) .sidebar-section-label,
+html:is([data-density="compact"],[data-density="tiny"]) .app-sidebar:not(.is-auto) .sidebar-label,
+html:is([data-density="compact"],[data-density="tiny"]) .app-sidebar:not(.is-auto) .sidebar-kbd,
+html:is([data-density="compact"],[data-density="tiny"]) .app-sidebar:not(.is-auto) .sidebar-palette span,
+html:is([data-density="compact"],[data-density="tiny"]) .app-sidebar:not(.is-auto) .sidebar-account-copy,
+html:is([data-density="compact"],[data-density="tiny"]) .app-sidebar:not(.is-auto) .sidebar-account-arrow,
+html:is([data-density="compact"],[data-density="tiny"]) .app-sidebar:not(.is-auto) .sidebar-status div {
+  display: none;
+}
+html:is([data-density="compact"],[data-density="tiny"]) .app-sidebar:not(.is-auto) .sidebar-top {
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding-bottom: 12px;
+}
+html:is([data-density="compact"],[data-density="tiny"]) .app-sidebar:not(.is-auto) .sidebar-brand {
+  justify-content: center;
+  padding: 0;
+}
+html:is([data-density="compact"],[data-density="tiny"]) .app-sidebar:not(.is-auto) .sidebar-pin {
+  margin-top: 0;
+}
+html:is([data-density="compact"],[data-density="tiny"]) .app-sidebar:not(.is-auto) .sidebar-link,
+html:is([data-density="compact"],[data-density="tiny"]) .app-sidebar:not(.is-auto) .sidebar-settings {
+  justify-content: center;
+  padding: 9px;
+}
+html:is([data-density="compact"],[data-density="tiny"]) .app-sidebar:not(.is-auto) .sidebar-palette {
+  justify-content: center;
+  padding: 9px;
+  margin-bottom: 10px;
+}
+html:is([data-density="compact"],[data-density="tiny"]) .app-sidebar:not(.is-auto) .sidebar-account {
+  justify-content: center;
+  min-height: 42px;
+  margin: 0 0 8px;
+  padding: 7px 0;
+}
+html:is([data-density="compact"],[data-density="tiny"]) .app-sidebar:not(.is-auto) .sidebar-status {
+  justify-content: center;
+  padding: 10px 0;
+}
+html:is([data-density="compact"],[data-density="tiny"]) .app-sidebar:not(.is-auto) .sidebar-active-bar {
+  left: -10px;
+}
+html:is([data-density="compact"],[data-density="tiny"]) .dashboard-shell,
+html:is([data-density="compact"],[data-density="tiny"]) .page-shell {
+  padding: 34px 22px 46px;
+  gap: 13px;
+}
+html:is([data-density="compact"],[data-density="tiny"]) .page-head {
+  margin-bottom: 18px;
+}
+html:is([data-density="compact"],[data-density="tiny"]) .page-head h1 {
+  margin-top: 6px;
+}
+html:is([data-density="compact"],[data-density="tiny"]) .net-tools-sub {
+  display: none;
+}
+
+/* --- Tiny: уже 820 px или ниже 560 px — только иконки и главное --- */
+html[data-density="tiny"] .dashboard-shell,
+html[data-density="tiny"] .page-shell {
+  padding: 24px 16px 34px;
+  gap: 11px;
+}
+html[data-density="tiny"] .page-head {
+  margin-bottom: 14px;
+  gap: 10px;
+}
+html[data-density="tiny"] .page-head h1 {
+  margin-top: 4px;
+  font-size: clamp(20px, 4vw, 26px);
+}
+html[data-density="tiny"] .page-head p,
+html[data-density="tiny"] .dashboard-header p,
+html[data-density="tiny"] .page-head .eyebrow-line,
+html[data-density="tiny"] .page-head .eyebrow > span:last-child,
+html[data-density="tiny"] .status-pill > span:last-child,
+html[data-density="tiny"] .net-tool p,
+html[data-density="tiny"] .service-card p,
+html[data-density="tiny"] .overview-card .overview-note:not(.is-warn),
+html[data-density="tiny"] .home-hints {
+  display: none;
+}
+html[data-density="tiny"] .dashboard-header .eyebrow {
+  display: none;
+}
+html[data-density="tiny"] .overview-card:not(.has-error) .overview-main p {
+  display: none;
+}
+html[data-density="tiny"] .section-count,
+html[data-density="tiny"] .diag-hint {
+  display: none;
+}
+html[data-density="tiny"] .dashboard-refresh,
+html[data-density="tiny"] .page-head-side > button {
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0;
+  gap: 0;
+  justify-content: center;
+  font-size: 0;
+  letter-spacing: 0;
+}
+html[data-density="tiny"] .dashboard-refresh svg,
+html[data-density="tiny"] .page-head-side > button svg {
+  width: 15px;
+  height: 15px;
+}
+html[data-density="tiny"] .page-head .eyebrow {
+  gap: 6px;
+}
+html[data-density="tiny"] .service-grid,
+html[data-density="tiny"] .quick-grid {
+  grid-template-columns: 1fr;
+}
+html[data-density="tiny"] .net-tools-grid {
+  grid-template-columns: 1fr;
+}
+html[data-density="tiny"] .overview-card {
+  padding: 14px;
+}
+
+/* --- Низкое окно: иконки остаются, второстепенные блоки уходят --- */
+@media (max-height: 640px) {
+  html:is([data-density="compact"],[data-density="tiny"]) .app-sidebar:not(.is-auto) .sidebar-inner {
+    padding-top: 18px;
+    padding-bottom: 8px;
+  }
+  html:is([data-density="compact"],[data-density="tiny"]) .app-sidebar:not(.is-auto) .sidebar-top {
+    padding-bottom: 8px;
+  }
+  html:is([data-density="compact"],[data-density="tiny"]) .app-sidebar:not(.is-auto) .sidebar-palette {
+    padding: 7px;
+    margin-bottom: 6px;
+  }
+  html:is([data-density="compact"],[data-density="tiny"]) .app-sidebar:not(.is-auto) .sidebar-link,
+  html:is([data-density="compact"],[data-density="tiny"]) .app-sidebar:not(.is-auto) .sidebar-settings {
+    min-height: 34px;
+    padding: 5px 8px;
+  }
+  html:is([data-density="compact"],[data-density="tiny"]) .app-sidebar:not(.is-auto) .sidebar-account {
+    min-height: 38px;
+    padding: 5px 0;
+  }
+  html:is([data-density="compact"],[data-density="tiny"]) .app-sidebar:not(.is-auto) .sidebar-status {
+    display: none;
+  }
+}
+@media (max-height: 560px) {
+  html:is([data-density="compact"],[data-density="tiny"]) .app-sidebar:not(.is-auto) .sidebar-account {
+    display: none;
+  }
+}
+
+/* --- Large: 1420×840 и больше (порог уже CSS-вьюпорта после zoom) --- */
+html[data-density="large"] .dashboard-shell,
+html[data-density="large"] .page-shell {
+  max-width: 1240px;
+  padding: 64px 56px 80px;
+}
+html[data-density="large"] .page-head h1,
+html[data-density="large"] .dashboard-header h1 {
+  font-size: clamp(32px, 2.4vw, 42px);
+}
+html[data-density="large"] .service-grid {
+  gap: 16px;
+}
+html[data-density="large"] .service-card {
+  padding: 20px;
+}
+html[data-density="large"] .net-tools-grid {
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-sidebar,
+  .app-main {
+    transition-duration: 1ms;
+  }
+}
