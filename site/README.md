@@ -8,6 +8,7 @@
 
 | Поле | Что это |
 |---|---|
+| `siteUrl` | Публичный адрес сайта, например `https://underworld.app/`. Нужен для canonical и `og:url` |
 | `downloadUrl` | Прямая ссылка на NSIS-установщик `.exe` (GitHub Releases/CDN) |
 | `portableUrl` | Ссылка на `.7z` portable-сборку |
 | `sha256` | SHA-256 установщика (показывается в блоке загрузки) |
@@ -69,10 +70,11 @@ python -m http.server 4173
 
 ## 6. Скриншоты и SEO
 
-- `assets/home.png` — герой, `assets/pro.png` — блок Pro. Замените на актуальные 1920×1078.
+- `assets/home.jpg` — герой, 1600×898 (JPEG q84, ~90 КБ). Исходный PNG держите вне репозитория.
 - `assets/favicon.svg` — знак. Для соцсетей добавьте `assets/og.png` 1200×630 и пропишите `og:image` + `twitter:image` в `index.html`.
-- Перед деплоем добавьте `<link rel="canonical" href="https://<домен>/">` и абсолютный `og:url`.
-- `robots.txt` разрешает индексацию. После появления домена добавьте `sitemap.xml` с абсолютными URL.
+- Укажите `siteUrl` в `config.js`: страница сама добавит `<link rel="canonical">` и абсолютный `og:url`.
+- `robots.txt` разрешает индексацию; после появления домена добавьте `sitemap.xml` с абсолютными URL.
+- В `<head>` уже есть JSON-LD `SoftwareApplication` и `FAQPage`, Open Graph и Twitter Card. Меняя FAQ на странице, обновите и JSON-LD.
 
 ## 7. Проверка перед релизом
 

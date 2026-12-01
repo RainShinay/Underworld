@@ -3,24 +3,88 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Underworld — сеть под контролем</title>
-    <meta name="description" content="Underworld — Windows-приложение для Telegram WS, Zapret, Cloudflare WARP, hosts и диагностики сети. Локальные лицензии, ноль телеметрии по умолчанию." />
+    <title>Underworld — WARP, Zapret и Telegram WS для Windows</title>
+    <meta name="description" content="Underworld — WARP с выбором региона без WARP+, Zapret, Telegram WS, hosts и диагностика для Windows. Локально, без телеметрии по умолчанию." />
+    <meta name="keywords" content="Underworld, WARP без WARP+, выбрать регион WARP, Psiphon Windows, Zapret, Telegram WS, обход блокировок Discord, диагностика сети Windows" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta property="og:site_name" content="Underworld" />
+    <meta property="og:locale" content="ru_RU" />
+    <meta property="og:url" content="" />
     <meta name="theme-color" content="#050607" />
-    <meta property="og:title" content="Underworld — сеть под контролем" />
-    <meta property="og:description" content="Один центр управления соединением. Бесплатная база, честный Pro и никакой слежки по умолчанию." />
+    <meta property="og:title" content="Underworld — WARP, Zapret и Telegram WS для Windows" />
+    <meta property="og:description" content="Выбор региона WARP без WARP+, Zapret, Telegram WS и живая диагностика. Бесплатная база, честный Pro и никакой слежки по умолчанию." />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="assets/home.png" />
+    <meta property="og:image" content="assets/home.jpg" />
+    <meta property="og:image:width" content="1600" />
+    <meta property="og:image:height" content="898" />
     <meta property="og:image:alt" content="Интерфейс Underworld" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:image" content="assets/home.png" />
+    <meta name="twitter:title" content="Underworld — WARP, Zapret и Telegram WS для Windows" />
+    <meta name="twitter:description" content="WARP с выбором региона без WARP+, Zapret, Telegram WS и диагностика. Локально, без облака по умолчанию." />
+    <meta name="twitter:image" content="assets/home.jpg" />
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" as="image" href="assets/home.jpg" fetchpriority="high" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Unbounded:wght@300;400;500;600&display=swap" rel="stylesheet" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "SoftwareApplication",
+            "name": "Underworld",
+            "applicationCategory": "UtilitiesApplication",
+            "operatingSystem": "Windows 10, Windows 11",
+            "description": "Центр управления сетью для Windows: Cloudflare WARP с выбором региона без WARP+, Zapret, Telegram WS, hosts и диагностика.",
+            "inLanguage": ["ru", "en", "zh"],
+            "featureList": [
+              "Cloudflare WARP и выбор страны через Psiphon без WARP+",
+              "Zapret: стратегии и проверка доступности",
+              "Telegram WS Proxy",
+              "Hosts с резервными копиями",
+              "Сетевая диагностика и инструменты"
+            ],
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "RUB",
+              "description": "Бесплатная база без ограничения по времени"
+            }
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Underworld действительно бесплатный?",
+                "acceptedAnswer": { "@type": "Answer", "text": "Да. Подключение, WARP, Zapret, hosts и диагностика не ограничены по времени и не требуют аккаунта. Pro добавляет автоматизацию и экспорт диагностики." }
+              },
+              {
+                "@type": "Question",
+                "name": "Как выбрать регион WARP без WARP+?",
+                "acceptedAnswer": { "@type": "Answer", "text": "Включите режим Psiphon (cfon), выберите страну и нажмите «Применить и проверить». После подключения приложение сверяет фактический LOC с выбранной страной и честно показывает результат." }
+              },
+              {
+                "@type": "Question",
+                "name": "Куда уходят мои данные?",
+                "acceptedAnswer": { "@type": "Answer", "text": "Ключи и конфиги остаются на устройстве. Анонимная статистика выключена по умолчанию и включается только вручную." }
+              },
+              {
+                "@type": "Question",
+                "name": "Почему WARP иногда не работает в РФ?",
+                "acceptedAnswer": { "@type": "Answer", "text": "Cloudflare WARP может быть ограничен на стороне провайдера. Приложение не подделывает успех: показывает фактический IP, colo и ошибку." }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <div class="grain" aria-hidden="true"></div>
+    <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
     <header class="nav" id="top">
       <a class="brand" href="#top" aria-label="Underworld">
         <svg viewBox="0 0 200 220" aria-hidden="true"><path d="M40 20 L40 130 A60 60 0 0 0 160 130 L160 20 L130 20 L130 130 A30 30 0 0 1 70 130 L70 20 Z"/></svg>
@@ -28,10 +92,12 @@
       </a>
       <nav class="nav-links" id="navLinks">
         <a href="#features">Возможности</a>
+        <a href="#network">Проверка сети</a>
+        <a href="#regions">Регионы</a>
+        <a href="#help">Помощь</a>
         <a href="#pro">Pro</a>
         <a href="#download">Скачать</a>
         <a href="#faq">FAQ</a>
-        <a href="privacy.html">Приватность</a>
       </nav>
       <div class="nav-actions">
         <a class="btn btn-sm btn-ghost nav-github" data-github href="#" rel="noreferrer" target="_blank">GitHub</a>
@@ -60,7 +126,7 @@
         <div class="hero-visual reveal" data-delay="1">
           <div class="shot-frame">
             <div class="shot-bar"><i></i><i></i><i></i><span>Underworld · Обзор</span></div>
-            <img src="assets/home.png" alt="Главный экран Underworld с состоянием сервисов" width="1920" height="1078" />
+            <img src="assets/home.jpg" alt="Главный экран Underworld с состоянием сервисов" width="1600" height="898" fetchpriority="high" decoding="async" />
             <div class="shot-fade" aria-hidden="true"></div>
           </div>
           <div class="float-card float-a"><b>WARP</b><span>endpoint выбран</span><i class="ok"></i></div>
@@ -70,8 +136,44 @@
 
       <section class="ticker" aria-label="Принципы">
         <div class="ticker-track">
-          <span>ЛОКАЛЬНАЯ ЛИЦЕНЗИЯ</span><i></i><span>3 СЕТЕВЫХ ИНСТРУМЕНТА</span><i></i><span>РУССКИЙ · ENGLISH · 中文</span><i></i><span>БЕЗ РЕКЛАМЫ</span><i></i><span>ОТКРЫТАЯ ДИАГНОСТИКА</span><i></i>
-          <span>ЛОКАЛЬНАЯ ЛИЦЕНЗИЯ</span><i></i><span>3 СЕТЕВЫХ ИНСТРУМЕНТА</span><i></i><span>РУССКИЙ · ENGLISH · 中文</span><i></i><span>БЕЗ РЕКЛАМЫ</span><i></i><span>ОТКРЫТАЯ ДИАГНОСТИКА</span><i></i>
+          <span>ЛОКАЛЬНАЯ ЛИЦЕНЗИЯ</span><i></i><span>ВЫБОР РЕГИОНА БЕЗ WARP+</span><i></i><span>РУССКИЙ · ENGLISH · 中文</span><i></i><span>БЕЗ РЕКЛАМЫ</span><i></i><span>ОТКРЫТАЯ ДИАГНОСТИКА</span><i></i>
+          <span>ЛОКАЛЬНАЯ ЛИЦЕНЗИЯ</span><i></i><span>ВЫБОР РЕГИОНА БЕЗ WARP+</span><i></i><span>РУССКИЙ · ENGLISH · 中文</span><i></i><span>БЕЗ РЕКЛАМЫ</span><i></i><span>ОТКРЫТАЯ ДИАГНОСТИКА</span><i></i>
+        </div>
+      </section>
+
+
+      <section class="section network" id="network">
+        <div class="section-head reveal">
+          <span class="eyebrow"><i></i> ЖИВАЯ ПРОВЕРКА</span>
+          <h2>Сеть отвечает.<br /><span class="dim">Проверьте прямо сейчас.</span></h2>
+          <p>Три независимых запроса из вашего браузера: DNS-over-HTTPS, GitHub API и Cloudflare. Никаких серверов Underworld — только публичные endpoints.</p>
+        </div>
+        <div class="net-check reveal">
+          <div class="net-check-head">
+            <div class="net-status"><span class="net-live-dot" id="netDot"></span><b id="netStatus">Готово к проверке</b><span id="netTime">—</span></div>
+            <button class="btn btn-primary btn-sm" id="netRun" type="button">Проверить снова</button>
+          </div>
+          <div class="net-check-rows" id="netCheckRows">
+            <div class="net-check-row" data-net="doh">
+              <div class="net-check-name"><b>DNS-over-HTTPS</b><span>cloudflare-dns.com · запрос A</span></div>
+              <div class="net-check-meter"><i></i></div>
+              <strong class="net-check-value" data-net-value>—</strong>
+            </div>
+            <div class="net-check-row" data-net="github">
+              <div class="net-check-name"><b>GitHub API</b><span>api.github.com · HTTPS</span></div>
+              <div class="net-check-meter"><i></i></div>
+              <strong class="net-check-value" data-net-value>—</strong>
+            </div>
+            <div class="net-check-row" data-net="cloudflare">
+              <div class="net-check-name"><b>Cloudflare</b><span>cloudflare.com · HTTPS</span></div>
+              <div class="net-check-meter"><i></i></div>
+              <strong class="net-check-value" data-net-value>—</strong>
+            </div>
+          </div>
+          <div class="net-check-foot">
+            <span>Запросы идут из браузера напрямую в Cloudflare и GitHub. Результат зависит от вашего провайдера и VPN.</span>
+            <span class="net-check-legend"><i class="fast"></i> &lt;150 мс <i class="mid"></i> &lt;400 мс <i class="slow"></i> медленно</span>
+          </div>
         </div>
       </section>
 
@@ -96,7 +198,7 @@
           <article class="card reveal" data-delay="2">
             <div class="card-icon">CF</div>
             <h3>Cloudflare WARP</h3>
-            <p>SOCKS5 через WARP+, ручной endpoint или автовыбор самого быстрого.</p>
+            <p>SOCKS5 через WARP, ручной endpoint, автовыбор узла и бесплатный выбор страны через Psiphon.</p>
           </article>
           <article class="card reveal">
             <div class="card-icon">HS</div>
@@ -120,6 +222,74 @@
             <h3>Анимация с предохранителем</h3>
             <p>Полный режим — дрейф фона, свечение и параллакс. Перед включением показываем честное предупреждение о нагрузке; «Сниженная» — в один клик.</p>
           </article>
+        </div>
+      </section>
+
+      <section class="section triage" id="help">
+        <div class="section-head reveal">
+          <span class="eyebrow"><i></i> БЫСТРАЯ ПОМОЩЬ</span>
+          <h2>Что именно<br /><span class="dim">не работает?</span></h2>
+          <p>Выберите симптом — покажем, с какого инструмента начать. Без «просто переустановите» и без обещаний, которых приложение не выполняет.</p>
+        </div>
+        <div class="triage-grid reveal">
+          <div class="triage-tabs" role="tablist" aria-label="Симптом">
+            <button type="button" class="triage-tab is-active" data-triage="discord" role="tab" aria-selected="true"><i>01</i><b>Discord не открывается</b><span>Загрузка, звонки, обновления</span></button>
+            <button type="button" class="triage-tab" data-triage="telegram" role="tab" aria-selected="false"><i>02</i><b>Telegram висит</b><span>«Соединение…», обрывы</span></button>
+            <button type="button" class="triage-tab" data-triage="warp" role="tab" aria-selected="false"><i>03</i><b>WARP не подключается</b><span>Ошибка, нет выхода</span></button>
+            <button type="button" class="triage-tab" data-triage="region" role="tab" aria-selected="false"><i>04</i><b>Нужна другая страна</b><span>Выход без WARP+</span></button>
+          </div>
+          <article class="triage-panel" id="triagePanel" role="tabpanel" aria-live="polite">
+            <span class="triage-kicker" id="triageKicker">ШАГ 1 · ДИАГНОСТИКА</span>
+            <h3 id="triageTitle">Discord не грузится или рвёт звонки</h3>
+            <p id="triageText">Чаще всего это TLS/QUIC-фильтрация провайдера. Не меняйте DNS наугад — начните со стратегии Zapret и проверки доступности.</p>
+            <ol class="triage-steps" id="triageSteps"><li>Запустите диагностику: она покажет HTTP-статус Discord и DNS.</li><li>Откройте Zapret и прогоните тест стратегий — приложение применит рабочую.</li><li>Если провайдер режет UDP, включите WARP и проверьте фактический выход.</li></ol>
+            <div class="triage-actions">
+              <a class="btn btn-primary btn-sm" data-download href="#download">Скачать Underworld</a>
+              <a class="btn btn-ghost btn-sm" href="#features">Все инструменты</a>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="section regions" id="regions">
+        <div class="regions-copy reveal">
+          <span class="eyebrow"><i></i> WARP БЕЗ WARP+</span>
+          <h2>Страна выхода —<br /><span class="dim">ваш выбор.</span></h2>
+          <p>Cloudflare в обычном режиме сам решает, через какой узел выпустить трафик. Underworld добавляет бесплатный обход: режим Psiphon (cfon) позволяет выбрать страну без лицензии WARP+, а проверка показывает фактический LOC — без обещаний.</p>
+          <ul class="region-bullets">
+            <li><b>Direct</b><span>Ближайший узел Cloudflare. Быстро, но страну не выбрать.</span></li>
+            <li><b>Psiphon</b><span>Выход в выбранной стране без WARP+. Скорость зависит от узла.</span></li>
+            <li><b>Проверка</b><span>После подключения приложение сверяет LOC и показывает, совпал ли регион.</span></li>
+          </ul>
+          <a class="text-link" href="#download">Открыть в приложении <span>→</span></a>
+        </div>
+        <div class="region-demo reveal" data-delay="1">
+          <div class="region-demo-head">
+            <span class="region-demo-label">ДЕМОНСТРАЦИЯ</span>
+            <div class="region-tabs" role="group" aria-label="Режим WARP">
+              <button type="button" data-region-mode="direct" class="is-active">Direct</button>
+              <button type="button" data-region-mode="cfon">Psiphon</button>
+            </div>
+          </div>
+          <div class="region-grid" id="regionGrid">
+            <button type="button" class="region-chip" data-region="DE" data-name="Германия" aria-pressed="false"><b>DE</b><span>Германия</span></button>
+            <button type="button" class="region-chip" data-region="NL" data-name="Нидерланды" aria-pressed="false"><b>NL</b><span>Нидерланды</span></button>
+            <button type="button" class="region-chip" data-region="FR" data-name="Франция" aria-pressed="false"><b>FR</b><span>Франция</span></button>
+            <button type="button" class="region-chip" data-region="GB" data-name="Великобритания" aria-pressed="false"><b>GB</b><span>Великобритания</span></button>
+            <button type="button" class="region-chip" data-region="PL" data-name="Польша" aria-pressed="false"><b>PL</b><span>Польша</span></button>
+            <button type="button" class="region-chip" data-region="SE" data-name="Швеция" aria-pressed="false"><b>SE</b><span>Швеция</span></button>
+            <button type="button" class="region-chip" data-region="FI" data-name="Финляндия" aria-pressed="false"><b>FI</b><span>Финляндия</span></button>
+            <button type="button" class="region-chip" data-region="TR" data-name="Турция" aria-pressed="false"><b>TR</b><span>Турция</span></button>
+            <button type="button" class="region-chip" data-region="KZ" data-name="Казахстан" aria-pressed="false"><b>KZ</b><span>Казахстан</span></button>
+            <button type="button" class="region-chip" data-region="GE" data-name="Грузия" aria-pressed="false"><b>GE</b><span>Грузия</span></button>
+            <button type="button" class="region-chip" data-region="US" data-name="США" aria-pressed="false"><b>US</b><span>США</span></button>
+            <button type="button" class="region-chip" data-region="JP" data-name="Япония" aria-pressed="false"><b>JP</b><span>Япония</span></button>
+          </div>
+          <div class="region-demo-foot">
+            <div><span class="region-demo-label">ВЫХОД</span><b id="regionValue">Авто · ближайший colo</b></div>
+            <p id="regionNote">Direct: Cloudflare выбирает узел сам. Переключите режим, чтобы увидеть выбор страны.</p>
+          </div>
+          <p class="region-demo-note">Демонстрация интерфейса. Реальное подключение и проверка LOC — в приложении.</p>
         </div>
       </section>
 
@@ -148,7 +318,7 @@
             <div class="price-head"><h3>Free</h3><span>навсегда</span></div>
             <div class="price"><b>0 ₽</b></div>
             <p class="price-note">Всё базовое. Без ограничений по времени.</p>
-            <ul><li>TG WS, Zapret, WARP</li><li>Hosts и диагностика</li><li>Ручной выбор endpoint</li><li>Экспорт конфигурации</li></ul>
+            <ul><li>TG WS, Zapret, WARP</li><li>Hosts и диагностика</li><li>Ручной выбор endpoint</li><li>Выбор региона без WARP+</li><li>Экспорт конфигурации</li></ul>
             <a class="btn btn-ghost btn-block" data-download href="#download">Скачать</a>
           </article>
           <article class="price-card reveal" data-delay="1">
@@ -166,7 +336,7 @@
             <p class="price-note">Два месяца в подарок. Ключ активируется офлайн.</p>
             <ul><li>Автовыбор WARP endpoint</li><li>Экспорт диагностики в JSON</li><li>Ранний доступ к функциям</li><li>Поддержка независимой разработки</li></ul>
             <button class="btn btn-primary btn-block" data-purchase>Купить Pro</button>
-            <small class="price-small">Оплата подключается на этом сайте. Сейчас доступен демо-ключ для проверки.</small>
+            <small class="price-small">Оплата подключается на этом сайте.</small>
           </article>
           <article class="price-card reveal" data-delay="3">
             <div class="price-head"><h3>Pro · навсегда</h3><span>один платёж</span></div>
@@ -235,6 +405,7 @@
           <details class="reveal"><summary>Underworld действительно бесплатный?</summary><p>Да. Подключение, WARP, Zapret, hosts и диагностика не ограничены по времени и не требуют аккаунта. Pro — только автоматизация WARP и экспорт диагностики.</p></details>
           <details class="reveal"><summary>Куда уходят мои данные?</summary><p>Ключи и конфиги остаются на устройстве. Аккаунт необязателен. Анонимная статистика выключена по умолчанию и включается только вручную. Подробности — в <a href="privacy.html">политике приватности</a>.</p></details>
           <details class="reveal"><summary>Почему WARP иногда не работает в РФ?</summary><p>Cloudflare WARP может быть ограничен на стороне провайдера. Приложение не подделывает успех: показывает фактический IP, colo и ошибку.</p></details>
+          <details class="reveal"><summary>Как выбрать регион WARP без WARP+?</summary><p>Включите режим Psiphon (cfon), выберите страну и нажмите «Применить и проверить». В Direct Cloudflare сам выбирает ближайший узел и страну указать нельзя, а Psiphon выпускает трафик в выбранной стране без лицензии. После подключения приложение сверяет фактический LOC и честно показывает, совпал ли регион.</p></details>
           <details class="reveal"><summary>Можно ли перенести Pro на другой компьютер?</summary><p>Да, ключ офлайн и не привязан к железу. Деактивируйте его на старом устройстве и активируйте на новом.</p></details>
           <details class="reveal"><summary>Полная анимация сильно нагружает компьютер?</summary><p>На слабых ноутбуках — может: дрейф фона и свечение расходуют GPU и батарею. Поэтому полный режим включается только после предупреждения, а «Сниженная» доступна в настройках и палитре команд. При системном «уменьшить движение» приложение уважает настройку ОС.</p></details>
           <details class="reveal"><summary>Где исходники и обновления?</summary><p>Релизы и журнал изменений публикуются в GitHub. Ссылка появится после настройки репозитория; приложение проверяет обновления компонентов отдельно.</p></details>
@@ -246,6 +417,7 @@
         <span class="eyebrow"><i></i> ГОТОВЫ НАЧАТЬ?</span>
         <h2>Ваша сеть.<br /><span class="dim">Ваши правила.</span></h2>
         <div class="hero-actions center"><a class="btn btn-primary btn-lg" data-download href="#download">Скачать Underworld</a><a class="btn btn-ghost btn-lg" href="#pro">Сравнить тарифы</a></div>
+        <div class="share-row"><button class="share-btn" type="button" id="shareSite">Поделиться <span>↗</span></button><button class="share-btn" type="button" id="copySite">Скопировать ссылку</button></div>
       </section>
     </main>
 
@@ -253,6 +425,7 @@
       <div class="footer-brand"><a class="brand" href="#top"><svg viewBox="0 0 200 220" aria-hidden="true"><path d="M40 20 L40 130 A60 60 0 0 0 160 130 L160 20 L130 20 L130 130 A30 30 0 0 1 70 130 L70 20 Z"/></svg><span><b>UNDERWORLD</b><small>NETWORK CONTROL</small></span></a><p>Спокойный контроль над соединением.<br />Сделано для Windows.</p></div>
       <div class="footer-cols">
         <div><b>Продукт</b><a href="#features">Возможности</a><a href="#pro">Тарифы</a><a href="#download">Скачать</a></div>
+        <div><b>Помощь</b><a href="#help">Если не работает</a><a href="#network">Проверка сети</a><a href="#regions">Регионы</a></div>
         <div><b>Документы</b><a href="privacy.html">Приватность</a><a href="terms.html">Условия</a><a href="#faq">FAQ</a></div>
         <div><b>Связь</b><a data-github href="#" target="_blank" rel="noreferrer">GitHub</a><a data-telegram href="#" target="_blank" rel="noreferrer">Telegram</a><a data-mail href="mailto:hello@underworld.app">hello@underworld.app</a></div>
       </div>
