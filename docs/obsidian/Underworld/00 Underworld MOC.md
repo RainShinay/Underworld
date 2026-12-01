@@ -1,6 +1,6 @@
 ---
 tags: [underworld, moc]
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # Underworld — карта проекта
@@ -18,6 +18,7 @@ updated: 2026-11-30
 - [[07 Roadmap and Backlog]] — что дальше и что не делаем.
 - [[08 Session Log]] — хронология изменений.
 - [[09 Current Handoff]] — **читать первым в новом чате**: где остановились, что проверено, следующие шаги.
+- [[10 Handoff Prompt — Brand and Key Shop]] — готовый промпт для ребрендинга и магазина ключей.
 - [[adr/0001 Electron over Rust]] — почему не переписываем всё на Rust.
 - [[adr/0002 Static site and zero-dependency API]] — почему сайт без сборки, а API без npm.
 
