@@ -47,6 +47,10 @@ export function configSnapshotsPath(): string {
   return path.join(dataDir(), 'config-snapshots.json')
 }
 
+export function diagnosticsHistoryPath(): string {
+  return path.join(dataDir(), 'diagnostics-history.json')
+}
+
 export function logDir(): string {
   return path.join(dataDir(), 'logs')
 }

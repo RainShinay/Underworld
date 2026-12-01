@@ -73,7 +73,7 @@ python -m http.server 4173
 - `assets/home.jpg` — герой, 1600×898 (JPEG q84, ~90 КБ). Исходный PNG держите вне репозитория.
 - `assets/favicon.svg` — знак. Для соцсетей добавьте `assets/og.png` 1200×630 и пропишите `og:image` + `twitter:image` в `index.html`.
 - `siteUrl` в `config.js` уже указывает на `https://underworld.app/`. Если домен другой — замените его здесь, в `sitemap.xml`, `robots.txt` и статических `canonical` на страницах.
-- В `guides/` лежат четыре SEO-инструкции и хаб: WARP без WARP+, Zapret для Discord/YouTube, Telegram WebSocket и снимки настроек. У каждой свой `canonical`, `og:url`, Article/FAQ/Breadcrumb JSON-LD и внутренние ссылки.
+- В `guides/` лежат пять SEO-инструкций и хаб: WARP без WARP+, Zapret для Discord/YouTube, Telegram WebSocket, снимки настроек и диагностика с историей проверок. У каждой свой `canonical`, `og:url`, Article/FAQ/Breadcrumb JSON-LD и внутренние ссылки.
 - `sitemap.xml` перечисляет лендинг, инструкции и юридические страницы. Перед деплоем проверьте, что все URL отвечают 200 и совпадают с каноническими.
 - `app.js` строит `canonical` от текущего пути, а не от корня; статические canonical остаются запасным вариантом без JS.
 - В `<head>` уже есть JSON-LD `SoftwareApplication` и `FAQPage`, Open Graph и Twitter Card. Меняя FAQ на странице, обновите и JSON-LD.
@@ -82,7 +82,7 @@ python -m http.server 4173
 
 - Все ссылки в `config.js` открываются и ведут на реальные файлы.
 - Нет слова «оплачено», если оплата не подключена.
-- Мобильная версия 360–430 px: меню, тарифы, FAQ и все три инструкции без горизонтального скролла.
+- Мобильная версия 360–430 px: меню, тарифы, FAQ и все пять инструкций без горизонтального скролла.
 - Все ссылки из лендинга на `guides/` открываются; JSON-LD на каждой странице парсится без ошибок.
 - `prefers-reduced-motion`: анимации отключаются.
 - Lighthouse: без блокирующих ошибок; шрифты Google — единственная внешняя зависимость.

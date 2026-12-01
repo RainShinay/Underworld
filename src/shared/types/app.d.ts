@@ -171,6 +171,16 @@ interface DiagnosticsReport {
   system: DiagResult[]
 }
 
+interface DiagnosticsHistoryMeta {
+  id: string
+  createdAt: string
+  appVersion: string
+  tookMs: number | null
+  total: number
+  counts: { ok: number; warn: number; fail: number }
+  issues: string[]
+}
+
 interface CloudAccount {
   id: string
   email: string

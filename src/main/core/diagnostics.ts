@@ -6,6 +6,7 @@ import { tgwsBinaryPath, zapretBinaryPath, warpBinaryPath } from '../utils/dirs'
 import { appLog } from '../utils/app-logger'
 import { mt } from '../utils/i18n'
 import { requirePro } from './license'
+import { addDiagnosticsHistory } from './diagnostics-history'
 
 export interface DiagResult {
   name: string
@@ -158,6 +159,7 @@ export async function exportDiagnosticsReport(report: DiagnosticsReport): Promis
 }
 
 export async function runDiagnostics(): Promise<DiagnosticsReport> {
+  const started = Date.now()
   appLog('info', 'Запуск диагностики…')
 
   const binaries = [
@@ -190,7 +192,14 @@ export async function runDiagnostics(): Promise<DiagnosticsReport> {
     localPort
   ]
 
+  const result: DiagnosticsReport = { binaries, dns, connectivity, system }
+  try {
+    await addDiagnosticsHistory(result, Date.now() - started)
+  } catch (error) {
+    // История — вспомогательная функция: сбой записи не должен скрывать отчёт.
+    appLog('warn', `Не удалось сохранить историю диагностики: ${String(error)}`)
+  }
   appLog('info', 'Диагностика завершена')
 
-  return { binaries, dns, connectivity, system }
+  return result
 }

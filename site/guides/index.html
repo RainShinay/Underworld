@@ -3,16 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Инструкции Underworld — WARP, Zapret и Telegram WS для Windows</title>
-    <meta name="description" content="Практические инструкции Underworld: выбрать страну WARP без WARP+, настроить Zapret для Discord и YouTube, поднять Telegram WebSocket-прокси на Windows." />
-    <meta name="keywords" content="Underworld инструкции, WARP без WARP+, Zapret Windows, Telegram WebSocket прокси, обход DPI, настройка сети Windows" />
+    <title>Инструкции Underworld — WARP, Zapret, Telegram WS и диагностика</title>
+    <meta name="description" content="Практические инструкции Underworld: выбрать страну WARP без WARP+, настроить Zapret для Discord и YouTube, поднять Telegram WebSocket-прокси и разобрать диагностику на Windows." />
+    <meta name="keywords" content="Underworld инструкции, WARP без WARP+, Zapret Windows, Telegram WebSocket прокси, диагностика сети, история проверок, обход DPI, настройка сети Windows" />
     <meta name="robots" content="index, follow, max-image-preview:large" />
     <meta name="theme-color" content="#050607" />
     <meta property="og:site_name" content="Underworld" />
     <meta property="og:locale" content="ru_RU" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Инструкции Underworld — WARP, Zapret и Telegram WS" />
-    <meta property="og:description" content="Пошаговые руководства без обещаний магии: что работает, что зависит от сети и как всё откатить." />
+    <meta property="og:title" content="Инструкции Underworld — WARP, Zapret, Telegram WS и диагностика" />
+    <meta property="og:description" content="Пошаговые руководства без обещаний магии: WARP, Zapret, Telegram WS, снимки настроек и диагностика." />
     <meta property="og:url" content="https://underworld.app/guides/" />
     <link rel="canonical" href="https://underworld.app/guides/" />
     <meta property="og:image" content="../assets/home.jpg" />
@@ -21,7 +21,7 @@
     <meta property="og:image:alt" content="Интерфейс Underworld" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Инструкции Underworld" />
-    <meta name="twitter:description" content="WARP без WARP+, Zapret для Discord и YouTube, Telegram WebSocket-прокси — пошагово." />
+    <meta name="twitter:description" content="WARP без WARP+, Zapret для Discord и YouTube, Telegram WebSocket-прокси и диагностика — пошагово." />
     <meta name="twitter:image" content="../assets/home.jpg" />
     <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -35,7 +35,7 @@
     {
       "@type": "CollectionPage",
       "name": "Инструкции Underworld",
-      "description": "Практические руководства по WARP, Zapret и Telegram WebSocket-прокси для Windows.",
+      "description": "Практические руководства по WARP, Zapret, Telegram WebSocket-прокси и диагностике для Windows.",
       "url": "https://underworld.app/guides/",
       "inLanguage": "ru-RU",
       "isPartOf": {
@@ -87,6 +87,12 @@
           "position": 4,
           "name": "Снимки настроек и безопасный откат",
           "url": "https://underworld.app/guides/snapshots.html"
+        },
+        {
+          "@type": "ListItem",
+          "position": 5,
+          "name": "Диагностика и история проверок",
+          "url": "https://underworld.app/guides/diagnostics.html"
         }
       ]
     }
@@ -123,7 +129,7 @@
         <header class="guide-index-hero guide-hero">
           <span class="guide-kicker"><i></i> БАЗА ЗНАНИЙ</span>
           <h1>Настройка сети <em>без догадок.</em></h1>
-          <p class="guide-lead">Четыре практических руководства: выбрать регион WARP бесплатно, обойти DPI для Discord и YouTube, поднять локальный Telegram-прокси и сохранить настройки перед экспериментами. С ограничениями и способом всё откатить.</p>
+          <p class="guide-lead">Пять практических руководств: выбрать регион WARP бесплатно, обойти DPI для Discord и YouTube, поднять локальный Telegram-прокси, сохранить настройки перед экспериментами и разобрать отчёт диагностики. С ограничениями и способом всё откатить.</p>
           <div class="guide-meta"><span>Обновлено 1 декабря 2026</span><span>Windows 10/11</span><span>Без регистрации</span></div>
         </header>
 
@@ -152,8 +158,14 @@
             <p>Где найти точки восстановления, что именно сохраняется и почему после отката нужен перезапуск.</p>
             <span class="more">ЧИТАТЬ 5 МИНУТ →</span>
           </a>
-          <a class="guide-card" href="../index.html#help">
+          <a class="guide-card" href="diagnostics.html">
             <span class="num">05 / ДИАГНОСТИКА</span>
+            <h2>Отчёт и история проверок</h2>
+            <p>Что означают статусы DNS, прав и портов, как открыть прошлый прогон и очистить локальную историю.</p>
+            <span class="more">ЧИТАТЬ 6 МИНУТ →</span>
+          </a>
+          <a class="guide-card" href="../index.html#help">
+            <span class="num">06 / ПОМОЩЬ</span>
             <h2>Что делать, если ничего не работает</h2>
             <p>Быстрый разбор по симптомам: нет интернета, не подключается WARP, не открывается Discord, не идёт Telegram.</p>
             <span class="more">К ПОДБОРУ РЕШЕНИЯ →</span>
@@ -173,7 +185,7 @@
       <div class="footer-brand"><a class="brand" href="../index.html"><svg viewBox="0 0 200 220" aria-hidden="true"><path d="M40 20 L40 130 A60 60 0 0 0 160 130 L160 20 L130 20 L130 130 A30 30 0 0 1 70 130 L70 20 Z"/></svg><span><b>UNDERWORLD</b><small>NETWORK CONTROL</small></span></a><p>Спокойный контроль над соединением.<br />Сделано для Windows.</p></div>
       <div class="footer-cols">
         <div><b>Продукт</b><a href="../index.html#features">Возможности</a><a href="../index.html#pro">Тарифы</a><a href="../index.html#download">Скачать</a></div>
-        <div><b>Инструкции</b><a href="snapshots.html">Снимки настроек</a><a href="warp-region.html">Регион WARP</a><a href="zapret-windows.html">Zapret</a><a href="telegram-ws.html">Telegram WS</a></div>
+        <div><b>Инструкции</b><a href="diagnostics.html">Диагностика</a><a href="snapshots.html">Снимки настроек</a><a href="warp-region.html">Регион WARP</a><a href="zapret-windows.html">Zapret</a><a href="telegram-ws.html">Telegram WS</a></div>
         <div><b>Документы</b><a href="../privacy.html">Приватность</a><a href="../terms.html">Условия</a><a href="../index.html#faq">FAQ</a></div>
         <div><b>Связь</b><a data-github href="#" target="_blank" rel="noreferrer">GitHub</a><a data-telegram href="#" target="_blank" rel="noreferrer">Telegram</a><a data-mail href="mailto:hello@underworld.app">hello@underworld.app</a></div>
       </div>

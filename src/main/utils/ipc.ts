@@ -48,6 +48,11 @@ import {
 } from '../core/warp-updater'
 import { activateLicense, deactivateLicense, getLicenseStatus } from '../core/license'
 import { getBinaryStatus, runDiagnostics, exportDiagnosticsReport } from '../core/diagnostics'
+import {
+  listDiagnosticsHistory,
+  getDiagnosticsHistoryReport,
+  clearDiagnosticsHistory
+} from '../core/diagnostics-history'
 import { checkPort, traceRoute, dnsLookup, getExitInfo, listInterfaces, speedTest } from '../core/net-tools'
 import { exportConfig, importConfig, exportLogs } from '../core/export-import'
 import {
@@ -264,6 +269,9 @@ export function registerIpcMainHandlers(): void {
   // ---- Diagnostics ---------------------------------------------------------------
   ipcMain.handle('diagnostics:run', h(() => runDiagnostics()))
   ipcMain.handle('diagnostics:export', h((report) => exportDiagnosticsReport(report as DiagnosticsReport)))
+  ipcMain.handle('diagnostics:history', h(() => listDiagnosticsHistory()))
+  ipcMain.handle('diagnostics:historyGet', h((id) => getDiagnosticsHistoryReport(String(id ?? ''))))
+  ipcMain.handle('diagnostics:historyClear', h(() => clearDiagnosticsHistory()))
   // ---- Network tools (бесплатные, без Pro) ---------------------------------------
   ipcMain.handle('net:checkPort', h((host, port) => checkPort(String(host ?? ''), Number(port))))
   ipcMain.handle('net:trace', h((host) => traceRoute(String(host ?? ''))))

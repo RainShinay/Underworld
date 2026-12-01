@@ -181,6 +181,10 @@ export const subsDeleteTemplate = (id: string): Promise<boolean> =>
 export const runDiagnostics = (): Promise<DiagnosticsReport> => invoke('diagnostics:run')
 /** Pro: сохранить отчёт в JSON через диалог. */
 export const exportDiagnostics = (report: DiagnosticsReport): Promise<string | null> => invoke('diagnostics:export', report)
+/** Локальная история: только метаданные, сами отчёты — по запросу. */
+export const diagnosticsHistory = (): Promise<DiagnosticsHistoryMeta[]> => invoke('diagnostics:history')
+export const diagnosticsHistoryGet = (id: string): Promise<DiagnosticsReport | null> => invoke('diagnostics:historyGet', id)
+export const diagnosticsHistoryClear = (): Promise<number> => invoke('diagnostics:historyClear')
 
 // ---- Network tools (бесплатно)
 export interface PortCheckResult { ok: boolean; host: string; port: number; ip?: string; latencyMs?: number; error?: string }
