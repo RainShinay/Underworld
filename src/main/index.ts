@@ -208,6 +208,9 @@ export async function createWindow(appConfig?: AppConfig): Promise<void> {
   bindAdaptiveZoom(mainWindow, config.uiScale ?? 1)
 
   mainWindow.on('ready-to-show', () => {
+    // Приложение — основной рабочий экран: на больших мониторах не оставляем
+    // вокруг интерфейса чёрные поля рабочего стола.
+    if (!mainWindow?.isMaximized()) mainWindow?.maximize()
     mainWindow?.show()
     mainWindow?.focus()
   })
