@@ -4,9 +4,9 @@
  */
 window.UNDERWORLD_SITE = {
   version: "1.0.0",
-  // Публичный адрес сайта (https://домен/). Пока пусто — canonical и og:url не добавляются.
-  siteUrl: "",
-  size: "~110 МБ",
+  // Публичный адрес сайта. Если домен другой — замените здесь и в sitemap.xml.
+  siteUrl: "https://underworld.app/",
+  size: "~87 МБ",
   // Прямые ссылки на файлы релиза (GitHub Releases или ваш CDN).
   downloadUrl: "",
   portableUrl: "",

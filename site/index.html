@@ -9,7 +9,8 @@
     <meta name="robots" content="index, follow, max-image-preview:large" />
     <meta property="og:site_name" content="Underworld" />
     <meta property="og:locale" content="ru_RU" />
-    <meta property="og:url" content="" />
+    <meta property="og:url" content="https://underworld.app/" />
+    <link rel="canonical" href="https://underworld.app/" />
     <meta name="theme-color" content="#050607" />
     <meta property="og:title" content="Underworld — WARP, Zapret и Telegram WS для Windows" />
     <meta property="og:description" content="Выбор региона WARP без WARP+, Zapret, Telegram WS и живая диагностика. Бесплатная база, честный Pro и никакой слежки по умолчанию." />
@@ -93,6 +94,7 @@
       <nav class="nav-links" id="navLinks">
         <a href="#features">Возможности</a>
         <a href="#network">Проверка сети</a>
+        <a href="#guides">Инструкции</a>
         <a href="#regions">Регионы</a>
         <a href="#help">Помощь</a>
         <a href="#pro">Pro</a>
@@ -119,7 +121,7 @@
             <a class="btn btn-ghost btn-lg" href="#pro">Что даёт Pro <span class="arr">↗</span></a>
           </div>
           <div class="hero-meta">
-            <span id="versionLabel">v1.0.0</span><span>·</span><span>64-bit</span><span>·</span><span id="sizeLabel">~110 МБ</span>
+            <span id="versionLabel">v1.0.0</span><span>·</span><span>64-bit</span><span>·</span><span id="sizeLabel">~87 МБ</span>
             <span class="hero-meta-note" id="buildNote">сборка готовится к релизу</span>
           </div>
         </div>
@@ -347,6 +349,19 @@
             <small class="price-small">Лимитированная цена до запуска оплаты.</small>
           </article>
         </div>
+        <div class="pro-roadmap reveal">
+          <div class="pro-roadmap-head">
+            <span class="eyebrow"><i></i> В РАЗРАБОТКЕ</span>
+            <h3>Что дальше в Pro</h3>
+            <p>План, а не обещание даты. Эти функции появятся после текущих двух и не входят в сегодняшнюю цену.</p>
+          </div>
+          <ul>
+            <li><b>Точки восстановления</b><span>Снимок конфигурации перед массовыми действиями и откат в один клик.</span></li>
+            <li><b>Профили сценариев</b><span>«Дом», «Работа», «Поездка»: сервисы, WARP, Zapret и hosts одним переключением.</span></li>
+            <li><b>История диагностики</b><span>Сравнение RTT, colo и DNS до и после смены стратегии.</span></li>
+          </ul>
+          <p class="pro-roadmap-foot">Сейчас Pro — это автовыбор WARP endpoint и экспорт диагностики в JSON. Базовые функции остаются бесплатными.</p>
+        </div>
         <div class="team-strip reveal">
           <div>
             <span class="eyebrow"><i></i> TEAM</span>
@@ -399,6 +414,38 @@
         </div>
       </section>
 
+      <section class="section guides" id="guides">
+        <div class="section-head reveal">
+          <span class="eyebrow"><i></i> ИНСТРУКЦИИ</span>
+          <h2>Разобраться<br /><span class="dim">за пять минут.</span></h2>
+          <p>Без «просто нажмите кнопку»: что делает функция, от чего зависит результат и как всё вернуть назад.</p>
+        </div>
+        <div class="learn-grid">
+          <a class="learn-card reveal" href="guides/warp-region.html">
+            <span class="learn-num">01 / WARP</span>
+            <h3>Страна WARP без WARP+</h3>
+            <p>Чем Direct отличается от Psiphon, как выбрать регион и проверить фактический выход.</p>
+            <span class="learn-more">Читать →</span>
+          </a>
+          <a class="learn-card reveal" data-delay="1" href="guides/zapret-windows.html">
+            <span class="learn-num">02 / ZAPRET</span>
+            <h3>Discord и YouTube без DPI</h3>
+            <p>Профили, автоподбор стратегии и безопасный откат, если интернет пропал.</p>
+            <span class="learn-more">Читать →</span>
+          </a>
+          <a class="learn-card reveal" data-delay="2" href="guides/telegram-ws.html">
+            <span class="learn-num">03 / TELEGRAM</span>
+            <h3>Telegram через WebSocket</h3>
+            <p>Локальный прокси для нестабильного соединения: запуск, ссылка и ограничения.</p>
+            <span class="learn-more">Читать →</span>
+          </a>
+        </div>
+        <div class="learn-foot reveal">
+          <a class="text-link" href="guides/">Все инструкции <span>→</span></a>
+          <span>Windows 10/11 · без регистрации</span>
+        </div>
+      </section>
+
       <section class="section faq" id="faq">
         <div class="section-head reveal"><span class="eyebrow"><i></i> FAQ</span><h2>Коротко о важном.</h2></div>
         <div class="faq-list">
@@ -425,7 +472,7 @@
       <div class="footer-brand"><a class="brand" href="#top"><svg viewBox="0 0 200 220" aria-hidden="true"><path d="M40 20 L40 130 A60 60 0 0 0 160 130 L160 20 L130 20 L130 130 A30 30 0 0 1 70 130 L70 20 Z"/></svg><span><b>UNDERWORLD</b><small>NETWORK CONTROL</small></span></a><p>Спокойный контроль над соединением.<br />Сделано для Windows.</p></div>
       <div class="footer-cols">
         <div><b>Продукт</b><a href="#features">Возможности</a><a href="#pro">Тарифы</a><a href="#download">Скачать</a></div>
-        <div><b>Помощь</b><a href="#help">Если не работает</a><a href="#network">Проверка сети</a><a href="#regions">Регионы</a></div>
+        <div><b>Помощь</b><a href="#help">Если не работает</a><a href="#guides">Инструкции</a><a href="#network">Проверка сети</a><a href="#regions">Регионы</a></div>
         <div><b>Документы</b><a href="privacy.html">Приватность</a><a href="terms.html">Условия</a><a href="#faq">FAQ</a></div>
         <div><b>Связь</b><a data-github href="#" target="_blank" rel="noreferrer">GitHub</a><a data-telegram href="#" target="_blank" rel="noreferrer">Telegram</a><a data-mail href="mailto:hello@underworld.app">hello@underworld.app</a></div>
       </div>

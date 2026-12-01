@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Telegram WebSocket-прокси на Windows — инструкция Underworld</title>
+    <meta name="description" content="Как запустить локальный MTProto WebSocket-прокси для Telegram на Windows, добавить ссылку в Telegram Desktop, проверить соединение и не открыть порт наружу." />
+    <meta name="keywords" content="Telegram прокси Windows, Telegram WebSocket прокси, Telegram не подключается, MTProto прокси, TG WS, Underworld" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta name="theme-color" content="#050607" />
+    <meta property="og:site_name" content="Underworld" />
+    <meta property="og:locale" content="ru_RU" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="Telegram WebSocket-прокси на Windows — инструкция Underworld" />
+    <meta property="og:description" content="Как запустить локальный MTProto WebSocket-прокси для Telegram на Windows, добавить ссылку в Telegram Desktop, проверить соединение и не открыть порт наружу." />
+    <meta property="og:url" content="https://underworld.app/guides/telegram-ws.html" />
+    <link rel="canonical" href="https://underworld.app/guides/telegram-ws.html" />
+    <meta property="og:image" content="../assets/home.jpg" />
+    <meta property="og:image:width" content="1600" />
+    <meta property="og:image:height" content="898" />
+    <meta property="og:image:alt" content="Интерфейс Underworld" />
+    <meta property="article:published_time" content="2026-11-30" />
+    <meta property="article:modified_time" content="2026-11-30" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Telegram WebSocket-прокси на Windows — инструкция Underworld" />
+    <meta name="twitter:description" content="Как запустить локальный MTProto WebSocket-прокси для Telegram на Windows, добавить ссылку в Telegram Desktop, проверить соединение и не открыть порт наружу." />
+    <meta name="twitter:image" content="../assets/home.jpg" />
+    <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="../styles.css" />
+    <link rel="stylesheet" href="guide.css" />
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Underworld",
+          "item": "https://underworld.app/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Инструкции",
+          "item": "https://underworld.app/guides/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Telegram WebSocket-прокси на Windows",
+          "item": "https://underworld.app/guides/telegram-ws.html"
+        }
+      ]
+    },
+    {
+      "@type": "Article",
+      "headline": "Telegram WebSocket-прокси на Windows",
+      "description": "Как запустить локальный MTProto WebSocket-прокси для Telegram на Windows, добавить ссылку в Telegram Desktop, проверить соединение и не открыть порт наружу.",
+      "datePublished": "2026-11-30",
+      "dateModified": "2026-11-30",
+      "inLanguage": "ru-RU",
+      "author": {
+        "@type": "Organization",
+        "name": "Underworld"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "Underworld",
+        "url": "https://underworld.app/"
+      },
+      "mainEntityOfPage": {
+        "@type": "WebPage",
+        "@id": "https://underworld.app/guides/telegram-ws.html"
+      }
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Нужен ли аккаунт Underworld?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Нет. TG WS работает локально и не требует входа. Аккаунт нужен только для облачных функций, которых нет в бесплатной базовой настройке."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Прокси видит мои сообщения?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Прокси передаёт зашифрованный MTProto-трафик. Секретные чаты остаются end-to-end шифрованными. Но любой локальный прокси — это дополнительный компонент, которому вы доверяете; используйте официальную сборку приложения."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Можно ли пользоваться на телефоне?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Прокси слушает локальный адрес компьютера. Телефон в той же сети сможет подключиться, только если разрешить внешний host и открыть порт; по умолчанию этого делать не нужно и небезопасно."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Почему не работают звонки?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Голосовые звонки используют другую схему соединения и могут не проходить через WebSocket-прокси. Это ограничение протокола, а не ошибка запуска."
+          }
+        }
+      ]
+    }
+  ]
+}
+    </script>
+  </head>
+  <body>
+    <div class="grain" aria-hidden="true"></div>
+    <header class="nav" id="top">
+      <a class="brand" href="../index.html" aria-label="Underworld — на главную">
+        <svg viewBox="0 0 200 220" aria-hidden="true"><path d="M40 20 L40 130 A60 60 0 0 0 160 130 L160 20 L130 20 L130 130 A30 30 0 0 1 70 130 L70 20 Z"/></svg>
+        <span><b>UNDERWORLD</b><small>NETWORK CONTROL</small></span>
+      </a>
+      <nav class="nav-links" id="navLinks">
+        <a href="../index.html#features">Возможности</a>
+        <a href="../index.html#network">Проверка сети</a>
+        <a href="./">Инструкции</a>
+        <a href="../index.html#pro">Pro</a>
+        <a href="../index.html#download">Скачать</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-sm btn-ghost nav-github" data-github href="#" rel="noreferrer" target="_blank">GitHub</a>
+        <a class="btn btn-sm btn-primary" data-download href="../index.html#download">Скачать</a>
+        <button class="nav-toggle" id="navToggle" aria-label="Меню" aria-expanded="false"><span></span><span></span></button>
+      </div>
+    </header>
+    <main class="guide-page">
+      <div class="guide-wrap">
+        <nav class="breadcrumbs" aria-label="Хлебные крошки">
+          <a href="../index.html">Underworld</a><span aria-hidden="true">/</span><a href="./">Инструкции</a><span aria-hidden="true">/</span><span aria-current="page">Telegram WS</span>
+        </nav>
+        <header class="guide-hero">
+          <span class="guide-kicker"><i></i> TELEGRAM · WEBSOCKET</span>
+          <h1>Telegram WebSocket-прокси <em>на Windows</em></h1>
+          <p class="guide-lead">Локальный мост для Telegram Desktop, когда прямое соединение нестабильно. Запуск, ссылка для Telegram, проверка и честные ограничения.</p>
+          <div class="guide-meta"><span>Обновлено 30 ноября 2026</span><span>6 минут чтения</span><span>Windows 10/11</span></div>
+        </header>
+        <div class="guide-layout">
+          <article class="guide-body">
+<p>Telegram Desktop иногда не может установить прямое соединение с дата-центром: сеть режет TCP, замедляет TLS или нестабильно держит длинные соединения. WebSocket-прокси поднимает локальный мост, через который Telegram уходит по обычному HTTPS-порту. Underworld запускает такой прокси на вашем компьютере и выдаёт готовую ссылку для Telegram.</p>
+<div class="callout"><b>Коротко</b><p>Запустите TG WS → скопируйте ссылку → Telegram → «Продвинутые настройки» → «Тип подключения» → «Добавить прокси» → вставьте ссылку. Прокси работает локально и не требует аккаунта Underworld.</p></div>
+<h2 id="when">Когда это нужно</h2>
+<ul>
+<li>Telegram открывается, но сообщения долго не отправляются, а медиа не загружается.</li>
+<li>Прямое подключение постоянно переподключается в мобильной или общественной сети.</li>
+<li>Провайдер ограничивает TCP-соединения к Telegram, но пропускает WebSocket/HTTPS.</li>
+<li>Нужен локальный прокси без установки стороннего VPN.</li>
+</ul>
+<p>Если Telegram не открывается совсем, сначала проверьте, работает ли интернет и не блокирует ли сеть домен Telegram. Прокси помогает не во всех сетях: он не обходит блокировку по IP и не заменяет VPN.</p>
+<h2 id="how">Как это устроено</h2>
+<p>Прокси слушает локальный адрес <code>127.0.0.1:1443</code>. Telegram подключается к нему как к MTProto-прокси, а Underworld передаёт трафик через WebSocket к Telegram. Для внешнего наблюдателя это выглядит как HTTPS-соединение к прокси-серверу, а не как прямой MTProto.</p>
+<p>Прокси не расшифровывает переписку и не получает ваш аккаунт. Секрет в ссылке — это ключ доступа к локальному прокси; не публикуйте ссылку и не открывайте порт в интернет.</p>
+<h2 id="steps">Подключение шаг за шагом</h2>
+<ol class="steps">
+<li><b>Установите компонент</b><p>Откройте страницу TG WS. Если бинарник не установлен, нажмите установку и дождитесь завершения. Приложение проверит доступную версию.</p></li>
+<li><b>Запустите прокси</b><p>Нажмите «Запустить». Статус должен стать «Работает». Если порт 1443 занят другой программой, остановите её и запустите прокси снова.</p></li>
+<li><b>Скопируйте ссылку</b><p>Нажмите «Скопировать ссылку». Это <code>tg://proxy?...</code> с адресом, портом и секретом. Ссылка одноразовая только в том смысле, что её можно пересоздать; сам прокси работает, пока запущен.</p></li>
+<li><b>Добавьте прокси в Telegram</b><p>В Telegram Desktop: «Настройки» → «Продвинутые настройки» → «Тип подключения» → «Добавить прокси». Вставьте ссылку. Если Telegram предлагает открыть ссылку автоматически — разрешите.</p></li>
+<li><b>Проверьте соединение</b><p>Отправьте сообщение, загрузите фото, подождите пару минут. В списке прокси должен быть активен добавленный узел. Если сообщения не идут, вернитесь к прямому подключению и проверьте статус TG WS.</p></li>
+</ol>
+<div class="callout warn"><b>Ссылка не открывается?</b><p>Скопируйте её вручную в поле Telegram, а не в браузер. Убедитесь, что TG WS запущен и порт в ссылке — 1443. Если порт был занят и прокси перезапускался, скопируйте ссылку заново.</p></div>
+<h2 id="security">Безопасность и ограничения</h2>
+<ul>
+<li>Прокси локальный: снаружи порт <code>127.0.0.1</code> недоступен. Не меняйте host на <code>0.0.0.0</code> без понимания последствий.</li>
+<li>Секрет-строка даёт доступ к прокси. Не отправляйте её в чаты и не публикуйте.</li>
+<li>Прокси не делает вас анонимным и не меняет страну. Для смены выхода используйте WARP.</li>
+<li>Скорость зависит от WebSocket-маршрута и загрузки серверов Telegram. Голосовые звонки могут не поддерживаться — проверяйте на своей версии Telegram.</li>
+</ul>
+<h2 id="faq">Частые вопросы</h2>
+<h3>Нужен ли аккаунт Underworld?</h3>
+<p>Нет. TG WS работает локально и не требует входа. Аккаунт нужен только для облачных функций, которых нет в бесплатной базовой настройке.</p>
+<h3>Прокси видит мои сообщения?</h3>
+<p>Прокси передаёт зашифрованный MTProto-трафик. Секретные чаты остаются end-to-end шифрованными. Но любой локальный прокси — это дополнительный компонент, которому вы доверяете; используйте официальную сборку приложения.</p>
+<h3>Можно ли пользоваться на телефоне?</h3>
+<p>Прокси слушает локальный адрес компьютера. Телефон в той же сети сможет подключиться, только если разрешить внешний host и открыть порт; по умолчанию этого делать не нужно и небезопасно.</p>
+<h3>Почему не работают звонки?</h3>
+<p>Голосовые звонки используют другую схему соединения и могут не проходить через WebSocket-прокси. Это ограничение протокола, а не ошибка запуска.</p>
+            <div class="guide-cta"><div><h2>Поднять прокси за минуту</h2><p>Компонент, запуск и готовая ссылка — в одном окне Underworld.</p></div><a class="btn btn-primary" data-download href="../index.html#download">Скачать для Windows</a></div>
+            <section class="related" aria-labelledby="related-title">
+              <h2 id="related-title">Читать дальше</h2>
+              <div class="related-grid">
+                <a class="related-card" href="warp-region.html"><b>Выбрать страну WARP</b><span>Бесплатный выбор региона через Psiphon и проверка выхода.</span></a>
+                <a class="related-card" href="zapret-windows.html"><b>Zapret для Discord и YouTube</b><span>Обход DPI, профили и безопасный откат.</span></a>
+              </div>
+            </section>
+          </article>
+          <aside class="toc" aria-label="Содержание">
+            <b>СОДЕРЖАНИЕ</b>
+            <a href="#when">Когда нужно</a>
+            <a href="#how">Как устроено</a>
+            <a href="#steps">Подключение</a>
+            <a href="#security">Безопасность</a>
+            <a href="#faq">Частые вопросы</a>
+          </aside>
+        </div>
+      </div>
+    </main>
+    <footer class="footer guide-footer">
+      <div class="footer-brand"><a class="brand" href="../index.html"><svg viewBox="0 0 200 220" aria-hidden="true"><path d="M40 20 L40 130 A60 60 0 0 0 160 130 L160 20 L130 20 L130 130 A30 30 0 0 1 70 130 L70 20 Z"/></svg><span><b>UNDERWORLD</b><small>NETWORK CONTROL</small></span></a><p>Спокойный контроль над соединением.<br />Сделано для Windows.</p></div>
+      <div class="footer-cols">
+        <div><b>Продукт</b><a href="../index.html#features">Возможности</a><a href="../index.html#pro">Тарифы</a><a href="../index.html#download">Скачать</a></div>
+        <div><b>Инструкции</b><a href="warp-region.html">Регион WARP</a><a href="zapret-windows.html">Zapret</a><a href="telegram-ws.html">Telegram WS</a></div>
+        <div><b>Документы</b><a href="../privacy.html">Приватность</a><a href="../terms.html">Условия</a><a href="../index.html#faq">FAQ</a></div>
+        <div><b>Связь</b><a data-github href="#" target="_blank" rel="noreferrer">GitHub</a><a data-telegram href="#" target="_blank" rel="noreferrer">Telegram</a><a data-mail href="mailto:hello@underworld.app">hello@underworld.app</a></div>
+      </div>
+      <div class="footer-bottom"><span>© <span id="year"></span> Underworld</span><span>Сделано с уважением к вашему трафику.</span></div>
+    </footer>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="../config.js"></script>
+    <script src="../app.js"></script>
+  </body>
+</html>

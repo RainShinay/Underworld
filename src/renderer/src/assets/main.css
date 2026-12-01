@@ -1493,6 +1493,50 @@ h3 {
   cursor: pointer;
   transition: 0.2s;
 }
+.dashboard-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dashboard-bulk {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 35px;
+  padding: 9px 13px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: 0.2s;
+  white-space: nowrap;
+}
+.dashboard-bulk.is-primary {
+  color: #0b1008;
+  background: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.dashboard-bulk.is-primary:hover {
+  background: color-mix(in srgb, var(--accent) 86%, white);
+}
+.dashboard-bulk.is-stop {
+  color: var(--text-1);
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+  border-color: color-mix(in srgb, var(--warning) 35%, transparent);
+}
+.dashboard-bulk.is-stop:hover {
+  background: color-mix(in srgb, var(--warning) 18%, transparent);
+}
+.dashboard-bulk:disabled,
+.dashboard-refresh:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
 .dashboard-refresh:hover,
 .service-more:hover {
   color: var(--text-1);
@@ -5512,6 +5556,7 @@ html[data-density="tiny"] .section-count,
 html[data-density="tiny"] .diag-hint {
   display: none;
 }
+html[data-density="tiny"] .dashboard-bulk,
 html[data-density="tiny"] .dashboard-refresh,
 html[data-density="tiny"] .page-head-side > button {
   width: 34px;
@@ -5523,6 +5568,7 @@ html[data-density="tiny"] .page-head-side > button {
   font-size: 0;
   letter-spacing: 0;
 }
+html[data-density="tiny"] .dashboard-bulk svg,
 html[data-density="tiny"] .dashboard-refresh svg,
 html[data-density="tiny"] .page-head-side > button svg {
   width: 15px;

@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Globe2,
   Link2,
+  Loader2,
   MessageCircle,
   Play,
   RefreshCw,
@@ -31,6 +32,9 @@ import {
   zapretRestart,
   warpRestart,
   tgwsGetLink,
+  tgwsStatus,
+  zapretStatus,
+  warpStatus,
   binariesStatus,
   type BinaryStatus,
 } from "@renderer/utils/ipc";
@@ -135,6 +139,9 @@ const Home: React.FC = () => {
   const tgws = useTgwsStore((s) => s.status);
   const zapret = useZapretStore((s) => s.status);
   const warp = useWarpStore((s) => s.status);
+  const setTgws = useTgwsStore((s) => s.setStatus);
+  const setZapret = useZapretStore((s) => s.setStatus);
+  const setWarp = useWarpStore((s) => s.setStatus);
   const [menu, setMenu] = useState<{
     x: number;
     y: number;
@@ -142,11 +149,86 @@ const Home: React.FC = () => {
   } | null>(null);
   // Наличие бинарников: без них «Ядро готово» — обещание, которое не сдержится.
   const [bins, setBins] = useState<BinaryStatus[] | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
   useEffect(() => {
     binariesStatus()
       .then(setBins)
       .catch(() => setBins(null));
   }, []);
+
+  // «Обновить» перечитывает статусы через IPC, а не перезагружает всё окно:
+  // так не сбрасываются скролл, открытые меню и анимации.
+  const handleRefresh = async (): Promise<void> => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      const [tgwsResult, zapretResult, warpResult, binsResult] =
+        await Promise.allSettled([
+          tgwsStatus(),
+          zapretStatus(),
+          warpStatus(),
+          binariesStatus(),
+        ]);
+      if (tgwsResult.status === "fulfilled") setTgws(tgwsResult.value);
+      if (zapretResult.status === "fulfilled") setZapret(zapretResult.value);
+      if (warpResult.status === "fulfilled") setWarp(warpResult.value);
+      if (binsResult.status === "fulfilled") setBins(binsResult.value);
+      if (
+        tgwsResult.status === "rejected" ||
+        zapretResult.status === "rejected" ||
+        warpResult.status === "rejected"
+      ) {
+        toast.error(t("home.refreshFailed"));
+      } else {
+        toast.success(t("home.refreshed"));
+      }
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  // Одна кнопка вместо трёх: запускает недостающие сервисы, а когда работают
+  // все — останавливает стек. Это те же операции, что в меню трея.
+  const handleBulk = async (): Promise<void> => {
+    if (busy || bulkBusy) return;
+    setBulkBusy(true);
+    try {
+      const allRunning = activeCount === services.length;
+      const targets = allRunning
+        ? [
+            { name: "TG WS", run: tgwsStop },
+            { name: "Zapret", run: zapretStop },
+            { name: "WARP", run: warpStop },
+          ]
+        : services
+            .filter((service) => service.state !== "running")
+            .map((service) => ({
+              name: service.name,
+              run:
+                service.key === "tgws"
+                  ? tgwsStart
+                  : service.key === "zapret"
+                    ? zapretStart
+                    : warpStart,
+            }));
+      const results = await Promise.allSettled(
+        targets.map((target) => target.run()),
+      );
+      const failed = results
+        .map((result, index) =>
+          result.status === "rejected" ? targets[index].name : null,
+        )
+        .filter((name): name is string => name !== null);
+      if (failed.length > 0) {
+        toast.error(t("home.bulkFailed", { names: failed.join(", ") }));
+      } else {
+        toast.success(t("home.bulkDone", { n: targets.length }));
+      }
+    } finally {
+      setBulkBusy(false);
+    }
+  };
 
   // Правый клик по карточке: быстрые действия без перехода на страницу сервиса.
   const copyTgwsLink = async (): Promise<void> => {
@@ -295,13 +377,46 @@ const Home: React.FC = () => {
           <h1>{greeting}</h1>
           <p>{t("home.subtitle")}</p>
         </div>
-        <button
-          className="dashboard-refresh"
-          onClick={() => window.location.reload()}
-          title={t("common.refresh")}
-        >
-          <RefreshCw size={15} /> {t("common.refresh")}
-        </button>
+        <div className="dashboard-actions">
+          <button
+            className={`dashboard-bulk ${activeCount === services.length ? "is-stop" : "is-primary"}`}
+            onClick={() => void handleBulk()}
+            disabled={busy || bulkBusy || refreshing}
+            title={
+              activeCount === services.length
+                ? t("home.stopAll")
+                : activeCount > 0
+                  ? t("home.startRest")
+                  : t("home.startAll")
+            }
+          >
+            {bulkBusy ? (
+              <Loader2 className="animate-spin" size={15} />
+            ) : activeCount === services.length ? (
+              <Square size={14} />
+            ) : (
+              <Play size={14} />
+            )}
+            {activeCount === services.length
+              ? t("home.stopAll")
+              : activeCount > 0
+                ? t("home.startRest")
+                : t("home.startAll")}
+          </button>
+          <button
+            className="dashboard-refresh"
+            onClick={() => void handleRefresh()}
+            disabled={refreshing}
+            title={t("common.refresh")}
+            aria-label={t("common.refresh")}
+          >
+            <RefreshCw
+              className={refreshing ? "animate-spin" : ""}
+              size={15}
+            />{" "}
+            {t("common.refresh")}
+          </button>
+        </div>
       </header>
       <section className={`overview-card ${hasError ? "has-error" : ""}`}>
         <div className="overview-main">

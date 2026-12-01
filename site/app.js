@@ -20,22 +20,29 @@
 
 
   // ---- Canonical и og:url из config.js ---------------------------------
+  // canonical строится от текущего пути, а не от корня: у инструкций
+  // отдельные URL, и поисковик должен видеть каждую страницу самостоятельной.
   const siteUrl = String(cfg.siteUrl || "").trim();
   if (siteUrl) {
     try {
-      const url = new URL(siteUrl);
+      const base = new URL(siteUrl);
+      const path = window.location.pathname.replace(/\/index\.html$/, "/");
+      const url = new URL(base.toString());
+      url.pathname = path;
+      url.search = "";
       url.hash = "";
-      if (!url.pathname.endsWith("/")) url.pathname += "/";
       const href = url.toString();
-      const canonical = document.createElement("link");
-      canonical.rel = "canonical";
+      let canonical = document.querySelector('link[rel="canonical"]');
+      if (!canonical) {
+        canonical = document.createElement("link");
+        canonical.rel = "canonical";
+        document.head.appendChild(canonical);
+      }
       canonical.href = href;
-      document.head.appendChild(canonical);
       const ogUrl = document.querySelector('meta[property="og:url"]');
       if (ogUrl) ogUrl.setAttribute("content", href);
-      // Соцсети требуют абсолютный URL картинки; относительный путь они не
-      // разрешают, поэтому подставляем его только при настроенном siteUrl.
-      const image = new URL("assets/home.jpg", href).toString();
+      // Картинка всегда лежит в корне site/, а не рядом с вложенной страницей.
+      const image = new URL("assets/home.jpg", base).toString();
       $$('meta[property="og:image"], meta[name="twitter:image"]').forEach((meta) => {
         meta.setAttribute("content", image);
       });
