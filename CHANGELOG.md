@@ -26,6 +26,12 @@
 - Сайт: пятая инструкция — «Диагностика и история проверок» с разбором статусов, локального хранения и очистки; хаб, лендинг, FAQ и футеры обновлены, `sitemap.xml` вырос до 9 URL.
 - Упаковка: `app.asar` уменьшен с 157,3 МБ до 5,28 МБ (5 284 143 байт), NSIS-установщик — 87 099 970 байт, портативный 7z — 79 228 489 байт. Рендер-зависимости (`framer-motion`, `lucide-react`, `sonner`, `zustand`, `clsx`) перенесены в devDependencies, из архива исключены `shots`, `screenshots`, `docs`, `site`, `dist`, `server`, `deploy`, `.github`, карты и служебные каталоги. Оба артефакта собраны из одной пропатченной папки: внутри тот же `app.asar` и `Underworld.exe` с иконкой, версией 1.0.0 и описанием. Свежий `app.asar` запущен через Electron: 10 маршрутов, снимки и `tiny`-раскладка без ошибок; сам установщик не подписан и на чистой VM не установлен.
 
+### Android
+
+- Android 0.1: бесплатный WARP через WireGuard — регистрация в Cloudflare, профиль в `EncryptedSharedPreferences`, перебор endpoint'ов, полный туннель и проверка фактического выхода по `/cdn-cgi/trace` (`warp=on`, IP, colo). Статус «подтверждён» появляется только после проверки; ошибки Cloudflare/провайдера видны в интерфейсе.
+- Shizuku (опционально, без root) меняет только системную Private DNS: выключена, автоматически или Cloudflare `1.1.1.1`. UserService принимает фиксированные операции, произвольного shell нет. Без Shizuku WARP работает.
+- Сборка: debug и release, lint — 0 ошибок. Release пока unsigned, без keystore; на живом устройстве WARP и Shizuku не проверены (в окружении нет ADB/эмулятора).
+
 ## 1.0.0 — 2026-11-30
 
 ### Desktop
@@ -70,6 +76,7 @@
 - No email verification, self-service password reset, billing or admin UI.
 - Oracle Always Free deployment is documented but not yet executed; Docker/Caddy have not been validated on a live host.
 - GitHub repository/releases are not publicly reachable without authentication, so download links remain intentionally empty.
-- Installer is unsigned.
+- Installer is unsigned; Android release is also unsigned.
+- Android WARP and Shizuku were built and linted, but not run on a physical device or emulator here. Cloudflare WARP may be blocked in Russia.
 - Payment and tips links are templates until a real provider is configured.
 - Legal operator details are placeholders.

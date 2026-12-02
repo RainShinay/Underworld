@@ -20,3 +20,9 @@
 -dontwarn com.google.errorprone.annotations.CheckReturnValue
 -dontwarn com.google.errorprone.annotations.Immutable
 -dontwarn com.google.errorprone.annotations.RestrictedApi
+
+# Shizuku loads this class by name in its UserService process.
+-keep class app.underworld.mobile.shizuku.ShizukuShellService { *; }
+-keep interface app.underworld.mobile.shizuku.IShizukuShell { *; }
+-keep class rikka.shizuku.** { *; }
+-dontwarn rikka.shizuku.**

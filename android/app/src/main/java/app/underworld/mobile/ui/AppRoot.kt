@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -33,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import app.underworld.mobile.R
 import app.underworld.mobile.ui.components.BrandLockup
 import app.underworld.mobile.ui.components.MeshMark
@@ -92,6 +94,7 @@ private fun Splash() {
 
 @Composable
 private fun MainScaffold(viewModel: AppViewModel, state: AppState) {
+    val networkViewModel: NetworkViewModel = viewModel()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     BackHandler(enabled = tab != 0) { tab = 0 }
 
@@ -112,13 +115,20 @@ private fun MainScaffold(viewModel: AppViewModel, state: AppState) {
                 NavigationBarItem(
                     selected = tab == 1,
                     onClick = { tab = 1 },
-                    icon = { Icon(Icons.Outlined.Person, contentDescription = null) },
-                    label = { Text("Аккаунт") },
+                    icon = { Icon(Icons.Outlined.Public, contentDescription = null) },
+                    label = { Text("Сеть") },
                     colors = navColors()
                 )
                 NavigationBarItem(
                     selected = tab == 2,
                     onClick = { tab = 2 },
+                    icon = { Icon(Icons.Outlined.Person, contentDescription = null) },
+                    label = { Text("Аккаунт") },
+                    colors = navColors()
+                )
+                NavigationBarItem(
+                    selected = tab == 3,
+                    onClick = { tab = 3 },
                     icon = { Icon(Icons.Outlined.Info, contentDescription = null) },
                     label = { Text("О приложении") },
                     colors = navColors()
@@ -138,7 +148,11 @@ private fun MainScaffold(viewModel: AppViewModel, state: AppState) {
                 onDismissError = viewModel::clearError,
                 modifier = Modifier.padding(padding)
             )
-            1 -> AccountScreen(
+            1 -> NetworkScreen(
+                viewModel = networkViewModel,
+                modifier = Modifier.padding(padding)
+            )
+            2 -> AccountScreen(
                 state = state,
                 onLogout = viewModel::logout,
                 onDismissError = viewModel::clearError,

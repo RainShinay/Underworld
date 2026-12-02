@@ -4,36 +4,42 @@
 этот файл, затем ROADMAP.md. Контекст чата может быть потерян — здесь зафиксированы
 решения, файлы и проверки.
 
-## Android 0.1 — клиент-компаньон (2026-12-03)
+## Android 0.1 — клиент с WARP (2026-12-03)
 
 - **Что это.** Нативный Kotlin/Compose-клиент в `android/`: вход и регистрация,
   привязка ключа, активация на телефоне, срок, слоты, отключение/блокировка
-  устройств, `/api/health`. Это **не VPN** и не VpnService: WARP, Zapret,
-  Telegram-прокси и hosts остаются следующими этапами.
+  устройств, `/api/health`, **WARP через WireGuard** и опциональная системная
+  Private DNS через Shizuku. WARP не выдаёт себя за VPN-провайдера: статус
+  «подтверждён» появляется только после `/cdn-cgi/trace` с `warp=on`.
+  Zapret, Telegram-прокси и hosts на Android не реализованы.
 - **Стек.** Kotlin 2.0.21, Compose BOM 2024.12.01, Material 3, minSdk 26,
   target/compile 35, OkHttp 4.12, kotlinx.serialization, Gradle 8.9 + AGP 8.7.3
-  (wrapper в репозитории). Unbounded — SIL OFL, файл лицензии в
-  `android/third_party/unbounded/OFL.txt`.
+  (wrapper в репозитории). WireGuard tunnel `1.0.20260102` и Shizuku API
+  13.1.5 — Apache-2.0, тексты в `android/third_party/`. Unbounded — SIL OFL.
 - **API URL.** `-Punderworld.apiUrl=https://…` или `UNDERWORLD_API_URL`;
   без него приложение показывает «Сервер не настроен». Debug разрешает HTTP
   только для локального API, release — только HTTPS.
-- **Сессия.** Токен в `EncryptedSharedPreferences` (Android Keystore), полный
-  ключ не сохраняется, backup исключён. Разрешения только INTERNET и
-  ACCESS_NETWORK_STATE.
-- **Сборки.** Debug APK — 18 667 437 Б, SHA-256
-  `5f7c822ae42c761d85c34b99efdfa8862ee29e931bf5c345487f9d34f7a60ce6`;
+- **Сессия и WARP.** Токен и WARP-профиль (приватный ключ WireGuard) лежат в
+  разных `EncryptedSharedPreferences`; полный лицензионный ключ не сохраняется.
+  Оба файла исключены из backup/transfer. VPN-разрешение спрашивает системный
+  диалог; `INTERACT_ACROSS_USERS_FULL` объявлен только для защиты
+  `ShizukuProvider` и обычному приложению не выдаётся.
+- **Сборки.** Debug APK — 35 191 210 Б, SHA-256
+  `1eed05c9e2726853fbc9a1fcb50c9bca37755cd1718903c12c7251c8c869f3aa`;
   package `app.underworld.mobile.debug`, подписан debug-ключом, ставится.
-  Release — 1 865 784 Б, SHA-256
-  `d7ec917164968aa9874d13361c99d7551e0c7e36961e13c0fa9de3c334176e0a`,
+  Release — 15 756 038 Б, SHA-256
+  `5b0258fede1f7ef90823c64f12bae52d1b4ae8eff611bb3f418f0badfb1aab00`,
   package `app.underworld.mobile`, **unsigned** и не устанавливается.
   Keystore/подписи в репозитории нет; не публиковать как релиз.
 - **Бренд.** Лаунчер Android приведён к Mesh 04: лаймовая плитка, тёмный
 треугольник с узлами на вершинах. Старый знак `U` убран из `site/buy.html`,
 админки и `/admin/favicon.svg`; Windows `icon.png`/`icon.ico` пересобраны.
-- **Проверено.** `:app:assembleDebug` и `:app:assembleRelease` — успех;
-  lint — 0 errors, 7 warnings (версии зависимостей и
-  `enableOnBackInvokedCallback`). APK не запускался на устройстве: adb не
-  видит ни телефона, ни эмулятора.
+- **Проверено.** `:app:assembleDebug` и `:app:assembleRelease` — успех; R8
+  собирает release, native WireGuard-библиотеки не strip'ятся. `lintDebug` —
+  0 errors, 7 warnings (версии зависимостей и `enableOnBackInvokedCallback`).
+  Cloudflare WARP API отвечает 200 и отдаёт валидный конфиг; WireGuard
+  `Config.parse` принимает собранный конфиг. APK не запускался на устройстве:
+  adb не видит ни телефона, ни эмулятора. WARP в РФ может быть заблокирован.
 - **Локальный тулчейн.** JDK 21 + SDK 35 в `D:\uw-android-toolchain`.
   На этой машине IPv4-адреса Google Maven отдают 404, а IPv6 — 200, поэтому
   Gradle запускался с `JAVA_TOOL_OPTIONS=-Djava.net.preferIPv6Addresses=true`.

@@ -116,9 +116,24 @@ fun AboutScreen(
         }
         item {
             Panel {
+                SectionLabel("Сеть")
+                Text(
+                    text = "WARP на WireGuard: бесплатный туннель Cloudflare, проверка фактического IP и colo, ручное отключение. Профиль WARP хранится в зашифрованных настройках.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "Shizuku — опционально: только системная Private DNS. Без Shizuku WARP работает.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        item {
+            Panel {
                 SectionLabel("Чего пока нет")
                 Text(
-                    text = "WARP, Zapret, Telegram-прокси и изменение hosts. Версия 0.1 не меняет сетевой трафик и не показывает фиктивные переключатели.",
+                    text = "Zapret, Telegram-прокси, изменение hosts, WARP+ и автоматический запуск VPN после перезагрузки. WARP может не работать у провайдера — приложение покажет реальную ошибку.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -149,6 +164,13 @@ fun AboutScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
+        item {
+            Text(
+                text = "Сторонние компоненты: WireGuard Android и Shizuku API — Apache-2.0. Тексты лицензий в android/third_party/.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         item {
             Text(
