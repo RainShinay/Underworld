@@ -7,6 +7,9 @@ interface CollapsibleSectionProps {
   icon?: React.ReactNode
   right?: React.ReactNode
   defaultOpen?: boolean
+  /** Управляемое раскрытие: позволяет держать открытой только одну секцию. */
+  open?: boolean
+  onToggle?: () => void
   /** Устарел: белые неоновые рамки убраны, панель всегда в стиле Главной. */
   neon?: string
   variant?: 'card' | 'inset'
@@ -19,14 +22,21 @@ const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
   icon,
   right,
   defaultOpen = false,
+  open,
+  onToggle,
   variant = 'card',
   children
 }) => {
-  const [open, setOpen] = useState(defaultOpen)
+  const [innerOpen, setInnerOpen] = useState(defaultOpen)
+  const isOpen = open ?? innerOpen
 
   return (
-    <section className={`uw-panel ${open ? 'is-open' : ''}`}>
-      <button type="button" onClick={() => setOpen((o) => !o)} className="uw-panel-head">
+    <section className={`uw-panel ${isOpen ? 'is-open' : ''}`}>
+      <button
+        type="button"
+        onClick={() => (onToggle ? onToggle() : setInnerOpen((o) => !o))}
+        className="uw-panel-head"
+      >
         {icon}
         <strong
           className={
@@ -41,7 +51,7 @@ const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
           </span>
         )}
         <motion.span
-          animate={{ rotate: open ? 180 : 0 }}
+          animate={{ rotate: isOpen ? 180 : 0 }}
           transition={{ duration: 0.25 }}
           className={right ? 'pl-2' : 'ml-auto'}
         >
@@ -49,7 +59,7 @@ const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
         </motion.span>
       </button>
       <AnimatePresence initial={false}>
-        {open && (
+        {isOpen && (
           <motion.div
             key="content"
             initial={{ height: 0, opacity: 0 }}

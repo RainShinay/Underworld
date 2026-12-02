@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Underworld · Key desk</title>
+  <link rel="icon" href="/admin/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/admin/styles.css" />
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div>
+
+  <section class="login" id="login">
+    <div class="login-card">
+      <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 6.5V16.5A7 7 0 0 0 23 16.5V6.5" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linecap="round"/></svg><b>UNDERWORLD</b></div>
+      <p class="eyebrow">OWNER CONSOLE / KEY DESK</p>
+      <h1>Ключи.<br /><em>Без лишних рук.</em></h1>
+      <p class="lede">Выпуск, активации и отзыв лицензий. Токен живёт только в этой вкладке и не сохраняется на сервере.</p>
+      <form id="login-form" autocomplete="off">
+        <label for="admin-token">ADMIN_TOKEN</label>
+        <div class="field-row">
+          <input id="admin-token" name="token" type="password" spellcheck="false" placeholder="токен администратора" required />
+          <button class="btn btn-solid" type="submit" id="login-btn">Войти</button>
+        </div>
+        <p class="form-note" id="login-error" role="alert"></p>
+      </form>
+      <div class="login-foot"><span class="dot"></span> Только для владельца. Все действия пишутся в аудит.</div>
+    </div>
+    <aside class="login-aside">
+      <div class="aside-grid" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="aside-copy">
+        <p class="eyebrow">MANUAL ISSUE</p>
+        <h2>Один ключ.<br />Один показ.</h2>
+        <p>Сервер хранит только HMAC-хеш и последние четыре символа. Полный ключ нельзя восстановить — только выпустить новый.</p>
+      </div>
+      <div class="aside-list">
+        <div><span>01</span><p>Выпуск партией или под конкретный заказ</p></div>
+        <div><span>02</span><p>Лимит устройств и срок действия в одном месте</p></div>
+        <div><span>03</span><p>Отзыв, сброс слотов и продление без правок в БД</p></div>
+      </div>
+    </aside>
+  </section>
+
+  <div class="app" id="app" hidden>
+    <aside class="rail">
+      <div class="rail-top">
+        <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 6.5V16.5A7 7 0 0 0 23 16.5V6.5" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linecap="round"/></svg><b>UNDERWORLD</b></div>
+        <p class="rail-sub">KEY DESK <span>/</span> OWNER</p>
+        <button class="ghost-btn mobile-logout" id="logout-mobile" type="button">Выйти</button>
+      </div>
+      <nav class="nav" aria-label="Разделы">
+        <button class="nav-btn is-active" data-view="overview"><span>01</span>Обзор</button>
+        <button class="nav-btn" data-view="orders"><span>02</span>Заказы</button>
+        <button class="nav-btn" data-view="keys"><span>03</span>Ключи</button>
+        <button class="nav-btn" data-view="audit"><span>04</span>Аудит</button>
+      </nav>
+      <div class="rail-bottom">
+        <div class="server-state"><span class="dot"></span><div><b>API CONNECTED</b><small id="rail-endpoint">/api/admin</small></div></div>
+        <button class="ghost-btn" id="logout">Выйти</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow" id="view-kicker">CONTROL ROOM / 01</p>
+          <h1 id="view-title">Обзор</h1>
+        </div>
+        <div class="top-actions">
+          <button class="btn btn-ghost" id="refresh">Обновить</button>
+          <button class="btn btn-solid" id="issue-open">Выпустить ключи</button>
+        </div>
+      </header>
+
+      <section class="view" id="view-overview">
+        <div class="stat-grid" id="stats"></div>
+        <div class="overview-grid">
+          <section class="panel panel-recent">
+            <div class="panel-head"><div><p class="eyebrow">RECENT KEYS</p><h2>Последние ключи</h2></div><button class="text-btn" data-go="keys">Все ключи →</button></div>
+            <div class="table-wrap" id="recent-keys"></div>
+          </section>
+          <section class="panel panel-note">
+            <div class="panel-head"><div><p class="eyebrow">OPERATIONS</p><h2>Что важно</h2></div></div>
+            <ol class="note-list">
+              <li><span>01</span><p>Ключ показывается один раз. Скопируйте его до закрытия окна.</p></li>
+              <li><span>02</span><p>«Навсегда» — это 10 лет по договору, а не бессрочная запись в базе.</p></li>
+              <li><span>03</span><p>Отзыв закрывает новые активации. Уже выданные офлайн-лицензии живут до конца срока.</p></li>
+              <li><span>04</span><p>Перед удалением устройства используйте «Сбросить слоты», чтобы не плодить теневые активации.</p></li>
+            </ol>
+            <div class="note-foot">Платежи пока не подключены. Выдача — вручную, после оплаты вне каталога.</div>
+          </section>
+        </div>
+      </section>
+
+      <section class="view" id="view-orders" hidden>
+        <div class="toolbar">
+          <div class="search"><label for="order-search" class="sr-only">Поиск</label><input id="order-search" type="search" placeholder="Поиск: ID, Telegram или e-mail" /></div>
+          <div class="segmented" id="order-filter" role="group" aria-label="Статус заказа">
+            <button class="is-active" data-order-status="all">Все</button>
+            <button data-order-status="new">Новые</button>
+            <button data-order-status="paid">Оплачены</button>
+            <button data-order-status="fulfilled">Выданы</button>
+          </div>
+          <span class="count" id="orders-count">—</span>
+        </div>
+        <div class="table-wrap table-large" id="orders-table"></div>
+      </section>
+
+      <section class="view" id="view-keys" hidden>
+        <div class="toolbar">
+          <div class="search"><label for="key-search" class="sr-only">Поиск</label><input id="key-search" type="search" placeholder="Поиск: last4, email, ID или префикс" /></div>
+          <div class="segmented" id="status-filter" role="group" aria-label="Статус">
+            <button class="is-active" data-status="all">Все</button>
+            <button data-status="active">Активные</button>
+            <button data-status="expired">Истекли</button>
+            <button data-status="revoked">Отозваны</button>
+          </div>
+          <span class="count" id="keys-count">—</span>
+        </div>
+        <div class="table-wrap table-large" id="keys-table"></div>
+      </section>
+
+      <section class="view" id="view-audit" hidden>
+        <div class="audit-head"><p class="eyebrow">APPEND-ONLY</p><p class="audit-copy">Только административные действия. IP хранится в виде усечённого HMAC, без открытого адреса.</p></div>
+        <div class="table-wrap table-large" id="audit-table"></div>
+      </section>
+    </main>
+  </div>
+
+  <div class="overlay" id="overlay" hidden></div>
+  <aside class="drawer" id="drawer" hidden aria-live="polite"></aside>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/admin/app.js"></script>
+</body>
+</html>

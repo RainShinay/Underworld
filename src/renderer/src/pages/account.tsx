@@ -27,6 +27,7 @@ import {
   WifiOff
 } from 'lucide-react'
 import PageHeader from '@renderer/components/page-header'
+import AccountLicenses from '@renderer/components/account-licenses'
 import {
   cloudChangePassword,
   cloudDelete,
@@ -72,6 +73,7 @@ const AccountPage: React.FC = () => {
   const [status, setStatus] = useState<CloudStatus | null>(null)
   const [telemetry, setTelemetry] = useState<TelemetryStatus | null>(null)
   const [tab, setTab] = useState<'login' | 'register'>('login')
+  const [view, setView] = useState<'auth' | 'profile' | 'licenses' | 'devices' | 'security' | 'privacy'>('auth')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
@@ -116,6 +118,11 @@ const AccountPage: React.FC = () => {
   useEffect(() => {
     void refresh(true)
   }, [])
+
+  useEffect(() => {
+    if (status?.connected && view === 'auth') setView('profile')
+    if (status && !status.connected && view !== 'privacy' && view !== 'auth') setView('auth')
+  }, [status?.connected])
 
   const loadSessions = async (): Promise<void> => {
     setConfirmRevokeOthers(false)
@@ -177,6 +184,7 @@ const AccountPage: React.FC = () => {
       setStatus(next)
       setPassword('')
       setAcceptTerms(false)
+      setView('profile')
       toast.success(t(tab === 'login' ? 'account.welcomeBack' : 'account.created'))
       await refresh(true)
     } catch (e) {
@@ -206,6 +214,7 @@ const AccountPage: React.FC = () => {
     setBusy(true)
     try {
       setStatus(await cloudLogout())
+      setView('auth')
       toast.success(t('account.loggedOut'))
       await refresh(true)
     } catch (e) {
@@ -359,6 +368,34 @@ const AccountPage: React.FC = () => {
   const account = status?.account
   const configured = status?.configured === true
   const isPro = account?.plan === 'pro'
+  const viewTabs = (
+    <div className="account-view-tabs" role="tablist" aria-label={t('account.title')}>
+      {(account
+        ? ([
+            ['profile', 'account.tab.profile'],
+            ['licenses', 'account.tab.licenses'],
+            ['devices', 'account.tab.devices'],
+            ['security', 'account.tab.security'],
+            ['privacy', 'account.tab.privacy']
+          ] as const)
+        : ([
+            ['auth', 'account.loginTab'],
+            ['privacy', 'account.tab.privacy']
+          ] as const)
+      ).map(([id, label]: readonly [typeof view, TKey]) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          aria-selected={view === id}
+          className={view === id ? 'is-active' : ''}
+          onClick={() => setView(id)}
+        >
+          {t(label)}
+        </button>
+      ))}
+    </div>
+  )
 
   return (
     <main className="page-shell">
@@ -456,7 +493,9 @@ const AccountPage: React.FC = () => {
                 </button>
               </div>
 
-              <div className="account-grid">
+              {viewTabs}
+
+              {view === 'profile' && (<div className="account-grid">
                 <div className="account-card">
                   <div className="account-card-head"><Cloud size={15} /><span>{t('account.cloudCard')}</span></div>
                   <p className="account-copy">{t('account.cloudNote')}</p>
@@ -487,61 +526,6 @@ const AccountPage: React.FC = () => {
                       </button>
                     </div>
                   )}
-                  <div className="account-security">
-                    <button
-                      type="button"
-                      className="account-security-toggle"
-                      onClick={togglePasswordEditor}
-                    >
-                      <KeyRound size={13} />
-                      {editingPassword ? t('account.cancel') : t('account.changePassword')}
-                    </button>
-                    {editingPassword && (
-                      <form className="account-password-form" onSubmit={(e) => void savePassword(e)}>
-                        <label className="account-field">
-                          <span>{t('account.currentPassword')}</span>
-                          <input
-                            className="account-input"
-                            type="password"
-                            value={currentPassword}
-                            onChange={(e) => setCurrentPassword(e.target.value)}
-                            autoComplete="current-password"
-                            required
-                          />
-                        </label>
-                        <label className="account-field">
-                          <span>{t('account.newPassword')}</span>
-                          <input
-                            className="account-input"
-                            type="password"
-                            value={newPassword}
-                            onChange={(e) => setNewPassword(e.target.value)}
-                            autoComplete="new-password"
-                            minLength={10}
-                            required
-                          />
-                          <small>{t('account.passwordHint')}</small>
-                        </label>
-                        <label className="account-field">
-                          <span>{t('account.confirmPassword')}</span>
-                          <input
-                            className="account-input"
-                            type="password"
-                            value={confirmNewPassword}
-                            onChange={(e) => setConfirmNewPassword(e.target.value)}
-                            autoComplete="new-password"
-                            minLength={10}
-                            required
-                          />
-                        </label>
-                        {passwordError && <div className="account-error">{passwordError}</div>}
-                        <button className="btn-primary account-password-submit" type="submit" disabled={savingPassword || !currentPassword || newPassword.length < 10 || !confirmNewPassword}>
-                          {savingPassword ? <Loader2 size={14} className="spin" /> : <Check size={14} />}
-                          {savingPassword ? t('account.working') : t('account.savePassword')}
-                        </button>
-                      </form>
-                    )}
-                  </div>
                 </div>
 
                 <div className="account-card">
@@ -556,9 +540,11 @@ const AccountPage: React.FC = () => {
                   </div>
                   <p className="account-fine">{t('account.proLicenseNote')}</p>
                 </div>
-              </div>
+              </div>)}
 
-              <div className="account-card account-sessions">
+              {view === 'licenses' && <AccountLicenses active={Boolean(account)} />}
+
+              {view === 'devices' && (<div className="account-card account-sessions">
                 <div className="account-card-head">
                   <MonitorSmartphone size={15} />
                   <span>{t('account.sessionsTitle')}</span>
@@ -618,9 +604,68 @@ const AccountPage: React.FC = () => {
                   )}
                   {confirmRevokeOthers && <span className="account-confirm-note">{t('account.sessionsConfirmNote')}</span>}
                 </div>
-              </div>
+              </div>)}
 
-              <div className="account-card account-danger">
+              {view === 'security' && (<>
+                <div className="account-card">
+                  <div className="account-card-head"><KeyRound size={15} /><span>{t('account.securityTitle')}</span></div>
+                  <p className="account-copy">{t('account.securityNote')}</p>
+                  <button
+                    type="button"
+                    className="account-security-toggle"
+                    onClick={togglePasswordEditor}
+                  >
+                    <KeyRound size={13} />
+                    {editingPassword ? t('account.cancel') : t('account.changePassword')}
+                  </button>
+                  {editingPassword && (
+                    <form className="account-password-form" onSubmit={(e) => void savePassword(e)}>
+                      <label className="account-field">
+                        <span>{t('account.currentPassword')}</span>
+                        <input
+                          className="account-input"
+                          type="password"
+                          value={currentPassword}
+                          onChange={(e) => setCurrentPassword(e.target.value)}
+                          autoComplete="current-password"
+                          required
+                        />
+                      </label>
+                      <label className="account-field">
+                        <span>{t('account.newPassword')}</span>
+                        <input
+                          className="account-input"
+                          type="password"
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          autoComplete="new-password"
+                          minLength={10}
+                          required
+                        />
+                        <small>{t('account.passwordHint')}</small>
+                      </label>
+                      <label className="account-field">
+                        <span>{t('account.confirmPassword')}</span>
+                        <input
+                          className="account-input"
+                          type="password"
+                          value={confirmNewPassword}
+                          onChange={(e) => setConfirmNewPassword(e.target.value)}
+                          autoComplete="new-password"
+                          minLength={10}
+                          required
+                        />
+                      </label>
+                      {passwordError && <div className="account-error">{passwordError}</div>}
+                      <button className="btn-primary account-password-submit" type="submit" disabled={savingPassword || !currentPassword || newPassword.length < 10 || !confirmNewPassword}>
+                        {savingPassword ? <Loader2 size={14} className="spin" /> : <Check size={14} />}
+                        {savingPassword ? t('account.working') : t('account.savePassword')}
+                      </button>
+                    </form>
+                  )}
+                </div>
+
+                {!editingPassword && (<div className="account-card account-danger">
                 <div className="account-card-head"><Trash2 size={15} /><span>{t('account.deleteTitle')}</span></div>
                 <p className="account-copy">{t('account.deleteNote')}</p>
                 <div className="account-row">
@@ -649,10 +694,13 @@ const AccountPage: React.FC = () => {
                 </div>
                 {confirmDelete && <p className="account-confirm-note">{t('account.deleteConfirmNote')}</p>}
                 {error && <div className="account-error">{error}</div>}
-              </div>
+                </div>)}
+              </>)}
             </>
           ) : (
             <>
+              {viewTabs}
+              {view !== 'privacy' && (<>
               <div className="account-auth-card">
                 <div className="account-tabs" role="tablist">
                   <button
@@ -765,10 +813,11 @@ const AccountPage: React.FC = () => {
                   <button className="btn-ghost btn-sm" onClick={() => void refresh(true)}><RefreshCw size={13} /> {t('account.retry')}</button>
                 </div>
               )}
+              </>)}
             </>
           )}
 
-          <div className="account-card account-telemetry">
+          {view === 'privacy' && (<div className="account-card account-telemetry">
             <div className="account-card-head">
               <ShieldCheck size={15} />
               <span>{t('account.privacyTitle')}</span>
@@ -830,9 +879,10 @@ const AccountPage: React.FC = () => {
               {telemetry?.acceptedVersion === CONSENT_VERSION && (
                 <span><Globe2 size={12} /> {t('account.consentVersion', { version: CONSENT_VERSION })}</span>
               )}
+              <button className="account-link" onClick={() => void openExternal(PRIVACY_URL)}>{t('account.privacyPolicy')}</button>
             </div>
             {error && <div className="account-error">{error}</div>}
-          </div>
+          </div>)}
         </section>
 
         <aside className="account-aside">
@@ -845,12 +895,6 @@ const AccountPage: React.FC = () => {
             <div className="account-side-icon"><Server size={18} /></div>
             <h3>{t('account.selfHostTitle')}</h3>
             <p>{t('account.selfHostNote')}</p>
-          </div>
-          <div className="account-card account-side-note">
-            <div className="account-side-icon"><ShieldCheck size={18} /></div>
-            <h3>{t('account.privacyTitle')}</h3>
-            <p>{t('account.sidePrivacyNote')}</p>
-            <button className="account-link" onClick={() => void openExternal(PRIVACY_URL)}>{t('account.privacyPolicy')}</button>
           </div>
         </aside>
       </div>

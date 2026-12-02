@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { toast } from 'sonner'
-import { Layers, Plus, Trash2, RefreshCw, Copy, Check, UserRound, FileCode2 } from 'lucide-react'
+import { Layers, Plus, Trash2, RefreshCw, Copy, Check, UserRound, FileCode2, Eye, X } from 'lucide-react'
 import PageHeader from '@renderer/components/page-header'
 import { useT, type TKey } from '@renderer/i18n'
 import {
@@ -28,16 +29,19 @@ const EmptyHint: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   </div>
 )
 
-const Section: React.FC<{ title: string; hint?: string; icon: React.ReactNode; children: React.ReactNode }> = ({
-  title,
-  hint,
-  icon,
-  children
-}) => (
-  <section className="uw-panel page-panel-pad">
+const Section: React.FC<{
+  title: string
+  hint?: string
+  icon: React.ReactNode
+  action?: React.ReactNode
+  className?: string
+  children: React.ReactNode
+}> = ({ title, hint, icon, action, className, children }) => (
+  <section className={'uw-panel page-panel-pad subs-panel' + (className ? ' ' + className : '')}>
     <div className="uw-panel-title">
       {icon}
       <strong>{title}</strong>
+      {action && <span className="subs-title-action">{action}</span>}
     </div>
     {hint && <p className="text-xs text-[var(--text-3)] -mt-2 mb-3">{hint}</p>}
     {children}
@@ -59,6 +63,7 @@ const SubscriptionsPage: React.FC = () => {
   const [yaml, setYaml] = useState('')
   const [warnings, setWarnings] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
+  const [configOpen, setConfigOpen] = useState(false)
 
   // Формы добавления.
   const [accountName, setAccountName] = useState('')
@@ -260,8 +265,39 @@ const SubscriptionsPage: React.FC = () => {
     }
   }
 
+  const yamlLines = yaml ? yaml.split('\n') : []
+  const previewLines = yamlLines.slice(0, 36)
+  const previewYaml = previewLines.join('\n')
+  const yamlTruncated = yamlLines.length > previewLines.length
+  const yamlParts = (() => {
+    if (!previewYaml) return []
+    if (previewLines.length <= 20) return [previewYaml]
+    // Делим превью по смысловой границе, а не посередине блока:
+    // слева — порт, DNS и fallback, справа — группы и правила.
+    const groupIndex = previewLines.findIndex((line) => line.startsWith('proxy-groups:'))
+    const mid = groupIndex > 4 ? groupIndex : Math.ceil(previewLines.length / 2)
+    return [
+      previewLines.slice(0, mid).join('\n'),
+      previewLines.slice(mid).join('\n')
+    ]
+  })()
+
+  useEffect(() => {
+    if (!configOpen) return
+    const main = document.querySelector('.app-main')
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') setConfigOpen(false)
+    }
+    main?.classList.add('is-modal-open')
+    window.addEventListener('keydown', onKey)
+    return () => {
+      main?.classList.remove('is-modal-open')
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [configOpen])
+
   return (
-    <main className="page-shell">
+    <main className="page-shell subs-page">
       <PageHeader
         icon={<Layers size={26} />}
         accent="violet"
@@ -271,249 +307,315 @@ const SubscriptionsPage: React.FC = () => {
         subtitle={t('subs.subtitle')}
       />
 
-      <Section
-        title={t('subs.accounts')}
-        icon={<UserRound size={15} />}
-        hint={t('subs.accountsHint')}
-      >
-        {accounts.length === 0 ? (
-          <EmptyHint>{t('subs.accountsEmpty')}</EmptyHint>
-        ) : (
-          <div className="flex flex-wrap gap-2 mb-4">
-            {accounts.map((acc) => (
-              <div
-                key={acc.id}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs transition-colors ${
-                  acc.id === activeId
-                    ? 'border-[var(--line-strong)] bg-[var(--wash-hover)] text-[var(--text-1)]'
-                    : 'border-[var(--line)] bg-[var(--wash)] text-[var(--text-2)] hover:bg-[var(--wash-hover)]'
-                }`}
-              >
-                <button
-                  onClick={() => {
-                    void handleSelectAccount(acc.id)
-                  }}
-                  className="flex items-center gap-1.5"
-                  title={t('subs.makeActive')}
-                >
-                  {acc.id === activeId && <Check size={12} />}
-                  {acc.name}
-                  <span className="text-[var(--text-3)]">· {acc.subscriptions.length}</span>
-                </button>
-                <button
-                  onClick={() => {
-                    void handleDeleteAccount(acc.id)
-                  }}
-                  className="text-[var(--text-3)] hover:text-[var(--danger)] transition-colors"
-                  title={t('subs.deleteAccount')}
-                >
-                  <Trash2 size={12} />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-
-        <div className="flex flex-wrap gap-2 mt-3">
-          <input
-            value={accountName}
-            onChange={(e) => setAccountName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') void handleCreateAccount()
-            }}
-            placeholder={t('subs.accountNamePlaceholder')}
-            className={`${inputClass} flex-1 min-w-48`}
-          />
-          <button onClick={() => void handleCreateAccount()} className="btn-primary">
-            <Plus size={14} />
-            {t('subs.create')}
-          </button>
-        </div>
-
-        {active && (
-          <div className="mt-3">
-            <label className="text-[11px] uppercase tracking-[0.16em] text-[var(--text-3)]">{t('subs.activeName')}</label>
-            <input
-              value={accountDraft}
-              onChange={(e) => setAccountDraft(e.target.value)}
-              onBlur={() => void handleRenameAccount()}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') void handleRenameAccount()
-              }}
-              className={`${inputClass} mt-1.5`}
-            />
-          </div>
-        )}
-      </Section>
-
-      <Section
-        title={active ? t('subs.subsOf', { name: active.name }) : t('subs.title')}
-        icon={<Layers size={15} />}
-        hint={t('subs.subsHint')}
-      >
-        {!active ? (
-          <EmptyHint>{t('subs.needAccount')}</EmptyHint>
-        ) : (
-          <>
-            {active.subscriptions.length === 0 ? (
-              <EmptyHint>{t('subs.noSubs')}</EmptyHint>
+      <div className="subs-layout">
+        <div className="subs-col">
+          <Section
+            title={t('subs.accounts')}
+            icon={<UserRound size={15} />}
+            hint={t('subs.accountsHint')}
+            className="subs-accounts"
+          >
+            {accounts.length === 0 ? (
+              <EmptyHint>{t('subs.accountsEmpty')}</EmptyHint>
             ) : (
-              <div className="space-y-2">
-                {active.subscriptions.map((sub) => (
+              <div className="subs-account-list">
+                {accounts.map((acc) => (
                   <div
-                    key={sub.id}
-                    className="flex items-center gap-3 px-3 py-2 rounded-xl bg-[var(--wash)] border border-[var(--line)] text-xs"
+                    key={acc.id}
+                    className={'subs-account-chip' + (acc.id === activeId ? ' is-active' : '')}
                   >
-                    <div className="flex-1 min-w-0">
-                      <div className="text-[var(--text-1)] truncate">{sub.name}</div>
-                      <div className="text-[var(--text-3)] truncate">
-                        {sub.url ? sub.url : t('subs.manualList')} · {t('subs.nodes', { n: sub.nodeCount })}
-                      </div>
-                      {sub.error && <div className="text-[var(--danger)] truncate">{sub.error}</div>}
-                    </div>
                     <button
-                      onClick={() => void handleRefreshSubscription(sub.id)}
-                      disabled={busy || !sub.url}
-                      className="text-[var(--text-3)] hover:text-[var(--text-1)] transition-colors disabled:opacity-40"
-                      title={t('subs.refreshSub')}
+                      onClick={() => {
+                        void handleSelectAccount(acc.id)
+                      }}
+                      className="subs-account-pick"
+                      title={t('subs.makeActive')}
                     >
-                      <RefreshCw size={13} className={busy ? 'animate-spin' : ''} />
+                      {acc.id === activeId && <Check size={11} />}
+                      <span className="subs-account-name">{acc.name}</span>
+                      <span className="subs-account-count">{acc.subscriptions.length}</span>
                     </button>
                     <button
-                      onClick={() => void handleRemoveSubscription(sub.id)}
-                      className="text-[var(--text-3)] hover:text-[var(--danger)] transition-colors"
-                      title={t('subs.deleteSub')}
+                      onClick={() => {
+                        void handleDeleteAccount(acc.id)
+                      }}
+                      className="subs-icon-btn"
+                      title={t('subs.deleteAccount')}
                     >
-                      <Trash2 size={12} />
+                      <Trash2 size={11} />
                     </button>
                   </div>
                 ))}
               </div>
             )}
 
-            <div className="space-y-2 mt-3">
+            <div className="subs-inline-form">
               <input
-                value={subName}
-                onChange={(e) => setSubName(e.target.value)}
-                placeholder={t('subs.subNamePlaceholder')}
-                className={inputClass}
+                value={accountName}
+                onChange={(e) => setAccountName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') void handleCreateAccount()
+                }}
+                placeholder={t('subs.accountNamePlaceholder')}
+                className={`${inputClass} subs-input`}
               />
-              <input
-                value={subUrl}
-                onChange={(e) => setSubUrl(e.target.value)}
-                placeholder="https://example.com/sub?token=..."
-                className={`${inputClass} font-mono`}
-              />
-              <textarea
-                value={subLinks}
-                onChange={(e) => setSubLinks(e.target.value)}
-                placeholder={t('subs.linksPlaceholder')}
-                className="w-full h-24 bg-[var(--wash)] border border-[var(--line)] rounded-xl p-3 text-xs font-mono resize-none focus:outline-none focus:border-[var(--line-strong)] transition-colors placeholder:text-[var(--text-3)]"
-              />
-              <button
-                onClick={() => void handleAddSubscription()}
-                disabled={!subUrl.trim() && !subLinks.trim()}
-                title={subUrl.trim() || subLinks.trim() ? undefined : t('subs.pasteHint')}
-                className="btn-primary disabled:opacity-40"
-              >
-                <Plus size={14} />
-                {t('subs.addSub')}
+              <button onClick={() => void handleCreateAccount()} className="btn-primary subs-action">
+                <Plus size={13} />
+                {t('subs.create')}
               </button>
             </div>
-          </>
-        )}
-      </Section>
 
-      <Section
-        title={t('subs.templates')}
-        icon={<FileCode2 size={15} />}
-        hint={t('subs.templatesHint')}
-      >
-        {!store ? (
-          <EmptyHint>{t('subs.loadingTemplates')}</EmptyHint>
-        ) : (
-          <>
-            <div className="space-y-2">
-              {store.templates.map((tpl) => {
-                const on = active?.templateIds.includes(tpl.id) ?? false
-                const builtinKey = tpl.builtin ? BUILTIN_TEMPLATE_KEYS[tpl.id] : undefined
-                return (
-                  <div
-                    key={tpl.id}
-                    className="flex items-center gap-3 px-3 py-2 rounded-xl bg-[var(--wash)] border border-[var(--line)] text-xs"
-                  >
-                    <button
-                      onClick={() => void handleToggleTemplate(tpl.id)}
-                      disabled={!active}
-                      className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors disabled:opacity-40 ${
-                        on ? 'bg-[var(--accent)] border-[var(--accent)]' : 'border-[var(--line-strong)]'
-                      }`}
-                      title={on ? t('subs.disableTemplate') : t('subs.enableTemplate')}
-                    >
-                      {on && <Check size={11} className="text-[var(--accent-contrast)]" />}
-                    </button>
-                    <div className="flex-1 min-w-0">
-                      <div className="text-[var(--text-1)] truncate">{builtinKey ? t(builtinKey) : tpl.name}</div>
-                      <div className="text-[var(--text-3)] truncate">
-                        {t('subs.rulesGroup', { rules: tpl.rules.length, group: tpl.proxyGroup })}
+            {active && (
+              <div className="subs-inline-form subs-rename">
+                <label htmlFor="subs-active-name">{t('subs.activeName')}</label>
+                <input
+                  id="subs-active-name"
+                  value={accountDraft}
+                  onChange={(e) => setAccountDraft(e.target.value)}
+                  onBlur={() => void handleRenameAccount()}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') void handleRenameAccount()
+                  }}
+                  className={`${inputClass} subs-input`}
+                />
+              </div>
+            )}
+          </Section>
+
+          <Section
+            title={active ? t('subs.subsOf', { name: active.name }) : t('subs.title')}
+            icon={<Layers size={15} />}
+            hint={t('subs.subsHint')}
+            className="subs-subscriptions"
+          >
+            {!active ? (
+              <EmptyHint>{t('subs.needAccount')}</EmptyHint>
+            ) : (
+              <>
+                {active.subscriptions.length === 0 ? (
+                  <EmptyHint>{t('subs.noSubs')}</EmptyHint>
+                ) : (
+                  <div className="subs-sub-grid">
+                    {active.subscriptions.map((sub) => (
+                      <div key={sub.id} className="subs-sub-card">
+                        <div className="subs-sub-main">
+                          <strong>{sub.name}</strong>
+                          <span title={sub.url || undefined}>
+                            {sub.url ? sub.url : t('subs.manualList')} · {t('subs.nodes', { n: sub.nodeCount })}
+                          </span>
+                          {sub.error && <span className="subs-sub-error">{sub.error}</span>}
+                        </div>
+                        <div className="subs-sub-actions">
+                          <button
+                            onClick={() => void handleRefreshSubscription(sub.id)}
+                            disabled={busy || !sub.url}
+                            className="subs-icon-btn"
+                            title={t('subs.refreshSub')}
+                          >
+                            <RefreshCw size={12} className={busy ? 'animate-spin' : ''} />
+                          </button>
+                          <button
+                            onClick={() => void handleRemoveSubscription(sub.id)}
+                            className="subs-icon-btn is-danger"
+                            title={t('subs.deleteSub')}
+                          >
+                            <Trash2 size={11} />
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                    {!tpl.builtin && (
-                      <button
-                        onClick={() => void handleDeleteTemplate(tpl.id)}
-                        className="text-[var(--text-3)] hover:text-[var(--danger)] transition-colors"
-                        title={t('subs.deleteTemplate')}
-                      >
-                        <Trash2 size={12} />
-                      </button>
-                    )}
+                    ))}
                   </div>
-                )
-              })}
-            </div>
+                )}
 
-            <div className="flex flex-wrap gap-2 mt-3">
-              <input
-                value={tplName}
-                onChange={(e) => setTplName(e.target.value)}
-                placeholder={t('subs.templateNamePlaceholder')}
-                className={`${inputClass} flex-1 min-w-40`}
-              />
-              <input
-                value={tplRules}
-                onChange={(e) => setTplRules(e.target.value)}
-                placeholder="DOMAIN-SUFFIX,youtube.com,PROXY / MATCH,PROXY"
-                className={`${inputClass} font-mono flex-1 min-w-52`}
-              />
-              <button onClick={() => void handleCreateTemplate()} className="btn-ghost">
-                <Plus size={14} />
-                {t('subs.template')}
-              </button>
-            </div>
-          </>
-        )}
-      </Section>
-
-      <Section title={t('subs.readyConfig')} icon={<FileCode2 size={15} />}>
-        <div className="flex items-center justify-end mb-2">
-          <button onClick={() => void handleCopyYaml()} disabled={!yaml} className="btn-ghost disabled:opacity-40">
-            <Copy size={14} />
-            {t('subs.copy')}
-          </button>
+                <div className="subs-add">
+                  <div className="subs-add-row">
+                    <input
+                      value={subName}
+                      onChange={(e) => setSubName(e.target.value)}
+                      placeholder={t('subs.subNamePlaceholder')}
+                      className={`${inputClass} subs-input`}
+                    />
+                    <input
+                      value={subUrl}
+                      onChange={(e) => setSubUrl(e.target.value)}
+                      placeholder="https://example.com/sub?token=..."
+                      className={`${inputClass} subs-input font-mono`}
+                    />
+                  </div>
+                  <div className="subs-add-row">
+                    <textarea
+                      value={subLinks}
+                      onChange={(e) => setSubLinks(e.target.value)}
+                      placeholder={t('subs.linksPlaceholder')}
+                      className="subs-input subs-links"
+                    />
+                    <button
+                      onClick={() => void handleAddSubscription()}
+                      disabled={!subUrl.trim() && !subLinks.trim()}
+                      title={subUrl.trim() || subLinks.trim() ? undefined : t('subs.pasteHint')}
+                      className="btn-primary subs-action disabled:opacity-40"
+                    >
+                      <Plus size={13} />
+                      {t('subs.addSub')}
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </Section>
         </div>
 
-        {warnings.length > 0 && (
-          <ul className="mb-3 space-y-1 text-xs text-[var(--warning)]">
-            {warnings.map((w, i) => (
-              <li key={i}>• {w}</li>
-            ))}
-          </ul>
-        )}
+        <div className="subs-col">
 
-        <pre className="w-full max-h-96 overflow-auto bg-[var(--wash)] border border-[var(--line)] rounded-xl p-3 text-xs font-mono text-[var(--text-2)] whitespace-pre-wrap break-all">
-          {yaml || t('subs.emptyConfig')}
-        </pre>
-      </Section>
+          <Section
+            title={t('subs.templates')}
+            icon={<FileCode2 size={15} />}
+            hint={t('subs.templatesHint')}
+            className="subs-templates"
+          >
+            {!store ? (
+              <EmptyHint>{t('subs.loadingTemplates')}</EmptyHint>
+            ) : (
+              <>
+                <div className="subs-template-grid">
+                  {store.templates.map((tpl) => {
+                    const on = active?.templateIds.includes(tpl.id) ?? false
+                    const builtinKey = tpl.builtin ? BUILTIN_TEMPLATE_KEYS[tpl.id] : undefined
+                    return (
+                      <div key={tpl.id} className="subs-template-row">
+                        <button
+                          onClick={() => void handleToggleTemplate(tpl.id)}
+                          disabled={!active}
+                          className={'subs-check' + (on ? ' is-on' : '')}
+                          title={on ? t('subs.disableTemplate') : t('subs.enableTemplate')}
+                        >
+                          {on && <Check size={10} />}
+                        </button>
+                        <div className="subs-template-copy">
+                          <strong>{builtinKey ? t(builtinKey) : tpl.name}</strong>
+                          <span>{t('subs.rulesGroup', { rules: tpl.rules.length, group: tpl.proxyGroup })}</span>
+                        </div>
+                        {!tpl.builtin && (
+                          <button
+                            onClick={() => void handleDeleteTemplate(tpl.id)}
+                            className="subs-icon-btn is-danger"
+                            title={t('subs.deleteTemplate')}
+                          >
+                            <Trash2 size={11} />
+                          </button>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+
+                <div className="subs-template-create">
+                  <input
+                    value={tplName}
+                    onChange={(e) => setTplName(e.target.value)}
+                    placeholder={t('subs.templateNamePlaceholder')}
+                    className={`${inputClass} subs-input`}
+                  />
+                  <input
+                    value={tplRules}
+                    onChange={(e) => setTplRules(e.target.value)}
+                    placeholder="DOMAIN-SUFFIX,youtube.com,PROXY"
+                    className={`${inputClass} subs-input font-mono`}
+                  />
+                  <button onClick={() => void handleCreateTemplate()} className="btn-ghost subs-action">
+                    <Plus size={13} />
+                    {t('subs.template')}
+                  </button>
+                </div>
+              </>
+            )}
+          </Section>
+
+          <Section
+            title={t('subs.readyConfig')}
+            icon={<FileCode2 size={15} />}
+            className="subs-config"
+            action={
+              <span className="subs-title-action">
+                <button
+                  onClick={() => setConfigOpen(true)}
+                  disabled={!yaml}
+                  className="subs-copy"
+                  title={t('subs.viewConfig')}
+                >
+                  <Eye size={12} />
+                  {t('subs.viewConfig')}
+                </button>
+                <button onClick={() => void handleCopyYaml()} disabled={!yaml} className="subs-copy">
+                  <Copy size={12} />
+                  {t('subs.copy')}
+                </button>
+              </span>
+            }
+          >
+            {warnings.length > 0 && (
+              <ul className="subs-warnings">
+                {warnings.map((w, i) => (
+                  <li key={i}>• {w}</li>
+                ))}
+              </ul>
+            )}
+
+            {yamlParts.length > 1 ? (
+              <div className={`subs-yaml-cols${yamlTruncated ? ' is-truncated' : ''}`}>
+                {yamlParts.map((part, i) => (
+                  <pre key={i} className="subs-yaml-col">
+                    {part}
+                  </pre>
+                ))}
+                {yamlTruncated && (
+                  <span className="subs-yaml-more" title={t('subs.viewConfig')}>
+                    +{yamlLines.length - previewLines.length}
+                  </span>
+                )}
+              </div>
+            ) : (
+              <pre className="subs-yaml">{yaml || t('subs.emptyConfig')}</pre>
+            )}
+          </Section>
+        </div>
+      </div>
+
+      {configOpen &&
+        createPortal(
+          <div
+            className="subs-config-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('subs.readyConfig')}
+            onClick={() => setConfigOpen(false)}
+          >
+            <div
+              className="subs-config-dialog"
+              tabIndex={-1}
+              autoFocus
+              onClick={(e) => e.stopPropagation()}
+            >
+              <header className="subs-config-dialog-head">
+                <FileCode2 size={15} />
+                <strong>{t('subs.readyConfig')}</strong>
+                <button onClick={() => void handleCopyYaml()} className="subs-copy">
+                  <Copy size={12} />
+                  {t('subs.copy')}
+                </button>
+                <button
+                  onClick={() => setConfigOpen(false)}
+                  className="subs-config-close"
+                  aria-label={t('subs.closeConfig')}
+                >
+                  <X size={15} />
+                </button>
+              </header>
+              <pre className="subs-config-full">{yaml}</pre>
+            </div>
+          </div>,
+          document.body
+        )}
     </main>
   )
 }

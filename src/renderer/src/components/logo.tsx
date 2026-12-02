@@ -5,21 +5,32 @@ interface LogoMarkProps {
   className?: string
 }
 
+/**
+ * Фирменный знак Underworld — Mesh 04.
+ *
+ * Треугольник с тремя узлами читается как маршрут между точками: это не
+ * буква, а схема соединения. Контур наследует акцент темы, а системные
+ * иконки собираются из той же геометрии отдельно — с поправкой на 16 px.
+ */
 export const LogoMark: React.FC<LogoMarkProps> = ({ size = 48, className = '' }) => (
   <svg
     width={size}
-    height={size * 1.1}
-    viewBox="0 0 200 220"
+    height={size}
+    viewBox="0 0 64 64"
     fill="none"
-    className={`logo-neon ${className}`}
+    className={'logo-neon ' + className}
+    aria-hidden="true"
   >
     <path
-      d="M40 20 L40 130 A60 60 0 0 0 160 130 L160 20 L130 20 L130 130 A30 30 0 0 1 70 130 L70 20 Z"
-      stroke="white"
-      strokeWidth={6}
-      strokeLinejoin="round"
+      d="M32 12 16 46h32Z"
+      stroke="currentColor"
+      strokeWidth={5}
       strokeLinecap="round"
+      strokeLinejoin="round"
     />
+    <circle cx="32" cy="12" r="4.4" fill="currentColor" />
+    <circle cx="16" cy="46" r="4.4" fill="currentColor" />
+    <circle cx="48" cy="46" r="4.4" fill="currentColor" />
   </svg>
 )
 

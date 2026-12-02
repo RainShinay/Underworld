@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react'
 import { useBackgroundStore } from '@renderer/store/background-store'
+import { useAppearanceStore } from '@renderer/store/appearance-store'
 
 /**
  * Плавный полновысотный дым в сайдбаре: мягкие клубы серо-серебристого тумана
@@ -69,6 +70,7 @@ function getSmokeSprites(): { dark: HTMLCanvasElement; mist: HTMLCanvasElement }
 const InkField: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const animated = useBackgroundStore((s) => s.animated)
+  const reduced = useAppearanceStore((s) => s.reduced)
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -76,8 +78,8 @@ const InkField: React.FC = () => {
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const motion = reduced ? 0.3 : 1
+    const osReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const motion = osReduced || reduced ? 0.3 : 1
 
     let width = 0
     let height = 0
@@ -209,7 +211,7 @@ const InkField: React.FC = () => {
     const observer = new ResizeObserver(() => resize())
     observer.observe(canvas)
 
-    if (animated) {
+    if (animated && !reduced) {
       lastTime = performance.now()
       raf = requestAnimationFrame(loop)
     } else {
@@ -220,7 +222,7 @@ const InkField: React.FC = () => {
       if (raf) cancelAnimationFrame(raf)
       observer.disconnect()
     }
-  }, [animated])
+  }, [animated, reduced])
 
   return <canvas ref={canvasRef} className="ink-canvas" aria-hidden="true" />
 }

@@ -12,6 +12,7 @@ services:
       HOST: 0.0.0.0
       PORT: 8787
       DB_PATH: /app/data/underworld.db
+      TRUST_PROXY: 1
     volumes:
       - ./data:/app/data
       - ./secrets:/run/secrets:ro

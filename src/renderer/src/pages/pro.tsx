@@ -8,12 +8,13 @@ import {
   FileJson,
   KeyRound,
   LockKeyhole,
+  ExternalLink,
   RotateCcw,
   Sparkles,
   Zap
 } from 'lucide-react'
 import PageHeader from '@renderer/components/page-header'
-import { licenseActivate, licenseDeactivate, licenseStatus } from '@renderer/utils/ipc'
+import { licenseActivate, licenseDeactivate, licenseStatus, openExternal } from '@renderer/utils/ipc'
 import { useLocale, useT } from '@renderer/i18n'
 import type { TKey } from '@renderer/i18n'
 
@@ -21,6 +22,13 @@ const FEATURE_KEYS = ['pro.feature.auto', 'pro.feature.export', 'pro.feature.ear
 
 function errorKey(error: unknown): TKey {
   const msg = String(error)
+  if (msg.includes('CLOUD_REQUIRED')) return 'pro.error.cloud'
+  if (msg.includes('OFFLINE')) return 'pro.error.offline'
+  if (msg.includes('REVOKED')) return 'pro.error.revoked'
+  if (msg.includes('BLOCKED')) return 'pro.error.blocked'
+  if (msg.includes('LIMIT')) return 'pro.error.limit'
+  if (msg.includes('RATE')) return 'pro.error.rate'
+  if (msg.includes('BAD_RESPONSE')) return 'pro.error.badResponse'
   if (msg.includes('EXPIRED')) return 'pro.error.expired'
   if (msg.includes('MISSING')) return 'pro.error.missing'
   if (msg.includes('UNSUPPORTED')) return 'pro.error.unsupported'
@@ -107,7 +115,16 @@ const ProPage: React.FC = () => {
               <h2>{t('pro.heroActive')}</h2>
               <p>{t('pro.heroActiveNote')}</p>
               <div className="pro-meta">
-                <span><KeyRound size={13} /> {status.email}</span>
+                <span>
+                  <KeyRound size={13} />
+                  {status.keyId ? t('pro.keyId') + ' · ' + status.keyId.slice(0, 8) : status.email}
+                </span>
+                {status.activations !== undefined && status.maxActivations !== undefined && (
+                  <span>
+                    <Check size={13} />
+                    {t('pro.activations', { used: status.activations, max: status.maxActivations })}
+                  </span>
+                )}
                 {until && <span><CalendarClock size={13} /> {t('pro.validUntil', { date: until })}</span>}
               </div>
             </div>
@@ -142,7 +159,7 @@ const ProPage: React.FC = () => {
 
             <div className="uw-panel p-5 md:col-span-2">
               <div className="pro-card-head"><KeyRound size={15} /><span>{t('pro.license')}</span></div>
-              <p className="pro-copy">{t('pro.licenseNote')}</p>
+              <p className="pro-copy">{t(status.online ? 'pro.licenseNote' : 'pro.licenseNoteLegacy')}</p>
               <button className="btn-ghost" onClick={() => void handleDeactivate()} disabled={busy}>
                 <RotateCcw size={14} />
                 {t('pro.deactivate')}
@@ -182,18 +199,32 @@ const ProPage: React.FC = () => {
             <textarea
               value={key}
               onChange={(e) => setKey(e.target.value)}
-              placeholder="UW1.…"
+              placeholder="UW-XXXXX-XXXXX-XXXXX-XXXXX или UW1.…"
               spellCheck={false}
               className="pro-key"
               rows={3}
             />
             {error && <p className="pro-error">{error}</p>}
+            {error === t('pro.error.cloud') && (
+              <button type="button" className="btn-ghost mb-3" onClick={() => navigate('/account')}>
+                <LockKeyhole size={14} />
+                {t('nav.account')}
+              </button>
+            )}
             <div className="flex flex-wrap items-center gap-3">
               <button className="btn-primary" onClick={() => void handleActivate()} disabled={busy || !key.trim()}>
                 {busy ? <RotateCcw size={14} className="animate-spin" /> : <KeyRound size={14} />}
                 {t('pro.activate')}
               </button>
               <span className="pro-hint">{t('pro.purchaseHint')}</span>
+              <button
+                type="button"
+                className="pro-contact"
+                onClick={() => void openExternal('https://underworld.app/buy.html')}
+              >
+                <ExternalLink size={13} />
+                {t('pro.contact')}
+              </button>
             </div>
           </div>
         </>

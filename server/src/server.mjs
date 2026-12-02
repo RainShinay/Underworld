@@ -35,8 +35,17 @@ const config = {
     .map((origin) => origin.trim().replace(/\/$/, ''))
     .filter(Boolean),
   adminToken: process.env.ADMIN_TOKEN || '',
+  telegramSupport: (() => {
+    const handle = String(process.env.TELEGRAM_SUPPORT || '').trim().replace(/^@/, '')
+    return /^[A-Za-z0-9_]{5,32}$/.test(handle) ? handle : ''
+  })(),
+  publicSiteUrl: String(process.env.PUBLIC_SITE_URL || '').trim().replace(/\/$/, ''),
   privateKeyPath: process.env.LICENSE_PRIVATE_KEY_PATH || '',
-  retentionDays: envInt('TELEMETRY_RETENTION_DAYS', 90)
+  keyPepper: process.env.LICENSE_KEY_PEPPER || '',
+  retentionDays: envInt('TELEMETRY_RETENTION_DAYS', 90),
+  licenseRetentionDays: envInt('LICENSE_RETENTION_DAYS', 365),
+  auditRetentionDays: envInt('ADMIN_AUDIT_RETENTION_DAYS', 730),
+  trustProxy: process.env.TRUST_PROXY === '1'
 }
 
 mkdirSync(dirname(config.dbPath), { recursive: true })
@@ -61,8 +70,85 @@ db.exec(
   'props TEXT NOT NULL DEFAULT \'{}\', consent_version TEXT NOT NULL, created_at TEXT NOT NULL);' +
   'CREATE INDEX IF NOT EXISTS idx_telemetry_created ON telemetry_events(created_at);' +
   'CREATE INDEX IF NOT EXISTS idx_telemetry_install ON telemetry_events(install_id);' +
-  'CREATE INDEX IF NOT EXISTS idx_telemetry_event ON telemetry_events(event);'
+  'CREATE INDEX IF NOT EXISTS idx_telemetry_event ON telemetry_events(event);' +
+  'CREATE TABLE IF NOT EXISTS products (' +
+  'id TEXT PRIMARY KEY, name TEXT NOT NULL, term_days INTEGER NOT NULL, ' +
+  'max_activations INTEGER NOT NULL, price_rub INTEGER NOT NULL, ' +
+  'features TEXT NOT NULL DEFAULT \'[]\', active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);' +
+  'CREATE TABLE IF NOT EXISTS license_keys (' +
+  'id TEXT PRIMARY KEY, key_hash TEXT NOT NULL UNIQUE, prefix TEXT NOT NULL, last4 TEXT NOT NULL, ' +
+  'product_id TEXT REFERENCES products(id), term_days INTEGER NOT NULL, max_activations INTEGER NOT NULL, ' +
+  'features TEXT NOT NULL DEFAULT \'[]\', email TEXT, note TEXT, status TEXT NOT NULL DEFAULT \'active\', ' +
+  'issued_at TEXT NOT NULL, expires_at TEXT NOT NULL, revoked_at TEXT, revoked_reason TEXT, ' +
+  'created_by TEXT NOT NULL, order_id TEXT);' +
+  'CREATE INDEX IF NOT EXISTS idx_keys_issued ON license_keys(issued_at);' +
+  'CREATE INDEX IF NOT EXISTS idx_keys_email ON license_keys(email);' +
+  'CREATE TABLE IF NOT EXISTS license_activations (' +
+  'id INTEGER PRIMARY KEY AUTOINCREMENT, key_id TEXT NOT NULL REFERENCES license_keys(id) ON DELETE CASCADE, ' +
+  'device_hash TEXT NOT NULL, device_label TEXT, activated_at TEXT NOT NULL, last_seen_at TEXT NOT NULL, ' +
+  'deactivated_at TEXT, UNIQUE(key_id, device_hash));' +
+  'CREATE INDEX IF NOT EXISTS idx_activations_key ON license_activations(key_id);' +
+  'CREATE TABLE IF NOT EXISTS license_events (' +
+  'id INTEGER PRIMARY KEY AUTOINCREMENT, key_id TEXT REFERENCES license_keys(id) ON DELETE CASCADE, ' +
+  'action TEXT NOT NULL, actor TEXT NOT NULL, detail TEXT, created_at TEXT NOT NULL);' +
+  'CREATE INDEX IF NOT EXISTS idx_license_events_key ON license_events(key_id);' +
+  'CREATE TABLE IF NOT EXISTS admin_audit (' +
+  'id INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT NOT NULL, action TEXT NOT NULL, target TEXT, ' +
+  'detail TEXT, ip_hash TEXT, created_at TEXT NOT NULL);' +
+  'CREATE INDEX IF NOT EXISTS idx_audit_created ON admin_audit(created_at);' +
+  'CREATE TABLE IF NOT EXISTS orders (' +
+  'id TEXT PRIMARY KEY, product_id TEXT REFERENCES products(id), telegram TEXT, email TEXT, ' +
+  'amount_rub INTEGER NOT NULL, status TEXT NOT NULL, note TEXT, admin_note TEXT, ' +
+  'license_key_id TEXT REFERENCES license_keys(id) ON DELETE SET NULL, ' +
+  'created_at TEXT NOT NULL, updated_at TEXT NOT NULL, paid_at TEXT, issued_at TEXT);' +
+  'CREATE INDEX IF NOT EXISTS idx_orders_created ON orders(created_at);' +
+  'CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);' +
+  'CREATE INDEX IF NOT EXISTS idx_orders_telegram ON orders(telegram);'
 )
+
+function ensureColumn(table, column, definition) {
+  const columns = db.prepare('PRAGMA table_info(' + table + ')').all()
+  if (!columns.some((item) => item.name === column)) {
+    db.exec('ALTER TABLE ' + table + ' ADD COLUMN ' + column + ' ' + definition)
+  }
+}
+ensureColumn('license_keys', 'account_id', 'TEXT REFERENCES accounts(id) ON DELETE SET NULL')
+ensureColumn('license_activations', 'blocked_at', 'TEXT')
+ensureColumn('license_activations', 'blocked_reason', 'TEXT')
+db.exec('CREATE INDEX IF NOT EXISTS idx_keys_account ON license_keys(account_id)')
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_keys_order_unique ON license_keys(order_id) WHERE order_id IS NOT NULL')
+
+// Публичный каталог — матрица «срок × устройства». Это не 15 отдельных
+// лендингов, а один набор SKU, который админка показывает как сетку.
+const PRODUCT_SEED = [
+  // Шаг цены за дополнительное устройство: 100 / 200 / 300 / 500 ₽.
+  [1, 30, 299], [2, 30, 399], [3, 30, 499], [4, 30, 599], [5, 30, 699],
+  [1, 90, 749], [2, 90, 949], [3, 90, 1149], [4, 90, 1349], [5, 90, 1549],
+  [1, 365, 2490], [2, 365, 2790], [3, 365, 3090], [4, 365, 3390], [5, 365, 3690],
+  [1, 3650, 5990], [2, 3650, 6490], [3, 3650, 6990], [4, 3650, 7490], [5, 3650, 7990]
+]
+const TERM_LABEL = new Map([[30, '30 дней'], [60, '60 дней'], [90, '90 дней'], [365, '365 дней'], [3650, '10 лет']])
+const seedProduct = db.prepare(
+  'INSERT INTO products (id, name, term_days, max_activations, price_rub, features, active, created_at) ' +
+  'VALUES (?, ?, ?, ?, ?, ?, 1, ?) ' +
+  'ON CONFLICT(id) DO UPDATE SET name = excluded.name, term_days = excluded.term_days, ' +
+  'max_activations = excluded.max_activations, price_rub = excluded.price_rub, ' +
+  'features = excluded.features, active = 1'
+)
+for (const [devices, days, price] of PRODUCT_SEED) {
+  const id = 'pro-' + days + '-' + devices
+  seedProduct.run(
+    id,
+    'Pro · ' + TERM_LABEL.get(days) + ' · ' + devices + (devices === 1 ? ' устройство' : ' устройства'),
+    days,
+    devices,
+    price,
+    JSON.stringify(['warp-auto', 'diagnostics-export', 'early']),
+    nowIso()
+  )
+}
+// 60-дневная линейка больше не продаётся, но старые ключи на неё ссылаются.
+db.prepare("UPDATE products SET active = 0 WHERE term_days NOT IN (30, 90, 365, 3650)").run()
 
 const q = {
   accountByEmail: db.prepare('SELECT * FROM accounts WHERE email = ?'),
@@ -111,7 +197,95 @@ const q = {
   platforms: db.prepare(
     'SELECT os, arch, COUNT(*) AS count FROM telemetry_events WHERE created_at >= ? ' +
     'GROUP BY os, arch ORDER BY count DESC'
-  )
+  ),
+  productById: db.prepare('SELECT * FROM products WHERE id = ? AND active = 1'),
+  productAnyById: db.prepare('SELECT * FROM products WHERE id = ?'),
+  productsActive: db.prepare('SELECT * FROM products WHERE active = 1 ORDER BY term_days, max_activations'),
+  productsAll: db.prepare('SELECT * FROM products ORDER BY term_days, max_activations'),
+  keyByHash: db.prepare('SELECT * FROM license_keys WHERE key_hash = ?'),
+  keyById: db.prepare('SELECT * FROM license_keys WHERE id = ?'),
+  keysByAccount: db.prepare(
+    'SELECT k.*, (SELECT COUNT(*) FROM license_activations a WHERE a.key_id = k.id AND a.deactivated_at IS NULL) AS activations ' +
+    'FROM license_keys k WHERE k.account_id = ? ORDER BY k.issued_at DESC LIMIT 50'
+  ),
+  keyForAccount: db.prepare('SELECT * FROM license_keys WHERE id = ? AND account_id = ?'),
+  claimKey: db.prepare("UPDATE license_keys SET account_id = ? WHERE id = ? AND (account_id IS NULL OR account_id = ?)"),
+  activationForAccount: db.prepare(
+    'SELECT a.* FROM license_activations a JOIN license_keys k ON k.id = a.key_id ' +
+    'WHERE a.id = ? AND k.account_id = ?'
+  ),
+  deactivateActivationAccount: db.prepare(
+    'UPDATE license_activations SET deactivated_at = ? WHERE id = ? AND deactivated_at IS NULL'
+  ),
+  blockActivationAccount: db.prepare(
+    'UPDATE license_activations SET blocked_at = ?, blocked_reason = ?, deactivated_at = COALESCE(deactivated_at, ?) WHERE id = ?'
+  ),
+  unblockActivationAccount: db.prepare(
+    'UPDATE license_activations SET blocked_at = NULL, blocked_reason = NULL WHERE id = ?'
+  ),
+  insertOrder: db.prepare(
+    'INSERT INTO orders (id, product_id, telegram, email, amount_rub, status, note, created_at, updated_at) ' +
+    "VALUES (?, ?, ?, ?, ?, 'new', ?, ?, ?)"
+  ),
+  orderById: db.prepare('SELECT * FROM orders WHERE id = ?'),
+  ordersAll: db.prepare('SELECT * FROM orders ORDER BY created_at DESC LIMIT ?'),
+  updateOrderStatus: db.prepare('UPDATE orders SET status = ?, updated_at = ?, paid_at = COALESCE(paid_at, ?) WHERE id = ?'),
+  fulfillOrder: db.prepare("UPDATE orders SET status = 'fulfilled', license_key_id = ?, issued_at = ?, updated_at = ?, admin_note = COALESCE(?, admin_note) WHERE id = ?"),
+  orderCounts: db.prepare('SELECT status, COUNT(*) AS c FROM orders GROUP BY status'),
+  insertKey: db.prepare(
+    'INSERT INTO license_keys (id, key_hash, prefix, last4, product_id, term_days, max_activations, features, email, note, status, issued_at, expires_at, created_by, order_id) ' +
+    'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \'active\', ?, ?, ?, ?)'
+  ),
+  keysPage: db.prepare(
+    'SELECT k.*, (SELECT COUNT(*) FROM license_activations a WHERE a.key_id = k.id AND a.deactivated_at IS NULL) AS activations ' +
+    'FROM license_keys k ORDER BY k.issued_at DESC LIMIT ? OFFSET ?'
+  ),
+  keysByEmail: db.prepare(
+    'SELECT k.*, (SELECT COUNT(*) FROM license_activations a WHERE a.key_id = k.id AND a.deactivated_at IS NULL) AS activations ' +
+    'FROM license_keys k WHERE k.email = ? ORDER BY k.issued_at DESC LIMIT ?'
+  ),
+  keysSearch: db.prepare(
+    'SELECT k.*, (SELECT COUNT(*) FROM license_activations a WHERE a.key_id = k.id AND a.deactivated_at IS NULL) AS activations ' +
+    'FROM license_keys k WHERE k.prefix LIKE ? OR k.last4 LIKE ? OR k.email LIKE ? OR k.id LIKE ? ' +
+    'ORDER BY k.issued_at DESC LIMIT ? OFFSET ?'
+  ),
+  keyCount: db.prepare('SELECT COUNT(*) AS c FROM license_keys'),
+  keyDetail: db.prepare(
+    'SELECT k.*, (SELECT COUNT(*) FROM license_activations a WHERE a.key_id = k.id AND a.deactivated_at IS NULL) AS activations ' +
+    'FROM license_keys k WHERE k.id = ?'
+  ),
+  keyActivations: db.prepare(
+    'SELECT id, device_label, activated_at, last_seen_at, deactivated_at, blocked_at, blocked_reason FROM license_activations WHERE key_id = ? ORDER BY activated_at DESC'
+  ),
+  activationByDevice: db.prepare('SELECT * FROM license_activations WHERE key_id = ? AND device_hash = ?'),
+  insertActivation: db.prepare(
+    'INSERT INTO license_activations (key_id, device_hash, device_label, activated_at, last_seen_at) VALUES (?, ?, ?, ?, ?)'
+  ),
+  reactivateDevice: db.prepare(
+    'UPDATE license_activations SET activated_at = ?, last_seen_at = ?, deactivated_at = NULL, device_label = ? WHERE id = ?'
+  ),
+  touchActivation: db.prepare('UPDATE license_activations SET last_seen_at = ? WHERE id = ?'),
+  deactivateDevice: db.prepare('UPDATE license_activations SET deactivated_at = ? WHERE id = ?'),
+  deactivateKeyDevices: db.prepare('UPDATE license_activations SET deactivated_at = ? WHERE key_id = ? AND deactivated_at IS NULL'),
+  activeActivationCount: db.prepare(
+    'SELECT COUNT(*) AS c FROM license_activations WHERE key_id = ? AND deactivated_at IS NULL'
+  ),
+  revokeKey: db.prepare('UPDATE license_keys SET status = \'revoked\', revoked_at = ?, revoked_reason = ? WHERE id = ? AND revoked_at IS NULL'),
+  extendKey: db.prepare('UPDATE license_keys SET expires_at = ? WHERE id = ?'),
+  insertLicenseEvent: db.prepare(
+    'INSERT INTO license_events (key_id, action, actor, detail, created_at) VALUES (?, ?, ?, ?, ?)'
+  ),
+  insertAudit: db.prepare(
+    'INSERT INTO admin_audit (actor, action, target, detail, ip_hash, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+  ),
+  auditPage: db.prepare('SELECT * FROM admin_audit ORDER BY created_at DESC LIMIT ? OFFSET ?'),
+  licenseCounts: db.prepare(
+    'SELECT COUNT(*) AS total, SUM(CASE WHEN revoked_at IS NOT NULL THEN 1 ELSE 0 END) AS revoked, ' +
+    'SUM(CASE WHEN revoked_at IS NULL AND expires_at > ? THEN 1 ELSE 0 END) AS active, ' +
+    'SUM(CASE WHEN revoked_at IS NULL AND expires_at > ? AND expires_at <= ? THEN 1 ELSE 0 END) AS expiring ' +
+    'FROM license_keys'
+  ),
+  activationCount: db.prepare('SELECT COUNT(*) AS c FROM license_activations WHERE deactivated_at IS NULL')
 }
 
 let privateKey = null
@@ -124,6 +298,238 @@ if (config.privateKeyPath) {
     privateKey = null
   }
 }
+
+const KEY_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
+const KEY_ALIASES = new Map([['I', '1'], ['L', '1'], ['O', '0']])
+const KEY_RE = /^UW-[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{5}$/
+
+function randomKeyBody() {
+  let out = ''
+  for (let i = 0; i < 19; i++) out += KEY_ALPHABET[crypto.randomInt(0, KEY_ALPHABET.length)]
+  let sum = 0
+  for (const ch of out) sum += KEY_ALPHABET.indexOf(ch)
+  out += KEY_ALPHABET[(32 - (sum % 32)) % 32]
+  return out
+}
+
+function normalizeKey(value) {
+  const compact = String(value || '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .split('')
+    .map((ch) => KEY_ALIASES.get(ch) || ch)
+    .join('')
+  if (compact.length !== 22 || !compact.startsWith('UW')) return null
+  const body = compact.slice(2)
+  if (![...body].every((ch) => KEY_ALPHABET.includes(ch))) return null
+  let sum = 0
+  for (let i = 0; i < 19; i++) sum += KEY_ALPHABET.indexOf(body[i])
+  if (KEY_ALPHABET[(32 - (sum % 32)) % 32] !== body[19]) return null
+  const key = 'UW-' + body.match(/.{5}/g).join('-')
+  return KEY_RE.test(key) ? key : null
+}
+
+function keyHash(key) {
+  if (!config.keyPepper) throw new HttpError(503, 'KEY_PEPPER_MISSING', 'LICENSE_KEY_PEPPER is not configured')
+  return crypto.createHmac('sha256', config.keyPepper).update(key).digest('hex')
+}
+
+function deviceHash(deviceId) {
+  return crypto.createHmac('sha256', config.keyPepper || 'device').update('device:' + deviceId).digest('hex')
+}
+
+function ipHash(req) {
+  const ip = String(req.socket.remoteAddress || 'unknown')
+  return crypto.createHmac('sha256', config.keyPepper || 'audit').update(ip).digest('hex').slice(0, 32)
+}
+
+function audit(req, action, target, detail) {
+  q.insertAudit.run('admin', action, target || null, detail ? JSON.stringify(detail) : null, ipHash(req), nowIso())
+}
+
+function keyStatus(row) {
+  if (row.revoked_at) return 'revoked'
+  return Date.parse(row.expires_at) <= Date.now() ? 'expired' : 'active'
+}
+
+function keyView(row, includeActivations = false) {
+  const view = {
+    id: row.id,
+    prefix: row.prefix,
+    last4: row.last4,
+    productId: row.product_id,
+    termDays: row.term_days,
+    maxActivations: row.max_activations,
+    activations: Number(row.activations || 0),
+    features: JSON.parse(row.features || '[]'),
+    email: row.email || undefined,
+    note: row.note || undefined,
+    status: keyStatus(row),
+    issuedAt: row.issued_at,
+    expiresAt: row.expires_at,
+    revokedAt: row.revoked_at || undefined,
+    revokedReason: row.revoked_reason || undefined,
+    createdAt: row.issued_at,
+    createdBy: row.created_by,
+    orderId: row.order_id || undefined,
+    accountId: row.account_id || undefined
+  }
+  if (includeActivations) {
+    view.devices = q.keyActivations.all(row.id).map((a) => ({
+      id: a.id,
+      label: a.device_label || 'Устройство',
+      activatedAt: a.activated_at,
+      lastSeenAt: a.last_seen_at,
+      deactivatedAt: a.deactivated_at || undefined,
+      blockedAt: a.blocked_at || undefined,
+      blockedReason: a.blocked_reason || undefined,
+      active: !a.deactivated_at && !a.blocked_at
+    }))
+  }
+  return view
+}
+
+function productView(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    termDays: row.term_days,
+    maxActivations: row.max_activations,
+    priceRub: row.price_rub,
+    features: JSON.parse(row.features || '[]'),
+    active: Boolean(row.active)
+  }
+}
+
+function normalizeTelegram(value) {
+  if (value === undefined || value === null || value === '') return null
+  if (typeof value !== 'string') throw new HttpError(400, 'INVALID_TELEGRAM', 'Telegram handle is invalid')
+  const handle = value.trim().replace(/^@/, '')
+  if (!/^[A-Za-z0-9_]{5,32}$/.test(handle)) throw new HttpError(400, 'INVALID_TELEGRAM', 'Telegram handle is invalid')
+  return handle
+}
+
+function normalizeOptionalEmail(value) {
+  if (value === undefined || value === null || value === '') return null
+  return normalizeEmail(value)
+}
+
+function orderView(row) {
+  const product = row.product_id ? q.productAnyById.get(row.product_id) : null
+  return {
+    id: row.id,
+    productId: row.product_id || undefined,
+    productName: product ? product.name : undefined,
+    amountRub: row.amount_rub,
+    status: row.status,
+    telegram: row.telegram || undefined,
+    email: row.email || undefined,
+    note: row.note || undefined,
+    adminNote: row.admin_note || undefined,
+    licenseKeyId: row.license_key_id || undefined,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    paidAt: row.paid_at || undefined,
+    issuedAt: row.issued_at || undefined
+  }
+}
+
+function telegramOrderUrl(order, product) {
+  if (!config.telegramSupport) return undefined
+  const text = [
+    'Здравствуйте! Хочу купить Underworld Pro.',
+    'Заказ: ' + order.id,
+    'Тариф: ' + product.name,
+    'Цена: ' + product.price_rub + ' ₽',
+    'Оплата и выдача ключа — в этом чате.'
+  ].join('\n')
+  return 'https://t.me/' + config.telegramSupport + '?text=' + encodeURIComponent(text)
+}
+
+function accountLicenseView(row) {
+  const view = keyView(row, true)
+  return {
+    ...view,
+    email: undefined,
+    devices: view.devices.map((device) => ({
+      ...device,
+      active: Boolean(device.active)
+    }))
+  }
+}
+
+function ownedLicenseOrThrow(accountId, licenseId) {
+  if (!/^[A-Za-z0-9-]{8,64}$/.test(String(licenseId || ''))) {
+    throw new HttpError(404, 'LICENSE_NOT_FOUND', 'License not found')
+  }
+  const row = q.keyForAccount.get(licenseId, accountId)
+  if (!row) throw new HttpError(404, 'LICENSE_NOT_FOUND', 'License not found')
+  return row
+}
+
+function ownedDeviceOrThrow(accountId, deviceId) {
+  const id = Number(deviceId)
+  if (!Number.isInteger(id) || id < 1) throw new HttpError(404, 'DEVICE_NOT_FOUND', 'Device not found')
+  const row = q.activationForAccount.get(id, accountId)
+  if (!row) throw new HttpError(404, 'DEVICE_NOT_FOUND', 'Device not found')
+  return row
+}
+
+function signLicense(row) {
+  if (!privateKey) throw new HttpError(503, 'LICENSE_KEY_MISSING', 'LICENSE_PRIVATE_KEY_PATH is not configured')
+  const features = JSON.parse(row.features || '[]')
+  const payload = {
+    v: 2,
+    plan: 'pro',
+    keyId: row.id,
+    issuedAt: Date.now(),
+    expiresAt: Date.parse(row.expires_at),
+    features
+  }
+  if (row.email) payload.email = row.email
+  const raw = Buffer.from(JSON.stringify(payload))
+  const signature = crypto.sign(null, raw, privateKey)
+  return 'UW2.' + raw.toString('base64url') + '.' + signature.toString('base64url')
+}
+
+function issueKey(input) {
+  const days = Number(input.days)
+  const maxActivations = Number(input.maxActivations)
+  if (!Number.isFinite(days) || days < 1 || days > 3650) {
+    throw new HttpError(400, 'INVALID_DAYS', 'days must be between 1 and 3650')
+  }
+  if (!Number.isFinite(maxActivations) || maxActivations < 1 || maxActivations > 50) {
+    throw new HttpError(400, 'INVALID_ACTIVATIONS', 'maxActivations must be between 1 and 50')
+  }
+  const features = Array.isArray(input.features)
+    ? input.features.filter((f) => typeof f === 'string' && /^[a-z0-9-]{2,40}$/.test(f)).slice(0, 12)
+    : ['warp-auto', 'diagnostics-export', 'early']
+  const email = input.email === undefined || input.email === null || input.email === ''
+    ? null
+    : normalizeEmail(input.email)
+  const note = typeof input.note === 'string' ? input.note.trim().slice(0, 240) : null
+  const now = new Date()
+  const nowText = now.toISOString()
+  const expires = new Date(now.getTime() + days * 864e5).toISOString()
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const key = normalizeKey('UW-' + randomKeyBody().match(/.{5}/g).join('-'))
+    if (!key) continue
+    const id = crypto.randomUUID()
+    try {
+      q.insertKey.run(
+        id, keyHash(key), key.slice(0, 8), key.slice(-4), input.productId || null,
+        days, maxActivations, JSON.stringify(features), email, note, nowText, expires,
+        input.createdBy || 'admin', input.orderId || null
+      )
+      return { id, key, nowText, expires, days, maxActivations, features, email, note }
+    } catch (error) {
+      if (String(error.message || '').includes('UNIQUE')) continue
+      throw error
+    }
+  }
+  throw new HttpError(500, 'KEY_COLLISION', 'Could not allocate a unique key')
+}
+
 
 class HttpError extends Error {
   constructor(status, code, message) {
@@ -142,6 +548,20 @@ function send(res, status, payload, extra = {}) {
     'x-content-type-options': 'nosniff',
     'referrer-policy': 'no-referrer',
     ...extra
+  })
+  res.end(body)
+}
+
+function sendAdminFile(res, file, type) {
+  const body = readFileSync(resolve(ROOT, 'public', file))
+  res.writeHead(200, {
+    'content-type': type + '; charset=utf-8',
+    'content-length': body.length,
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+    'x-frame-options': 'DENY',
+    'referrer-policy': 'no-referrer',
+    'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
   })
   res.end(body)
 }
@@ -282,9 +702,19 @@ function requireAdmin(req) {
 }
 
 // Rate limiting lives in memory. IP addresses are never written to the database.
+// API is reachable only through Caddy, which sets X-Forwarded-For. Without it
+// every buyer behind the proxy would share one bucket.
 const buckets = new Map()
+function clientIp(req) {
+  const forwarded = req.headers['x-forwarded-for']
+  if (config.trustProxy && typeof forwarded === 'string') {
+    const first = forwarded.split(',')[0].trim()
+    if (/^[0-9a-fA-F:.]{2,64}$/.test(first)) return first
+  }
+  return String(req.socket.remoteAddress || 'unknown').slice(0, 64)
+}
 function rateLimit(req, scope, limit, windowMs) {
-  const ip = String(req.socket.remoteAddress || 'unknown')
+  const ip = clientIp(req)
   const key = scope + ':' + ip
   const now = Date.now()
   let bucket = buckets.get(key)
@@ -471,6 +901,169 @@ async function route(req, res) {
     return send(res, 200, { ok: true })
   }
 
+  // ---- Личный кабинет лицензий -------------------------------------------------
+  if (path === '/api/account/licenses' && method === 'GET') {
+    const { account } = await requireAccount(req)
+    const rows = q.keysByAccount.all(account.id)
+    return send(res, 200, { licenses: rows.map(accountLicenseView) })
+  }
+
+  if (path === '/api/account/licenses/claim' && method === 'POST') {
+    rateLimit(req, 'license-claim', 10, 15 * 60000)
+    const { account } = await requireAccount(req)
+    const body = await readJson(req)
+    const key = normalizeKey(body.key)
+    if (!key) throw new HttpError(400, 'INVALID_KEY', 'Key format is invalid')
+    const row = q.keyByHash.get(keyHash(key))
+    if (!row) throw new HttpError(404, 'KEY_NOT_FOUND', 'Key was not found')
+    if (row.revoked_at) throw new HttpError(403, 'KEY_REVOKED', 'Key was revoked')
+    if (Date.parse(row.expires_at) <= Date.now()) throw new HttpError(403, 'KEY_EXPIRED', 'Key has expired')
+    if (row.account_id && row.account_id !== account.id) {
+      throw new HttpError(409, 'LICENSE_ALREADY_CLAIMED', 'License is already linked to another account')
+    }
+    if (!row.account_id) {
+      q.claimKey.run(account.id, row.id, account.id)
+      q.insertLicenseEvent.run(row.id, 'claim', 'account', null, nowIso())
+    }
+    return send(res, 200, { license: accountLicenseView(q.keyDetail.get(row.id)) })
+  }
+
+  const accountLicenseMatch = /^\/api\/account\/licenses\/([A-Za-z0-9-]{8,64})$/.exec(path)
+  if (accountLicenseMatch && method === 'GET') {
+    const { account } = await requireAccount(req)
+    ownedLicenseOrThrow(account.id, accountLicenseMatch[1])
+    return send(res, 200, { license: accountLicenseView(q.keyDetail.get(accountLicenseMatch[1])) })
+  }
+
+  const accountDeviceMatch = /^\/api\/account\/licenses\/([A-Za-z0-9-]{8,64})\/devices\/(\d+)$/.exec(path)
+  if (accountDeviceMatch && method === 'DELETE') {
+    const { account } = await requireAccount(req)
+    const license = ownedLicenseOrThrow(account.id, accountDeviceMatch[1])
+    const device = ownedDeviceOrThrow(account.id, accountDeviceMatch[2])
+    if (!device.deactivated_at && !device.blocked_at) {
+      q.deactivateActivationAccount.run(nowIso(), device.id)
+      q.insertLicenseEvent.run(license.id, 'release', 'account', null, nowIso())
+    }
+    return send(res, 200, { license: accountLicenseView(q.keyDetail.get(license.id)) })
+  }
+
+  if (accountDeviceMatch && method === 'PATCH') {
+    const { account } = await requireAccount(req)
+    const license = ownedLicenseOrThrow(account.id, accountDeviceMatch[1])
+    const device = ownedDeviceOrThrow(account.id, accountDeviceMatch[2])
+    const body = await readJson(req)
+    if (typeof body.blocked !== 'boolean') {
+      throw new HttpError(400, 'INVALID_BLOCK_STATE', 'blocked must be a boolean')
+    }
+    const now = nowIso()
+    if (body.blocked) {
+      q.blockActivationAccount.run(now, 'Заблокировано владельцем', now, device.id)
+      q.insertLicenseEvent.run(license.id, 'block', 'account', 'device', now)
+    } else {
+      q.unblockActivationAccount.run(device.id)
+      q.insertLicenseEvent.run(license.id, 'unblock', 'account', 'device', now)
+    }
+    return send(res, 200, { license: accountLicenseView(q.keyDetail.get(license.id)) })
+  }
+
+  if (path === '/api/orders' && method === 'POST') {
+    rateLimit(req, 'order-create', 8, 60 * 60000)
+    const body = await readJson(req)
+    if (body.acceptTerms !== true) throw new HttpError(400, 'TERMS_REQUIRED', 'Terms must be accepted')
+    if (typeof body.productId !== 'string' || !/^pro-\d{1,4}-[1-5]$/.test(body.productId)) {
+      throw new HttpError(400, 'UNKNOWN_PRODUCT', 'Unknown product')
+    }
+    const product = q.productById.get(body.productId)
+    if (!product) throw new HttpError(404, 'UNKNOWN_PRODUCT', 'Product is not available')
+    const telegram = normalizeTelegram(body.telegram)
+    const email = normalizeOptionalEmail(body.email)
+    const note = typeof body.note === 'string' ? body.note.trim().replace(/\s+/g, ' ').slice(0, 240) : null
+    const now = nowIso()
+    const id = 'ORD-' + crypto.randomBytes(5).toString('hex').toUpperCase()
+    q.insertOrder.run(id, product.id, telegram, email, product.price_rub, note, now, now)
+    const order = q.orderById.get(id)
+    return send(res, 201, {
+      order: orderView(order),
+      telegramUrl: telegramOrderUrl(order, product),
+      telegramSupport: config.telegramSupport || undefined
+    })
+  }
+
+
+  if (path === '/api/license/products' && method === 'GET') {
+    return send(res, 200, { products: q.productsActive.all().map(productView) })
+  }
+
+  if (path === '/api/license/activate' && method === 'POST') {
+    rateLimit(req, 'license-activate', 12, 15 * 60000)
+    const body = await readJson(req)
+    const key = normalizeKey(body.key)
+    if (!key) throw new HttpError(400, 'INVALID_KEY', 'Key format is invalid')
+    if (typeof body.deviceId !== 'string' || !/^[A-Za-z0-9-]{16,128}$/.test(body.deviceId)) {
+      throw new HttpError(400, 'INVALID_DEVICE', 'deviceId is invalid')
+    }
+    const deviceLabel = typeof body.deviceLabel === 'string'
+      ? body.deviceLabel.trim().replace(/\s+/g, ' ').slice(0, 60)
+      : ''
+    const row = q.keyByHash.get(keyHash(key))
+    if (!row) throw new HttpError(404, 'KEY_NOT_FOUND', 'Key was not found')
+    if (row.revoked_at) throw new HttpError(403, 'KEY_REVOKED', 'Key was revoked')
+    if (Date.parse(row.expires_at) <= Date.now()) throw new HttpError(403, 'KEY_EXPIRED', 'Key has expired')
+
+    const dh = deviceHash(body.deviceId)
+    const now = nowIso()
+    let activation = q.activationByDevice.get(row.id, dh)
+    if (activation?.blocked_at) {
+      throw new HttpError(403, 'DEVICE_BLOCKED', 'This device is blocked for the license')
+    }
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      if (!activation || activation.deactivated_at) {
+        const active = Number(q.activeActivationCount.get(row.id).c)
+        if (active >= row.max_activations) throw new HttpError(409, 'ACTIVATION_LIMIT', 'Activation limit reached')
+        if (activation) q.reactivateDevice.run(now, now, deviceLabel || activation.device_label, activation.id)
+        else q.insertActivation.run(row.id, dh, deviceLabel || null, now, now)
+        q.insertLicenseEvent.run(row.id, 'activate', 'app', null, now)
+      } else {
+        q.touchActivation.run(now, activation.id)
+        q.insertLicenseEvent.run(row.id, 'seen', 'app', null, now)
+      }
+      db.exec('COMMIT')
+    } catch (error) {
+      db.exec('ROLLBACK')
+      throw error
+    }
+    const fresh = q.keyDetail.get(row.id)
+    return send(res, 200, {
+      license: signLicense(row),
+      key: keyView(fresh),
+      expiresAt: row.expires_at
+    })
+  }
+
+  if (path === '/api/license/release' && method === 'POST') {
+    rateLimit(req, 'license-release', 20, 15 * 60000)
+    const body = await readJson(req)
+    const key = normalizeKey(body.key)
+    const keyId = typeof body.keyId === 'string' ? body.keyId.trim() : ''
+    if (!key && !keyId) throw new HttpError(400, 'INVALID_KEY', 'Key format is invalid')
+    if (typeof body.deviceId !== 'string' || !/^[A-Za-z0-9-]{16,128}$/.test(body.deviceId)) {
+      throw new HttpError(400, 'INVALID_DEVICE', 'deviceId is invalid')
+    }
+    // Приложение хранит подписанный UW2 и keyId, а не исходный короткий ключ.
+    // Поиск по keyId позволяет освободить слот, не сохраняя ключ в открытом виде.
+    const row = keyId ? q.keyById.get(keyId) : q.keyByHash.get(keyHash(key))
+    if (row) {
+      const activation = q.activationByDevice.get(row.id, deviceHash(body.deviceId))
+      if (activation && !activation.deactivated_at) {
+        const now = nowIso()
+        q.deactivateDevice.run(now, activation.id)
+        q.insertLicenseEvent.run(row.id, 'release', 'app', null, now)
+      }
+    }
+    return send(res, 200, { ok: true })
+  }
+
   if (path === '/api/telemetry' && method === 'POST') {
     rateLimit(req, 'telemetry', 120, 60000)
     const body = await readJson(req)
@@ -505,13 +1098,24 @@ async function route(req, res) {
     const since30 = new Date(Date.now() - 30 * 864e5).toISOString()
     const since7 = new Date(Date.now() - 7 * 864e5).toISOString()
     const since24 = new Date(Date.now() - 864e5).toISOString()
+    const now = nowIso()
+    const in7 = new Date(Date.now() + 7 * 864e5).toISOString()
+    const licenses = q.licenseCounts.get(now, now, in7)
     return send(res, 200, {
-      generatedAt: nowIso(),
+      generatedAt: now,
       accounts: {
         total: q.accountCount.get().c,
         new7d: q.newAccounts.get(since7).c,
-        activeSessions: q.activeSessions.get(nowIso()).c
+        activeSessions: q.activeSessions.get(now).c
       },
+      licenses: {
+        total: Number(licenses.total || 0),
+        active: Number(licenses.active || 0),
+        expiring7d: Number(licenses.expiring || 0),
+        revoked: Number(licenses.revoked || 0),
+        activations: Number(q.activationCount.get().c || 0)
+      },
+      orders: Object.fromEntries(q.orderCounts.all().map((row) => [row.status, Number(row.c || 0)])),
       telemetry: {
         installs30d: q.installCount.get(since30).c,
         events24h: q.eventCount.get(since24).c,
@@ -520,6 +1124,190 @@ async function route(req, res) {
         versions: q.versions.all(since30),
         platforms: q.platforms.all(since30)
       }
+    })
+  }
+
+
+  if (path === '/api/admin/products' && method === 'GET') {
+    requireAdmin(req)
+    return send(res, 200, { products: q.productsAll.all().map(productView) })
+  }
+
+  if (path === '/api/admin/keys' && method === 'GET') {
+    requireAdmin(req)
+    const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit')) || 50))
+    const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0)
+    const search = String(url.searchParams.get('q') || '').trim()
+    const rows = search
+      ? q.keysSearch.all('%' + search + '%', '%' + search + '%', '%' + search + '%', '%' + search + '%', limit, offset)
+      : q.keysPage.all(limit, offset)
+    return send(res, 200, {
+      keys: rows.map((row) => keyView(row)),
+      total: q.keyCount.get().c,
+      limit,
+      offset
+    })
+  }
+
+  const keyMatch = /^\/api\/admin\/keys\/([0-9a-f-]{36})(?:\/(revoke|reset|extend))?$/.exec(path)
+  if (keyMatch) {
+    requireAdmin(req)
+    const row = q.keyById.get(keyMatch[1])
+    if (!row) throw new HttpError(404, 'KEY_NOT_FOUND', 'Key was not found')
+    const action = keyMatch[2]
+    if (!action && method === 'GET') {
+      const detail = q.keyDetail.get(row.id)
+      return send(res, 200, { key: keyView(detail, true) })
+    }
+    if (action === 'revoke' && method === 'POST') {
+      const body = await readJson(req)
+      const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 240) : ''
+      const now = nowIso()
+      q.revokeKey.run(now, reason || null, row.id)
+      q.deactivateKeyDevices.run(now, row.id)
+      q.insertLicenseEvent.run(row.id, 'revoke', 'admin', reason || null, now)
+      audit(req, 'key.revoke', row.id, { reason })
+      return send(res, 200, { key: keyView(q.keyDetail.get(row.id), true) })
+    }
+    if (action === 'reset' && method === 'POST') {
+      const now = nowIso()
+      const result = q.deactivateKeyDevices.run(now, row.id)
+      q.insertLicenseEvent.run(row.id, 'reset', 'admin', 'slots released', now)
+      audit(req, 'key.reset', row.id, { released: Number(result.changes || 0) })
+      return send(res, 200, { key: keyView(q.keyDetail.get(row.id), true) })
+    }
+    if (action === 'extend' && method === 'POST') {
+      const body = await readJson(req)
+      const days = Number(body.days)
+      if (!Number.isFinite(days) || days < 1 || days > 3650) {
+        throw new HttpError(400, 'INVALID_DAYS', 'days must be between 1 and 3650')
+      }
+      const base = Math.max(Date.now(), Date.parse(row.expires_at))
+      const expires = new Date(base + days * 864e5).toISOString()
+      q.extendKey.run(expires, row.id)
+      q.insertLicenseEvent.run(row.id, 'extend', 'admin', String(days), nowIso())
+      audit(req, 'key.extend', row.id, { days, expiresAt: expires })
+      return send(res, 200, { key: keyView(q.keyDetail.get(row.id), true) })
+    }
+    throw new HttpError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed')
+  }
+
+  if (path === '/api/admin/keys' && method === 'POST') {
+    requireAdmin(req)
+    if (!config.keyPepper) throw new HttpError(503, 'KEY_PEPPER_MISSING', 'LICENSE_KEY_PEPPER is not configured')
+    const body = await readJson(req)
+    const count = Math.min(50, Math.max(1, Number(body.count) || 1))
+    const product = body.productId ? q.productById.get(String(body.productId)) : null
+    if (body.productId && !product) throw new HttpError(400, 'UNKNOWN_PRODUCT', 'Product was not found')
+    const days = product ? product.term_days : Number(body.days)
+    const maxActivations = product ? product.max_activations : Number(body.maxActivations || 1)
+    const features = product ? JSON.parse(product.features || '[]') : body.features
+    const created = []
+    for (let i = 0; i < count; i++) {
+      created.push(issueKey({
+        productId: product ? product.id : null,
+        days,
+        maxActivations,
+        features,
+        email: body.email,
+        note: body.note,
+        createdBy: 'admin'
+      }))
+    }
+    audit(req, 'key.issue', null, {
+      count,
+      productId: product ? product.id : null,
+      days,
+      maxActivations,
+      ids: created.map((item) => item.id)
+    })
+    return send(res, 201, {
+      keys: created.map((item) => ({ key: item.key, ...keyView(q.keyDetail.get(item.id)) })),
+      count
+    })
+  }
+
+  if (path === '/api/admin/orders' && method === 'GET') {
+    requireAdmin(req)
+    const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit')) || 100))
+    const status = String(url.searchParams.get('status') || 'all')
+    const rows = q.ordersAll.all(status === 'all' ? 200 : 1000)
+      .filter((row) => status === 'all' || row.status === status)
+      .slice(0, limit)
+    return send(res, 200, {
+      orders: rows.map(orderView),
+      counts: Object.fromEntries(q.orderCounts.all().map((row) => [row.status, Number(row.c || 0)])),
+      telegramSupport: config.telegramSupport || undefined
+    })
+  }
+
+  const orderMatch = /^\/api\/admin\/orders\/(ORD-[A-F0-9]{10})(?:\/(status|issue))?$/.exec(path)
+  if (orderMatch) {
+    requireAdmin(req)
+    const order = q.orderById.get(orderMatch[1])
+    if (!order) throw new HttpError(404, 'ORDER_NOT_FOUND', 'Order was not found')
+    const action = orderMatch[2]
+    if (!action && method === 'GET') {
+      return send(res, 200, { order: orderView(order) })
+    }
+    if (action === 'status' && method === 'PATCH') {
+      const body = await readJson(req)
+      const allowed = new Set(['new', 'contacted', 'paid', 'cancelled', 'refunded'])
+      const status = String(body.status || '')
+      if (!allowed.has(status)) throw new HttpError(400, 'INVALID_STATUS', 'Unknown order status')
+      if (order.status === 'fulfilled') throw new HttpError(409, 'ORDER_FULFILLED', 'Fulfilled order cannot change status')
+      const now = nowIso()
+      q.updateOrderStatus.run(status, now, status === 'paid' ? now : null, order.id)
+      audit(req, 'order.status', order.id, { status })
+      return send(res, 200, { order: orderView(q.orderById.get(order.id)) })
+    }
+    if (action === 'issue' && method === 'POST') {
+      if (order.license_key_id) throw new HttpError(409, 'ORDER_ALREADY_ISSUED', 'Order already has a license')
+      if (order.status === 'cancelled' || order.status === 'refunded') {
+        throw new HttpError(409, 'ORDER_CLOSED', 'Cancelled order cannot be issued')
+      }
+      const body = await readJson(req)
+      const product = q.productAnyById.get(order.product_id)
+      if (!product) throw new HttpError(409, 'UNKNOWN_PRODUCT', 'Product no longer exists')
+      const created = issueKey({
+        productId: product.id,
+        days: product.term_days,
+        maxActivations: product.max_activations,
+        features: JSON.parse(product.features || '[]'),
+        email: order.email || undefined,
+        note: 'Заказ ' + order.id,
+        createdBy: 'order',
+        orderId: order.id
+      })
+      const now = nowIso()
+      const adminNote = typeof body.adminNote === 'string' ? body.adminNote.trim().slice(0, 240) : null
+      q.fulfillOrder.run(created.id, now, now, adminNote, order.id)
+      audit(req, 'order.issue', order.id, { keyId: created.id, productId: product.id })
+      return send(res, 201, {
+        key: created.key,
+        message: 'Underworld Pro · ' + product.name + '\nКлюч: ' + created.key +
+          '\nАктивация: приложение → Pro → Вставить ключ.',
+        order: orderView(q.orderById.get(order.id))
+      })
+    }
+    throw new HttpError(405, 'METHOD_NOT_ALLOWED', 'Method is not allowed')
+  }
+
+  if (path === '/api/admin/audit' && method === 'GET') {
+    requireAdmin(req)
+    const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 50))
+    const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0)
+    return send(res, 200, {
+      audit: q.auditPage.all(limit, offset).map((row) => ({
+        id: row.id,
+        actor: row.actor,
+        action: row.action,
+        target: row.target,
+        detail: row.detail ? JSON.parse(row.detail) : null,
+        createdAt: row.created_at
+      })),
+      limit,
+      offset
     })
   }
 
@@ -551,12 +1339,65 @@ async function route(req, res) {
 
   if (path === '/api/admin/retention' && method === 'POST') {
     requireAdmin(req)
-    const cutoff = new Date(Date.now() - config.retentionDays * 864e5).toISOString()
-    const info = db.prepare('DELETE FROM telemetry_events WHERE created_at < ?').run(cutoff)
-    return send(res, 200, { deleted: Number(info.changes), cutoff, retentionDays: config.retentionDays })
+    const result = cleanupExpiredData()
+    return send(res, 200, {
+      deleted: result.telemetryDeleted,
+      licenseDeleted: result.licenseDeleted,
+      cutoff: result.telemetryCutoff,
+      licenseCutoff: result.licenseCutoff,
+      auditDeleted: result.auditDeleted,
+      auditCutoff: result.auditCutoff,
+      retentionDays: config.retentionDays,
+      licenseRetentionDays: config.licenseRetentionDays,
+      auditRetentionDays: config.auditRetentionDays
+    })
+  }
+
+  if ((path === '/admin' || path === '/admin/') && method === 'GET') {
+    return sendAdminFile(res, 'admin.html', 'text/html')
+  }
+  if (path === '/admin/app.js' && method === 'GET') {
+    return sendAdminFile(res, 'admin.js', 'text/javascript')
+  }
+  if (path === '/admin/styles.css' && method === 'GET') {
+    return sendAdminFile(res, 'admin.css', 'text/css')
+  }
+  if (path === '/admin/favicon.svg' && method === 'GET') {
+    return sendAdminFile(res, 'favicon.svg', 'image/svg+xml')
+  }
+  if (path === '/' && method === 'GET') {
+    res.writeHead(302, { location: '/admin', 'cache-control': 'no-store' })
+    return res.end()
   }
 
   throw new HttpError(404, 'NOT_FOUND', 'Route not found')
+}
+
+// Очистка персональных данных: просроченные сессии, старая телеметрия и
+// записи ключей через 12 месяцев после окончания/отзыва (настраивается).
+function cleanupExpiredData() {
+  const now = nowIso()
+  q.deleteExpiredSessions.run(now)
+  const telemetryCutoff = new Date(Date.now() - config.retentionDays * 864e5).toISOString()
+  const licenseCutoff = new Date(Date.now() - config.licenseRetentionDays * 864e5).toISOString()
+  const auditCutoff = new Date(Date.now() - config.auditRetentionDays * 864e5).toISOString()
+  const telemetry = db.prepare('DELETE FROM telemetry_events WHERE created_at < ?').run(telemetryCutoff)
+  const licenses = db
+    .prepare(
+      "DELETE FROM license_keys WHERE " +
+        "(status = 'revoked' AND COALESCE(revoked_at, expires_at) < ?) OR " +
+        "(status != 'revoked' AND expires_at < ?)"
+    )
+    .run(licenseCutoff, licenseCutoff)
+  const audit = db.prepare('DELETE FROM admin_audit WHERE created_at < ?').run(auditCutoff)
+  return {
+    telemetryDeleted: Number(telemetry.changes),
+    licenseDeleted: Number(licenses.changes),
+    auditDeleted: Number(audit.changes),
+    telemetryCutoff,
+    licenseCutoff,
+    auditCutoff
+  }
 }
 
 const server = http.createServer(async (req, res) => {
@@ -578,13 +1419,26 @@ server.listen(config.port, config.host, () => {
   if (!config.adminToken) console.warn('[underworld-api] ADMIN_TOKEN is empty - admin API disabled')
   if (!privateKey) console.warn('[underworld-api] license signing disabled - set LICENSE_PRIVATE_KEY_PATH')
   try {
-    q.deleteExpiredSessions.run(nowIso())
-    const cutoff = new Date(Date.now() - config.retentionDays * 864e5).toISOString()
-    const info = db.prepare('DELETE FROM telemetry_events WHERE created_at < ?').run(cutoff)
-    if (Number(info.changes) > 0) console.log('[underworld-api] retention removed', info.changes, 'events')
+    const cleanup = cleanupExpiredData()
+    if (cleanup.telemetryDeleted > 0) {
+      console.log('[underworld-api] retention removed', cleanup.telemetryDeleted, 'telemetry events')
+    }
+    if (cleanup.licenseDeleted > 0) {
+      console.log('[underworld-api] retention removed', cleanup.licenseDeleted, 'license records')
+    }
+    if (cleanup.auditDeleted > 0) {
+      console.log('[underworld-api] retention removed', cleanup.auditDeleted, 'audit records')
+    }
   } catch (error) {
     console.error('[underworld-api] cleanup failed:', error.message)
   }
+  setInterval(() => {
+    try {
+      cleanupExpiredData()
+    } catch (error) {
+      console.error('[underworld-api] scheduled cleanup failed:', error.message)
+    }
+  }, 24 * 60 * 60 * 1000).unref()
 })
 
 function shutdown(signal) {

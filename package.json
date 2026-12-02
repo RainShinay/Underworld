@@ -11,6 +11,10 @@
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json --composite false",
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json --composite false",
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
+    "test:license": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/license-codec.test.mjs",
+    "test:server": "node --test server/test/server.test.mjs",
+    "hash:release": "node scripts/sha256sums.mjs",
+    "site:dev": "node scripts/site-dev.mjs",
     "dev": "electron-vite dev",
     "postinstall": "electron-builder install-app-deps",
     "build:win": "electron-vite build && electron-builder --publish never --win"

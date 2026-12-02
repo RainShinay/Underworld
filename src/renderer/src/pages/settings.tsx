@@ -20,10 +20,6 @@ import UiSelect from '@renderer/components/ui-select'
 import ColorWheelPicker from '@renderer/components/color-wheel-picker'
 import { LOCALES, localeTag, useI18n, type TKey } from '@renderer/i18n'
 import {
-  useBackgroundStore,
-  saveBackgroundAnimated
-} from '@renderer/store/background-store'
-import {
   THEME_PRESETS,
   useAppearanceStore,
   setThemePreset,
@@ -61,9 +57,7 @@ const CATEGORIES: CatDef[] = [
   { key: 'background', titleKey: 'set.cat.background', icon: Palette, items: [
     { key: 'type', labelKey: 'set.item.type' },
     { key: 'colors', labelKey: 'set.item.colors' },
-    { key: 'opacity', labelKey: 'set.item.opacity' },
-    { key: 'glass', labelKey: 'set.item.glass' },
-    { key: 'animated', labelKey: 'set.item.animated' }
+    { key: 'opacity', labelKey: 'set.item.opacity' }
   ] },
   { key: 'data', titleKey: 'set.cat.data', icon: Database, items: [
     { key: 'account', labelKey: 'set.item.account' },
@@ -305,7 +299,6 @@ const SettingsPage: React.FC = () => {
   const categoryPicked = useRef(false)
   // Настройки фона применяются сразу, поэтому читаем их из стора:
   // это гарантирует, что тумблеры показывают реальное состояние эффекта.
-  const backgroundAnimated = useBackgroundStore((s) => s.animated)
   // Пресет и уровень движения тоже читаем из стора: он же применяет их к DOM,
   // поэтому переключатель в настройках мгновенно совпадает с реальным видом.
   const themePreset = useAppearanceStore((s) => s.preset)
@@ -599,16 +592,6 @@ const SettingsPage: React.FC = () => {
         ? t('set.ui.color2')
         : t('set.ui.color')
 
-  // Анимация фона (туман и взвесь): та же схема — мгновенно и с записью в конфиг.
-  const handleAnimatedChange = async (value: boolean): Promise<void> => {
-    try {
-      await saveBackgroundAnimated(value)
-    } catch (e) {
-      useBackgroundStore.getState().setAnimated(!value)
-      toast.error(`${e}`)
-    }
-  }
-
   const handlePresetChange = async (preset: AppThemePreset): Promise<void> => {
     try {
       await setThemePreset(preset)
@@ -874,21 +857,7 @@ const SettingsPage: React.FC = () => {
           </div>
         )
       }
-      if (item === 'animated') {
-        return (
-          <div className="space-y-2">
-            <ToggleRow
-              label={t('set.ui.animToggle')}
-              checked={backgroundAnimated}
-              onChange={(v) => { void handleAnimatedChange(v) }}
-            />
-            <p className="text-xs text-[var(--text-3)]">
-              {t('set.ui.animNote')}
-            </p>
-          </div>
-        )
-      }
-      return <ToggleRow label={t('set.ui.glass')} checked={config?.background?.glassmorphism ?? true} onChange={(v) => handleBackgroundChange({ glassmorphism: v })} />
+      return null
     }
     if (cat === 'data') {
       if (item === 'account') return (

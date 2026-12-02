@@ -9,7 +9,10 @@ export default defineConfig({
   main: {
     plugins: [externalizeDepsPlugin()],
     define: {
-      __BUILD_ID__: JSON.stringify(BUILD_ID)
+      __BUILD_ID__: JSON.stringify(BUILD_ID),
+      // Production API origin. Baked at build time so an installed app does not
+      // depend on the shell environment of the person who launches it.
+      __UNDERWORLD_API_URL__: JSON.stringify(process.env.UNDERWORLD_API_URL || '')
     }
   },
   preload: {
@@ -19,7 +22,8 @@ export default defineConfig({
     build: {
       rollupOptions: {
         input: {
-          index: resolve('src/renderer/index.html')
+          index: resolve('src/renderer/index.html'),
+          tray: resolve('src/renderer/tray.html')
         }
       }
     },

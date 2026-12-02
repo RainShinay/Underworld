@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Underworld — новый знак</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:transparent}
+body{font-family:"Segoe UI Variable Display","Segoe UI",Roboto,Arial,sans-serif;color:#eef2ea;-webkit-font-smoothing:antialiased}
+.lab{width:100%;background:#070907;border:1px solid #20251f;border-radius:22px;padding:clamp(22px,4vw,46px);overflow:hidden}
+.hero{max-width:880px;margin-bottom:clamp(26px,4vw,44px)}
+.eyebrow{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:9px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:#8f988b}
+.eyebrow .dot{width:6px;height:6px;border-radius:50%;background:#b8f36b}
+.eyebrow .count{margin-left:auto;color:#5f6a5c}
+h1{margin:17px 0 15px;font-size:clamp(44px,7.6vw,82px);line-height:.92;letter-spacing:-.055em;font-weight:650}
+h1 span{color:#b8f36b}
+.hero p{max-width:590px;margin:0;color:#9ca597;font-size:13px;line-height:1.6}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.option{min-width:0;display:flex;flex-direction:column;padding:13px;background:#0c100c;border:1px solid #222921;border-radius:17px}
+.top{display:flex;align-items:center;gap:9px;margin:1px 1px 11px;min-width:0}
+.num{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:10px;color:#b8f36b;letter-spacing:.05em}
+h2{margin:0;font-size:15px;font-weight:600;letter-spacing:-.01em}
+.badge{margin-left:auto;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:8px;letter-spacing:.1em;text-transform:uppercase;color:#8c9587;border:1px solid #303a2e;border-radius:999px;padding:4px 7px;white-space:nowrap}
+.stage{display:flex;align-items:center;gap:10px;min-height:132px;padding:12px;background:#080a08;border:1px solid #1d231c;border-radius:12px}
+.dark{flex:1;min-width:0;display:flex;align-items:center;gap:13px;padding:2px}
+.mark{display:grid;place-items:center;width:68px;height:68px;color:#b8f36b;flex:0 0 auto}
+.glyph{display:block;width:66px;height:66px;overflow:visible}
+.lockup{min-width:0;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;line-height:1.5}
+.lockup b{display:block;font-size:9px;font-weight:600;letter-spacing:.22em;color:#f2f5ee;white-space:nowrap}
+.lockup small{display:block;font-size:6.5px;letter-spacing:.2em;color:#6f7a6b;white-space:nowrap}
+.tile{width:72px;height:72px;flex:0 0 72px;display:grid;place-items:center;border-radius:16px;background:#b8f36b;color:#05070a}
+.tile .mark{width:58px;height:58px;color:#05070a}
+.tile .glyph{width:48px;height:48px}
+.note{min-height:48px;margin:12px 2px 10px;color:#a2ab9e;font-size:10.5px;line-height:1.5}
+.foot{display:flex;justify-content:space-between;gap:10px;margin:auto 2px 0;padding-top:9px;border-top:1px solid #1d231c;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:7.5px;letter-spacing:.1em;text-transform:uppercase;color:#657060}
+.verdict{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:18px;align-items:start;margin-top:18px;padding:17px 2px 0;border-top:1px solid #222921}
+.verdict p{margin:0;color:#9ca597;font-size:11px;line-height:1.6}
+.verdict b{color:#e9eee5;font-weight:600}
+.hint{margin:13px 2px 0;color:#657060;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:8px;letter-spacing:.08em;text-transform:uppercase}
+@media(max-width:640px){.lab{padding:18px;border-radius:17px}.grid{grid-template-columns:1fr}.stage{min-height:118px;padding:10px}.mark{width:58px;height:58px}.glyph{width:56px;height:56px}.tile{width:62px;height:62px;flex-basis:62px;border-radius:13px}.tile .mark{width:48px;height:48px}.tile .glyph{width:40px;height:40px}.lockup b{font-size:8px;letter-spacing:.17em}.lockup small{font-size:6px}.note{min-height:0}.verdict{grid-template-columns:1fr}.hero p{font-size:12px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main class="lab">
+<header class="hero">
+<div class="eyebrow"><span class="dot"></span><span>Underworld · mark lab</span><span class="count">06 / no U</span></div>
+<h1>Новый знак.<br><span>Без буквы.</span></h1>
+<p>Ни один вариант не построен на U. Слева — как знак живёт в тёмном интерфейсе, справа — на лаймовой плитке. Номера нужны, чтобы ответить одним сообщением.</p>
+</header>
+<section class="grid">
+<article class="option">
+<div class="top"><span class="num">01</span><h2>Gate</h2><span class="badge">вход</span></div>
+<div class="stage"><div class="dark"><div class="mark"><svg class="glyph" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"  aria-hidden="true"><path d="M14 52V26a18 18 0 0 1 36 0v26H40V28a8 8 0 0 0-16 0v24Z" fill="currentColor" stroke="none"/><path d="M12 58h40" stroke-width="4"/></svg></div><div class="lockup"><b>UNDERWORLD</b><small>NETWORK CONTROL</small></div></div><div class="tile"><div class="mark"><svg class="glyph" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"  aria-hidden="true"><path d="M14 52V26a18 18 0 0 1 36 0v26H40V28a8 8 0 0 0-16 0v24Z" fill="currentColor" stroke="none"/><path d="M12 58h40" stroke-width="4"/></svg></div></div></div>
+<p class="note">Тяжёлая арка с порогом и проёмом. Не буква: вход в туннель. На лаймовой плитке проём становится зелёным.</p>
+<div class="foot"><span>non-letter mark</span><span>16 · 32 · 72 px</span></div>
+</article>
+<article class="option">
+<div class="top"><span class="num">02</span><h2>Strata</h2><span class="badge">слои</span></div>
+<div class="stage"><div class="dark"><div class="mark"><svg class="glyph" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"  aria-hidden="true"><path d="M12 16l20 12 20-12M12 32l20 12 20-12M12 48l20 12 20-12" stroke-width="5.5"/></svg></div><div class="lockup"><b>UNDERWORLD</b><small>NETWORK CONTROL</small></div></div><div class="tile"><div class="mark"><svg class="glyph" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"  aria-hidden="true"><path d="M12 16l20 12 20-12M12 32l20 12 20-12M12 48l20 12 20-12" stroke-width="5.5"/></svg></div></div></div>
+<p class="note">Три слоя, сходящиеся к центру. Больше про «подземный» и слоистый интернет, чем про одну букву.</p>
+<div class="foot"><span>non-letter mark</span><span>16 · 32 · 72 px</span></div>
+</article>
+<article class="option">
+<div class="top"><span class="num">03</span><h2>Root</h2><span class="badge">сеть</span></div>
+<div class="stage"><div class="dark"><div class="mark"><svg class="glyph" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"  aria-hidden="true"><path d="M10 16h44" stroke-width="5"/><path d="M32 16v14M32 30L18 50M32 30v20M32 30l14 20" stroke-width="5.5"/></svg></div><div class="lockup"><b>UNDERWORLD</b><small>NETWORK CONTROL</small></div></div><div class="tile"><div class="mark"><svg class="glyph" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"  aria-hidden="true"><path d="M10 16h44" stroke-width="5"/><path d="M32 16v14M32 30L18 50M32 30v20M32 30l14 20" stroke-width="5.5"/></svg></div></div></div>
+<p class="note">Линия поверхности и корни вниз. Органичный знак для сплэша; в 16 px чуть сложнее, чем Gate.</p>
+<div class="foot"><span>non-letter mark</span><span>16 · 32 · 72 px</span></div>
+</article>
+<article class="option">
+<div class="top"><span class="num">04</span><h2>Mesh</h2><span class="badge">узлы</span></div>
+<div class="stage"><div class="dark"><div class="mark"><svg class="glyph" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"  aria-hidden="true"><path d="M32 12L16 46H48Z" stroke-width="5"/><circle cx="32" cy="12" r="4" fill="currentColor" stroke="none"/><circle cx="16" cy="46" r="4" fill="currentColor" stroke="none"/><circle cx="48" cy="46" r="4" fill="currentColor" stroke="none"/></svg></div><div class="lockup"><b>UNDERWORLD</b><small>NETWORK CONTROL</small></div></div><div class="tile"><div class="mark"><svg class="glyph" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"  aria-hidden="true"><path d="M32 12L16 46H48Z" stroke-width="5"/><circle cx="32" cy="12" r="4" fill="currentColor" stroke="none"/><circle cx="16" cy="46" r="4" fill="currentColor" stroke="none"/><circle cx="48" cy="46" r="4" fill="currentColor" stroke="none"/></svg></div></div></div>
+<p class="note">Три узла и связи. Прямо про сеть и маршрутизацию; самый нейтральный из шести.</p>
+<div class="foot"><span>non-letter mark</span><span>16 · 32 · 72 px</span></div>
+</article>
+<article class="option">
+<div class="top"><span class="num">05</span><h2>Monolith</h2><span class="badge">16 px</span></div>
+<div class="stage"><div class="dark"><div class="mark"><svg class="glyph" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"  aria-hidden="true"><path fill-rule="evenodd" d="M24 8h16a6 6 0 0 1 6 6v36a6 6 0 0 1-6 6H24a6 6 0 0 1-6-6V14a6 6 0 0 1 6-6Zm8 10a3 3 0 0 1 3 3v18a3 3 0 0 1-6 0V21a3 3 0 0 1 3-3Z" fill="currentColor" stroke="none"/></svg></div><div class="lockup"><b>UNDERWORLD</b><small>NETWORK CONTROL</small></div></div><div class="tile"><div class="mark"><svg class="glyph" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"  aria-hidden="true"><path fill-rule="evenodd" d="M24 8h16a6 6 0 0 1 6 6v36a6 6 0 0 1-6 6H24a6 6 0 0 1-6-6V14a6 6 0 0 1 6-6Zm8 10a3 3 0 0 1 3 3v18a3 3 0 0 1-6 0V21a3 3 0 0 1 3-3Z" fill="currentColor" stroke="none"/></svg></div></div></div>
+<p class="note">Плита с закрытым вертикальным разрезом. Без буквы; максимально читаемо в трее и установщике, характер жёсткий.</p>
+<div class="foot"><span>non-letter mark</span><span>16 · 32 · 72 px</span></div>
+</article>
+<article class="option">
+<div class="top"><span class="num">06</span><h2>Void</h2><span class="badge">портал</span></div>
+<div class="stage"><div class="dark"><div class="mark"><svg class="glyph" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"  aria-hidden="true"><path fill-rule="evenodd" d="M32 5a27 27 0 1 1 0 54 27 27 0 0 1 0-54Zm-3 24a8 8 0 1 1 6 0v23h-6Z" fill="currentColor" stroke="none"/></svg></div><div class="lockup"><b>UNDERWORLD</b><small>NETWORK CONTROL</small></div></div><div class="tile"><div class="mark"><svg class="glyph" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"  aria-hidden="true"><path fill-rule="evenodd" d="M32 5a27 27 0 1 1 0 54 27 27 0 0 1 0-54Zm-3 24a8 8 0 1 1 6 0v23h-6Z" fill="currentColor" stroke="none"/></svg></div></div></div>
+<p class="note">Круг с проёмом-скважиной. Похоже на портал/замочную скважину; хорошо садится в иконку и favicon.</p>
+<div class="foot"><span>non-letter mark</span><span>16 · 32 · 72 px</span></div>
+</article>
+</section>
+<footer class="verdict"><p><b>Мой выбор:</b> 01 Gate — он не читается как буква, сразу говорит «вход/туннель» и лучше всех живёт на зелёной плитке. 05 Monolith — практичнее в 16 px, 03 Root — если хочется органики.</p><p><b>Что дальше:</b> ответь номером. Соберу выбранный знак в SVG, ICO и favicon, адаптирую сплэш, сайдбар, трей и установщик. Если ни один не нравится — скажи, что именно: слишком тяжёлый, слишком простой, похож на щит/замок/дерево.</p></footer>
+<p class="hint">Все знаки нарисованы с нуля. Лайм #B8F36B · графит #05070A</p>
+</main>
+</body>
+</html>

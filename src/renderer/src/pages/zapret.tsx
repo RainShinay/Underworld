@@ -44,14 +44,25 @@ import {
   Clock,
   RefreshCw,
   DownloadCloud,
-  AlertTriangle
+  AlertTriangle,
+  Network,
+  Youtube,
+  MessageCircle,
+  Music2,
+  Instagram,
+  Twitter,
+  Facebook,
+  Twitch,
+  Clapperboard,
+  Send,
+  Gamepad2,
+  Cloud
 } from 'lucide-react'
 import CollapsibleSection from '@renderer/components/collapsible-section'
 import PageHeader from '@renderer/components/page-header'
 import ServiceOverview from '@renderer/components/service-overview'
 import UpdatePanel from '@renderer/components/update-panel'
 import { useT, type TKey } from '@renderer/i18n'
-import ZapBolt from '@renderer/components/zap-bolt'
 import { serviceErrorHint, shortenServiceError } from '@renderer/utils/service-errors'
 
 const IPSET_KEYS: Record<string, TKey> = {
@@ -81,6 +92,21 @@ const PROFILE_KEYS: Record<string, TKey> = {
   telegram: 'profile.telegram',
   steam: 'profile.steam',
   cloudflare: 'profile.cloudflare'
+}
+
+const SERVICE_ICONS: Record<string, React.ComponentType<{ size?: number; strokeWidth?: number }>> = {
+  youtube: Youtube,
+  discord: MessageCircle,
+  spotify: Music2,
+  instagram: Instagram,
+  twitter: Twitter,
+  facebook: Facebook,
+  twitch: Twitch,
+  netflix: Clapperboard,
+  tiktok: Music2,
+  telegram: Send,
+  steam: Gamepad2,
+  cloudflare: Cloud
 }
 
 const ZapretPage: React.FC = () => {
@@ -116,6 +142,12 @@ const ZapretPage: React.FC = () => {
   // Dashboard metrics (session counters of the current run)
   const [packetsFiltered, setPacketsFiltered] = useState(0)
   const [logLines, setLogLines] = useState<string[]>([])
+  // Секции следуют принципу «одна открыта»: страница не превращается
+  // в длинную ленту, и для IP-списков не нужен скролл.
+  const [openSection, setOpenSection] = useState<string>('hosts')
+  const toggleSection = (id: string): void => {
+    setOpenSection((current) => (current === id ? '' : id))
+  }
 
   const handleCheckUpdate = async (force: boolean): Promise<void> => {
     setUpdateChecking(true)
@@ -382,9 +414,9 @@ const ZapretPage: React.FC = () => {
           : 'SYSTEM SECURE'
 
   return (
-    <main className="page-shell">
+    <main className="page-shell zapret-page">
       <PageHeader
-        icon={<ZapBolt size={26} />}
+        icon={<Network size={24} />}
         accent="white"
         eyebrow={t('nav.workspace')}
         back="/home"
@@ -395,7 +427,7 @@ const ZapretPage: React.FC = () => {
       />
 
       <ServiceOverview
-        icon={<ZapBolt size={20} />}
+        icon={<Network size={19} />}
         label={t('common.state')}
         title={t(running ? 'home.state.running' : status.state === 'error' ? 'home.state.error' : status.state === 'starting' ? 'home.state.starting' : status.state === 'stopping' ? 'home.state.stopping' : 'home.state.stopped')}
         note={status.state === 'error' && startHint ? t(startHint) : undefined}
@@ -449,7 +481,8 @@ const ZapretPage: React.FC = () => {
       <div className="page-grid xl:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)]">
           <div className="page-stack">
             <CollapsibleSection
-              defaultOpen
+              open={openSection === 'hosts'}
+              onToggle={() => toggleSection('hosts')}
               title={t('zapret.hostsTitle')}
               icon={<FileText size={14} className="text-[var(--text-2)]" />}
             >
@@ -481,6 +514,8 @@ const ZapretPage: React.FC = () => {
               )}
             </CollapsibleSection>
             <CollapsibleSection
+              open={openSection === 'test'}
+              onToggle={() => toggleSection('test')}
               title={t('zapret.testTitle')}
               icon={<FlaskConical size={14} className="text-[var(--text-2)]" />}
             >
@@ -517,10 +552,12 @@ const ZapretPage: React.FC = () => {
               )}
             </CollapsibleSection>
             <CollapsibleSection
+              open={openSection === 'profiles'}
+              onToggle={() => toggleSection('profiles')}
               title={t('zapret.profilesTitle')}
               icon={<Globe size={14} className="text-[var(--text-2)]" />}
             >
-              <div className="flex items-center justify-between mb-4">
+              <div className="profiles-toolbar flex items-center justify-between mb-4">
                 <div className="flex gap-2">
                   <button onClick={handleCheckHealth} disabled={healthChecking} className="btn-ghost">
                     <Activity size={14} />
@@ -531,15 +568,15 @@ const ZapretPage: React.FC = () => {
                     disabled={selectedProfiles.length === 0 || profileApplying}
                     className="btn-primary"
                   >
-                    <ZapBolt size={14} />
+                    <Globe size={14} />
                     {profileApplying ? t('zapret.applying') : t('zapret.restoreInternet')}
                   </button>
                 </div>
               </div>
-              <p className="text-[var(--text-3)] text-xs mb-4">
+              <p className="profiles-hint text-[var(--text-3)] text-xs mb-4">
                 {t('zapret.profilesHint')}
               </p>
-              <div className="flex gap-2 mb-3">
+              <div className="profiles-presets flex gap-2 mb-3">
                 <button onClick={handlePresetAll} className="btn-ghost">
                   {t('zapret.all')}
                 </button>
@@ -558,28 +595,29 @@ const ZapretPage: React.FC = () => {
                   {t('zapret.rollback')}
                 </button>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="service-profile-grid">
                 {serviceProfiles.map((profile) => {
                   const health = healthResults.find((h) => h.profileId === profile.id)
+                  const selected = selectedProfiles.includes(profile.id)
+                  const ServiceIcon = SERVICE_ICONS[profile.id] ?? Globe
                   return (
                     <label
                       key={profile.id}
-                      className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-all text-sm ${
-                        selectedProfiles.includes(profile.id)
-                          ? 'border-[var(--line-strong)] bg-[var(--wash)]'
-                          : 'border-[var(--line)] hover:border-[var(--line)]'
-                      }`}
+                      className={'service-profile' + (selected ? ' is-selected' : '')}
+                      title={PROFILE_KEYS[profile.id] ? t(PROFILE_KEYS[profile.id]) : profile.description}
                     >
-                      <span className="text-lg">{profile.icon}</span>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[var(--text-2)] font-medium">{profile.name}</div>
-                        <div className="text-[var(--text-3)] text-xs truncate">{PROFILE_KEYS[profile.id] ? t(PROFILE_KEYS[profile.id]) : profile.description}</div>
-                      </div>
+                      <span className="service-profile-icon" aria-hidden="true">
+                        <ServiceIcon size={16} strokeWidth={1.8} />
+                      </span>
+                      <span className="service-profile-copy">
+                        <span className="service-profile-name">{profile.name}</span>
+                        <span className="service-profile-note">{PROFILE_KEYS[profile.id] ? t(PROFILE_KEYS[profile.id]) : profile.description}</span>
+                      </span>
                       {health && (
                         <span
-                          className={`ml-auto shrink-0 w-2.5 h-2.5 rounded-full ${
+                          className={`service-profile-health ${
                             health.status === 'ok'
-                              ? 'bg-[var(--accent)] shadow-[0_0_8px_var(--accent-line)]'
+                              ? 'bg-[var(--accent)]'
                               : health.status === 'slow'
                                 ? 'bg-[var(--warning)]'
                                 : health.status === 'fail'
@@ -592,14 +630,14 @@ const ZapretPage: React.FC = () => {
                       <button
                         type="button"
                         role="switch"
-                        aria-checked={selectedProfiles.includes(profile.id)}
-                        data-on={selectedProfiles.includes(profile.id)}
+                        aria-checked={selected}
+                        data-on={selected}
                         onClick={(e) => {
                           e.preventDefault()
                           e.stopPropagation()
                           handleToggleProfile(profile.id)
                         }}
-                        className={`ui-switch no-drag ${health ? '' : 'ml-auto'}`}
+                        className="ui-switch service-profile-switch no-drag"
                       >
                         <span className="ui-switch-thumb" />
                       </button>
@@ -609,43 +647,55 @@ const ZapretPage: React.FC = () => {
               </div>
             </CollapsibleSection>
             <CollapsibleSection
+              open={openSection === 'ip'}
+              onToggle={() => toggleSection('ip')}
               title={t('zapret.ipTitle')}
               icon={<ListChecks size={14} className="text-[var(--text-2)]" />}
             >
-              <div className="grid grid-cols-1 gap-2 mb-4">
-                {curatedSets.map((set) => (
-                  <label
-                    key={set.id}
-                    className="flex items-center gap-3 cursor-pointer text-sm rounded-lg border border-[var(--line-soft)] bg-[var(--wash)] px-3 py-2"
-                  >
-                    <span className="text-[var(--text-2)]">{set.name}</span>
-                    <span className="text-[var(--text-3)] text-xs truncate">{IPSET_KEYS[set.id] ? t(IPSET_KEYS[set.id]) : set.description}</span>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={selectedSets.includes(set.id)}
-                      data-on={selectedSets.includes(set.id)}
-                      onClick={(e) => {
-                        e.preventDefault()
-                        e.stopPropagation()
-                        handleToggleSet(set.id)
-                      }}
-                      className="ui-switch no-drag ml-auto"
+              <div className="ipset-grid">
+                {curatedSets.map((set) => {
+                  const on = selectedSets.includes(set.id)
+                  const note = IPSET_KEYS[set.id] ? t(IPSET_KEYS[set.id]) : set.description
+                  return (
+                    <label
+                      key={set.id}
+                      className="ipset-item"
+                      data-on={on}
+                      title={`${set.name} — ${note}`}
+                      onClick={() => handleToggleSet(set.id)}
                     >
-                      <span className="ui-switch-thumb" />
-                    </button>
-                  </label>
-                ))}
+                      <span className="ipset-copy">
+                        <span className="ipset-name">{set.name}</span>
+                        <span className="ipset-note">{note}</span>
+                      </span>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={on}
+                        aria-label={set.name}
+                        data-on={on}
+                        onClick={(e) => {
+                          e.preventDefault()
+                          e.stopPropagation()
+                          handleToggleSet(set.id)
+                        }}
+                        className="ui-switch-violet no-drag"
+                      >
+                        <span className="ui-switch-thumb" />
+                      </button>
+                    </label>
+                  )
+                })}
               </div>
 
               <textarea
                 value={customDomains}
                 onChange={(e) => setCustomDomains(e.target.value)}
                 placeholder={t('zapret.ipPlaceholder')}
-                className="w-full h-16 bg-[var(--wash)] border border-[var(--line)] rounded-lg p-3 text-xs resize-none focus:outline-none focus:border-[var(--line-strong)] font-mono mb-3 placeholder:text-[var(--text-3)]"
+                className="w-full h-14 bg-[var(--wash)] border border-[var(--line)] rounded-lg p-2.5 text-xs resize-none focus:outline-none focus:border-[var(--line-strong)] font-mono mb-2 placeholder:text-[var(--text-3)]"
               />
 
-              <div className="flex flex-wrap gap-3">
+              <div className="flex flex-wrap gap-2">
                 <button onClick={handleApplyIpList} className="btn-primary">
                   {t('zapret.apply')}
                 </button>
@@ -664,6 +714,8 @@ const ZapretPage: React.FC = () => {
               )}
             </CollapsibleSection>
             <CollapsibleSection
+              open={openSection === 'update'}
+              onToggle={() => toggleSection('update')}
               title={t('update.title')}
               icon={<DownloadCloud size={14} className="text-[var(--text-2)]" />}
             >

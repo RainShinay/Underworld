@@ -1,8 +1,9 @@
 import { spawn } from 'node:child_process'
 import crypto from 'node:crypto'
-import { rm, mkdtemp } from 'node:fs/promises'
+import { rm, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 
 const port = 8799
 const base = 'http://127.0.0.1:' + port
@@ -10,6 +11,10 @@ const admin = 'test-admin-' + crypto.randomBytes(8).toString('hex')
 const dir = await mkdtemp(join(tmpdir(), 'underworld-api-'))
 const dbPath = join(dir, 'test.db')
 const serverPath = new URL('../src/server.mjs', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
+const keyPair = crypto.generateKeyPairSync('ed25519')
+const privateKeyPath = join(dir, 'license-private.pem')
+await writeFile(privateKeyPath, keyPair.privateKey.export({ type: 'pkcs8', format: 'pem' }))
+const keyPepper = crypto.randomBytes(32).toString('hex')
 const env = {
   ...process.env,
   PORT: String(port),
@@ -17,7 +22,10 @@ const env = {
   DB_PATH: dbPath,
   ADMIN_TOKEN: admin,
   SITE_ORIGIN: 'https://underworld.test',
-  LICENSE_PRIVATE_KEY_PATH: process.env.TEST_LICENSE_KEY || '',
+  LICENSE_PRIVATE_KEY_PATH: privateKeyPath,
+  LICENSE_KEY_PEPPER: keyPepper,
+  TELEGRAM_SUPPORT: 'underworld_test',
+  PUBLIC_SITE_URL: 'https://underworld.test',
   TELEMETRY_RETENTION_DAYS: '90'
 }
 const child = spawn(process.execPath, [serverPath], { env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
@@ -171,27 +179,221 @@ try {
   const stats = await req('/api/admin/stats', { headers: { authorization: 'Bearer ' + admin } })
   check('admin stats', stats.status === 200 && stats.json.accounts.total >= 1 && stats.json.telemetry.events24h >= 2, stats)
 
-  if (process.env.TEST_LICENSE_KEY) {
-    const license = await req('/api/admin/licenses', {
-      method: 'POST',
-      headers: { authorization: 'Bearer ' + admin },
-      body: { email, days: 30, features: ['warp-auto', 'diagnostics-export'] }
-    })
-    check('license issued', license.status === 201 && license.json.key.startsWith('UW1.'), license.status)
-    const parts = license.json.key.split('.')
-    const raw = Buffer.from(parts[1], 'base64url')
-    const signature = Buffer.from(parts[2], 'base64url')
-    const pub = crypto.createPublicKey({
-      key: { kty: 'OKP', crv: 'Ed25519', x: '2GD5NGxvVbfdP-lqIDwNkuWkMEjiavgRd5m7oHRuUbo' },
-      format: 'jwk'
-    })
-    check('license signature verifies', crypto.verify(null, raw, pub, signature))
-    const payload = JSON.parse(raw.toString('utf8'))
-    const expected = Date.now() + 30 * 86400000
-    check('license payload', payload.plan === 'pro' && payload.email === email && Math.abs(payload.expiresAt - expected) < 10000)
-  } else {
-    console.log('SKIP license signing (TEST_LICENSE_KEY not set)')
-  }
+  const products = await req('/api/license/products')
+  check('license products seeded', products.status === 200 && products.json.products.length === 20, products)
+  check(
+    'public product has devices and price',
+    products.json.products.some((p) => p.id === 'pro-30-2' && p.maxActivations === 2 && p.priceRub === 399)
+  )
+  check(
+    'five-device tariff exists',
+    products.json.products.some((p) => p.id === 'pro-365-5' && p.maxActivations === 5 && p.priceRub === 3690)
+  )
+
+  const orderCreate = await req('/api/orders', {
+    method: 'POST',
+    body: { productId: 'pro-90-3', acceptTerms: true, telegram: '@buyer_test', email, note: 'test order' }
+  })
+  check(
+    'telegram order created',
+    orderCreate.status === 201 && /^ORD-[A-F0-9]{10}$/.test(orderCreate.json.order.id) &&
+      orderCreate.json.order.status === 'new' && orderCreate.json.order.amountRub === 1149 &&
+      String(orderCreate.json.telegramUrl).startsWith('https://t.me/underworld_test?text='),
+    orderCreate
+  )
+  const orderId = orderCreate.json.order.id
+
+  const orderList = await req('/api/admin/orders', { headers: { authorization: 'Bearer ' + admin } })
+  check('admin sees order', orderList.status === 200 && orderList.json.orders.some((item) => item.id === orderId), orderList)
+
+  const orderPaid = await req('/api/admin/orders/' + orderId + '/status', {
+    method: 'PATCH', headers: { authorization: 'Bearer ' + admin }, body: { status: 'paid' }
+  })
+  check('order marked paid', orderPaid.status === 200 && orderPaid.json.order.status === 'paid' && orderPaid.json.order.paidAt, orderPaid)
+
+  const orderIssue = await req('/api/admin/orders/' + orderId + '/issue', {
+    method: 'POST', headers: { authorization: 'Bearer ' + admin }, body: {}
+  })
+  check(
+    'order issued license',
+    orderIssue.status === 201 && orderIssue.json.order.status === 'fulfilled' &&
+      orderIssue.json.order.licenseKeyId && /^UW-/.test(orderIssue.json.key),
+    orderIssue
+  )
+  const orderKey = orderIssue.json.key
+  const orderKeyId = orderIssue.json.order.licenseKeyId
+
+  const claim = await req('/api/account/licenses/claim', { method: 'POST', headers: auth, body: { key: orderKey } })
+  check('license claimed by account', claim.status === 200 && claim.json.license.id === orderKeyId, claim)
+
+  const claimedList = await req('/api/account/licenses', { headers: auth })
+  check(
+    'account lists license and device limit',
+    claimedList.status === 200 && claimedList.json.licenses.some((item) => item.id === orderKeyId && item.maxActivations === 3),
+    claimedList
+  )
+
+  const orderDevice = 'test-order-device-aaaa'
+  const orderActivation = await req('/api/license/activate', {
+    method: 'POST', body: { key: orderKey, deviceId: orderDevice, deviceLabel: 'Order PC' }
+  })
+  check('order license activates', orderActivation.status === 200, orderActivation)
+
+  const withDevices = await req('/api/account/licenses/' + orderKeyId, { headers: auth })
+  const accountDevice = withDevices.json.license.devices.find((item) => item.label === 'Order PC')
+  check('account sees activation device', withDevices.status === 200 && accountDevice && accountDevice.active === true, withDevices)
+
+  const blockedDevice = await req('/api/account/licenses/' + orderKeyId + '/devices/' + accountDevice.id, {
+    method: 'PATCH', headers: auth, body: { blocked: true }
+  })
+  check(
+    'owner blocks device',
+    blockedDevice.status === 200 &&
+      blockedDevice.json.license.devices.find((item) => item.id === accountDevice.id).blockedAt,
+    blockedDevice
+  )
+  const blockedActivation = await req('/api/license/activate', {
+    method: 'POST', body: { key: orderKey, deviceId: orderDevice }
+  })
+  check('blocked device cannot activate', blockedActivation.status === 403 && blockedActivation.json.error.code === 'DEVICE_BLOCKED', blockedActivation)
+
+  const unblockedDevice = await req('/api/account/licenses/' + orderKeyId + '/devices/' + accountDevice.id, {
+    method: 'PATCH', headers: auth, body: { blocked: false }
+  })
+  check('owner unblocks device', unblockedDevice.status === 200 && !unblockedDevice.json.license.devices.find((item) => item.id === accountDevice.id).blockedAt, unblockedDevice)
+  const reactivated = await req('/api/license/activate', {
+    method: 'POST', body: { key: orderKey, deviceId: orderDevice }
+  })
+  check('unblocked device can activate', reactivated.status === 200, reactivated)
+
+  const releasedDevice = await req('/api/account/licenses/' + orderKeyId + '/devices/' + accountDevice.id, {
+    method: 'DELETE', headers: auth
+  })
+  check('owner releases device', releasedDevice.status === 200 && !releasedDevice.json.license.devices.find((item) => item.id === accountDevice.id).active, releasedDevice)
+
+  const issued = await req('/api/admin/keys', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ' + admin },
+    body: { productId: 'pro-30-2', count: 2, email, note: 'test batch' }
+  })
+  check('key batch issued', issued.status === 201 && issued.json.keys.length === 2, issued)
+  const keyA = issued.json.keys[0]
+  const keyB = issued.json.keys[1]
+  check('issued key format', /^UW-[A-Z0-9]{5}-[A-Z0-9]{5}-[A-Z0-9]{5}-[A-Z0-9]{5}$/.test(keyA.key), keyA.key)
+  check('issue response includes id and last4', keyA.id && keyA.last4 && keyA.key.endsWith(keyA.last4), keyA)
+
+  const mutated = keyA.key.slice(0, -1) + (keyA.key.endsWith('A') ? 'B' : 'A')
+  const badChecksum = await req('/api/license/activate', {
+    method: 'POST',
+    body: { key: mutated, deviceId: 'test-device-aaaaaaaa' }
+  })
+  check('invalid checksum rejected', badChecksum.status === 400 && badChecksum.json.error.code === 'INVALID_KEY', badChecksum)
+
+  const device1 = 'test-device-aaaaaaaa'
+  const device2 = 'test-device-bbbbbbbb'
+  const device3 = 'test-device-cccccccc'
+  const device4 = 'test-device-dddddddd'
+  const first = await req('/api/license/activate', { method: 'POST', body: { key: keyA.key, deviceId: device1, deviceLabel: 'Test PC' } })
+  check('first activation', first.status === 200 && first.json.license.startsWith('UW2.'), first)
+  check('activation count one', first.json.key.activations === 1 && first.json.key.maxActivations === 2, first.json.key)
+  const parts = first.json.license.split('.')
+  const raw = Buffer.from(parts[1], 'base64url')
+  const signature = Buffer.from(parts[2], 'base64url')
+  check('v2 signature verifies', crypto.verify(null, raw, keyPair.publicKey, signature))
+  const payload = JSON.parse(raw.toString('utf8'))
+  check(
+    'v2 payload',
+    payload.v === 2 && payload.plan === 'pro' && payload.keyId === keyA.id && payload.expiresAt > Date.now(),
+    payload
+  )
+
+  const sameDevice = await req('/api/license/activate', { method: 'POST', body: { key: keyA.key, deviceId: device1 } })
+  check('same device is idempotent', sameDevice.status === 200 && sameDevice.json.key.activations === 1, sameDevice)
+
+  const second = await req('/api/license/activate', { method: 'POST', body: { key: keyA.key, deviceId: device2 } })
+  check('second device activation', second.status === 200 && second.json.key.activations === 2, second)
+
+  const third = await req('/api/license/activate', { method: 'POST', body: { key: keyA.key, deviceId: device3 } })
+  check('activation limit blocks third device', third.status === 409 && third.json.error.code === 'ACTIVATION_LIMIT', third)
+
+  const release = await req('/api/license/release', { method: 'POST', body: { keyId: keyA.id, deviceId: device2 } })
+  check('device release', release.status === 200 && release.json.ok === true, release)
+  const thirdRetry = await req('/api/license/activate', { method: 'POST', body: { key: keyA.key, deviceId: device3 } })
+  check('released slot can be reused', thirdRetry.status === 200 && thirdRetry.json.key.activations === 2, thirdRetry)
+
+  const reset = await req('/api/admin/keys/' + keyA.id + '/reset', {
+    method: 'POST', headers: { authorization: 'Bearer ' + admin }
+  })
+  check('admin reset releases slots', reset.status === 200 && reset.json.key.activations === 0, reset)
+
+  const revoked = await req('/api/admin/keys/' + keyA.id + '/revoke', {
+    method: 'POST', headers: { authorization: 'Bearer ' + admin }, body: { reason: 'test' }
+  })
+  check('admin revoke', revoked.status === 200 && revoked.json.key.status === 'revoked', revoked)
+  const blocked = await req('/api/license/activate', { method: 'POST', body: { key: keyA.key, deviceId: device4 } })
+  check('revoked key blocks activation', blocked.status === 403 && blocked.json.error.code === 'KEY_REVOKED', blocked)
+
+  const beforeExtend = Date.parse(keyB.expiresAt)
+  const extend = await req('/api/admin/keys/' + keyB.id + '/extend', {
+    method: 'POST', headers: { authorization: 'Bearer ' + admin }, body: { days: 30 }
+  })
+  check('admin extend', extend.status === 200 && Date.parse(extend.json.key.expiresAt) > beforeExtend + 29 * 864e5, extend)
+
+  const search = await req('/api/admin/keys?q=' + encodeURIComponent(keyB.last4), {
+    headers: { authorization: 'Bearer ' + admin }
+  })
+  check('key search by last4', search.status === 200 && search.json.keys.some((k) => k.id === keyB.id), search)
+
+  const list = await req('/api/admin/keys?limit=100', { headers: { authorization: 'Bearer ' + admin } })
+  check('key list hides plaintext', list.status === 200 && !JSON.stringify(list.json).includes(keyA.key), list.status)
+
+  const detail = await req('/api/admin/keys/' + keyA.id, { headers: { authorization: 'Bearer ' + admin } })
+  check(
+    'key detail shows released devices',
+    detail.status === 200 && detail.json.key.devices.length >= 3 &&
+      detail.json.key.devices.every((device) => Boolean(device.deactivatedAt)),
+    detail.json?.key?.devices
+  )
+
+  const audit = await req('/api/admin/audit?limit=100', { headers: { authorization: 'Bearer ' + admin } })
+  const actions = new Set((audit.json?.audit || []).map((entry) => entry.action))
+  check(
+    'audit records admin lifecycle',
+    audit.status === 200 && actions.has('key.issue') && actions.has('key.reset') &&
+      actions.has('key.revoke') && actions.has('key.extend'),
+    actions
+  )
+  check('audit has no plaintext key', audit.status === 200 && !JSON.stringify(audit.json).includes(keyA.key), 'plaintext leak')
+
+  const statsAfter = await req('/api/admin/stats', { headers: { authorization: 'Bearer ' + admin } })
+  check(
+    'license stats',
+    statsAfter.status === 200 && statsAfter.json.licenses.total === 3 && statsAfter.json.licenses.revoked === 1 &&
+      statsAfter.json.orders.fulfilled === 1,
+    statsAfter.json?.licenses
+  )
+
+  const legacy = await req('/api/admin/licenses', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ' + admin },
+    body: { email, days: 30, features: ['warp-auto', 'diagnostics-export'] }
+  })
+  check('legacy v1 license issued', legacy.status === 201 && legacy.json.key.startsWith('UW1.'), legacy)
+  const lp = legacy.json.key.split('.')
+  check(
+    'legacy v1 signature verifies',
+    crypto.verify(
+      null,
+      Buffer.from(lp[1], 'base64url'),
+      keyPair.publicKey,
+      Buffer.from(lp[2], 'base64url')
+    )
+  )
+  const legacyPayload = JSON.parse(Buffer.from(lp[1], 'base64url').toString('utf8'))
+  check(
+    'legacy v1 payload',
+    legacyPayload.plan === 'pro' && legacyPayload.email === email && Math.abs(legacyPayload.expiresAt - Date.now() - 30 * 864e5) < 20000
+  )
 
   const logout = await req('/api/auth/logout', { method: 'POST', headers: auth })
   check('logout', logout.status === 200, logout)
@@ -204,6 +406,54 @@ try {
   check('account deletion', remove.status === 200, remove)
   const afterDelete = await req('/api/auth/login', { method: 'POST', body: { email, password } })
   check('deleted account cannot login', afterDelete.status === 401, afterDelete)
+
+  // Retention: old key and audit rows are removed; current rows stay.
+  const oldKey = await req('/api/admin/keys', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ' + admin },
+    body: { productId: 'pro-30-1', count: 1, email: 'retention@example.com' }
+  })
+  const retentionId = oldKey.json.keys[0].id
+  const revokedOld = await req('/api/admin/keys', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ' + admin },
+    body: { productId: 'pro-30-1', count: 1 }
+  })
+  const revokedOldId = revokedOld.json.keys[0].id
+  const oldDate = new Date(Date.now() - 400 * 864e5).toISOString()
+  const oldAuditDate = new Date(Date.now() - 800 * 864e5).toISOString()
+  const writeDb = new DatabaseSync(dbPath)
+  writeDb.prepare('UPDATE license_keys SET expires_at = ? WHERE id IN (?, ?)').run(oldDate, retentionId, revokedOldId)
+  writeDb
+    .prepare(
+      "INSERT INTO admin_audit (actor, action, target, detail, ip_hash, created_at) VALUES ('test', 'retention.test', 'old-target', NULL, NULL, ?)"
+    )
+    .run(oldAuditDate)
+  writeDb.close()
+  const revokedNow = await req('/api/admin/keys/' + revokedOldId + '/revoke', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ' + admin },
+    body: { reason: 'retention test' }
+  })
+  check('revoked old-expiry key prepared', revokedNow.status === 200, revokedNow)
+  const retention = await req('/api/admin/retention', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ' + admin }
+  })
+  check(
+    'retention removes expired key',
+    retention.status === 200 && retention.json.licenseDeleted >= 1 && retention.json.licenseRetentionDays === 365,
+    retention
+  )
+  check('retention removes old audit', retention.json.auditDeleted >= 1 && retention.json.auditRetentionDays === 730, retention)
+  const readDb = new DatabaseSync(dbPath)
+  const oldKeyRow = readDb.prepare('SELECT id FROM license_keys WHERE id = ?').get(retentionId)
+  const revokedRow = readDb.prepare('SELECT id FROM license_keys WHERE id = ?').get(revokedOldId)
+  const oldAuditRow = readDb.prepare("SELECT id FROM admin_audit WHERE target = 'old-target'").get()
+  readDb.close()
+  check('expired key row deleted', oldKeyRow === undefined, oldKeyRow)
+  check('recently revoked key kept', revokedRow !== undefined, revokedRow)
+  check('old audit row deleted', oldAuditRow === undefined, oldAuditRow)
 } catch (error) {
   failed += 1
   console.error('FAIL unhandled', error)

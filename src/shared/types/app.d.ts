@@ -21,8 +21,6 @@ interface BackgroundConfig {
   /** Недавно выбранные файлы, новые первыми; не больше 8. */
   mediaHistory?: BackgroundMediaEntry[]
   opacity?: number
-  glassmorphism?: boolean
-  glassOpacity?: number
 }
 
 interface AppConfig {
@@ -44,7 +42,6 @@ interface AppConfig {
   language?: 'en-US' | 'ru-RU' | 'zh-CN'
   uiScale?: number
   // Анимация фона: дрейфующий туман и взвесь в толще воды.
-  backgroundAnimated?: boolean
   /** Сайдбар прячется за стрелку-язычок, пока курсор не у края. */
   sidebarAutoHide?: boolean
   /** Характер неоновой обводки: выключена, тонкая, двойная или пульсирующая. */
@@ -84,14 +81,18 @@ interface AppConfig {
   warp?: WarpConfig
   hosts?: HostsConfig
   license?: LicenseConfig
+  licenseDeviceId?: string
 }
 
 interface LicenseConfig {
   key?: string
   plan?: 'free' | 'pro'
+  keyId?: string
   email?: string
   validUntil?: number
   features?: string[]
+  activations?: number
+  maxActivations?: number
   activatedAt?: number
 }
 
@@ -209,6 +210,33 @@ interface CloudStatus {
   error?: string
 }
 
+interface CloudDevice {
+  id: number
+  label: string
+  activatedAt: string
+  lastSeenAt: string
+  deactivatedAt?: string
+  blockedAt?: string
+  blockedReason?: string
+  active: boolean
+}
+
+interface CloudLicense {
+  id: string
+  prefix: string
+  last4: string
+  productId: string
+  termDays: number
+  maxActivations: number
+  activations: number
+  features: string[]
+  note?: string
+  status: 'active' | 'expired' | 'revoked'
+  issuedAt: string
+  expiresAt: string
+  devices: CloudDevice[]
+}
+
 interface TelemetryStatus {
   enabled: boolean
   available: boolean
@@ -223,9 +251,13 @@ interface TelemetryStatus {
 interface LicenseStatus {
   active: boolean
   plan: 'free' | 'pro'
+  keyId?: string
   email?: string
   validUntil?: number
   features: string[]
+  activations?: number
+  maxActivations?: number
+  online?: boolean
   error?: string
 }
 

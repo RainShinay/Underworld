@@ -80,7 +80,6 @@ const IntroSplash: React.FC = () => {
     <div className={'intro-splash' + (closing ? ' is-closing' : '')} role="presentation">
       <div className="intro-grid" aria-hidden="true" />
       <div className="intro-stage">
-        <div className="intro-halo" aria-hidden="true" />
         <div className="intro-orbit intro-orbit-a" aria-hidden="true" />
         <div className="intro-orbit intro-orbit-b" aria-hidden="true" />
         <LogoMark size={72} className="intro-logo" />

@@ -1,94 +1,99 @@
-import { createPublicKey, verify } from 'crypto'
+import { randomUUID } from 'crypto'
 import { getAppConfig, patchAppConfig } from '../config'
+import { onlineError, verifyLicense } from './license-codec'
 
 /**
- * Offline-лицензии Underworld Pro.
+ * Лицензии Underworld Pro.
  *
- * Ключ подписан Ed25519 приватным ключом, который хранится только у владельца
- * проекта (вне репозитория). В приложении лежит лишь публичная часть, поэтому
- * подделать план или срок нельзя даже правкой config.yaml.
+ * UW1 — старые офлайн-ключи, подписанные владельцем вручную. UW2 — ключи
+ * реестра: приложение активирует их онлайн, получает подписанный сервером
+ * payload и дальше проверяет его локально. Приватный ключ есть только у
+ * сервера; в приложении лежит публичная часть.
  *
- * Формат: UW1.<base64url(payload)>.<base64url(signature)>
+ * Формат: UW2.<base64url(payload)>.<base64url(signature)>
  */
 
-const PUBLIC_KEY = createPublicKey({
-  key: {
-    kty: 'OKP',
-    crv: 'Ed25519',
-    x: '2GD5NGxvVbfdP-lqIDwNkuWkMEjiavgRd5m7oHRuUbo'
-  },
-  format: 'jwk'
-})
+const ONLINE_TIMEOUT = 12000
 
-interface LicensePayload {
-  v: number
-  plan: 'pro'
-  email: string
-  issuedAt: number
-  expiresAt: number
-  features?: string[]
-}
-
-export type LicenseError = 'missing' | 'invalid' | 'expired' | 'unsupported'
-
-function decodePart(part: string): Buffer | null {
-  if (!/^[A-Za-z0-9_-]+$/.test(part)) return null
+function cloudEndpoint(cfg: AppConfig): string {
+  const raw = String(cfg.cloudApiUrl || process.env.UNDERWORLD_API_URL || __UNDERWORLD_API_URL__ || '').trim().replace(/\/+$/, '')
+  if (!raw) return ''
   try {
-    return Buffer.from(part, 'base64url')
+    const url = new URL(raw)
+    const local = ['localhost', '127.0.0.1', '::1'].includes(url.hostname)
+    if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) return ''
+    if (url.username || url.password || url.search || url.hash || url.pathname !== '/') return ''
+    return url.origin
   } catch {
-    return null
+    return ''
   }
 }
 
-function parsePayload(value: unknown): LicensePayload | null {
-  if (!value || typeof value !== 'object') return null
-  const p = value as Record<string, unknown>
-  if (p.v !== 1 || p.plan !== 'pro') return null
-  if (typeof p.email !== 'string' || !p.email.includes('@')) return null
-  if (typeof p.expiresAt !== 'number' || !Number.isFinite(p.expiresAt)) return null
-  if (p.issuedAt !== undefined && typeof p.issuedAt !== 'number') return null
-  if (p.features !== undefined && (!Array.isArray(p.features) || p.features.some((f) => typeof f !== 'string'))) {
-    return null
-  }
-  return {
-    v: 1,
-    plan: 'pro',
-    email: p.email,
-    issuedAt: typeof p.issuedAt === 'number' ? p.issuedAt : 0,
-    expiresAt: p.expiresAt,
-    features: Array.isArray(p.features) ? (p.features as string[]) : []
-  }
+function validDeviceId(value: string): boolean {
+  return /^[A-Za-z0-9-]{16,128}$/.test(value)
 }
 
-export function verifyLicense(raw: string): { ok: true; payload: LicensePayload } | { ok: false; error: LicenseError } {
-  const key = raw.trim()
-  if (!key) return { ok: false, error: 'missing' }
-  // Ключ — короткий подписанный JSON; всё длиннее заведомо мусор.
-  if (key.length > 4096) return { ok: false, error: 'invalid' }
-  const parts = key.split('.')
-  if (parts.length !== 3 || parts[0] !== 'UW1') return { ok: false, error: 'unsupported' }
+async function ensureDeviceId(cfg: AppConfig): Promise<string> {
+  const existing = String(cfg.licenseDeviceId || '').trim()
+  if (validDeviceId(existing)) return existing
+  const id = randomUUID()
+  await patchAppConfig({ licenseDeviceId: id })
+  return id
+}
 
-  const body = decodePart(parts[1])
-  const signature = decodePart(parts[2])
-  if (!body || !signature || signature.length !== 64) return { ok: false, error: 'invalid' }
-
-  let payload: LicensePayload | null = null
+async function activateOnline(raw: string): Promise<LicenseStatus> {
+  const cfg = await getAppConfig()
+  const base = cloudEndpoint(cfg)
+  if (!base) throw new Error('LICENSE_CLOUD_REQUIRED')
+  const deviceId = await ensureDeviceId(cfg)
+  let response: Response
   try {
-    payload = parsePayload(JSON.parse(body.toString('utf8')))
+    response = await fetch(base + '/api/license/activate', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        key: raw,
+        deviceId,
+        deviceLabel: process.platform === 'win32' ? 'Windows PC' : 'Desktop'
+      }),
+      signal: AbortSignal.timeout(ONLINE_TIMEOUT)
+    })
   } catch {
-    return { ok: false, error: 'invalid' }
+    throw new Error('LICENSE_OFFLINE')
   }
-  if (!payload) return { ok: false, error: 'invalid' }
 
-  let valid = false
+  let data: Record<string, unknown> = {}
   try {
-    valid = verify(null, body, PUBLIC_KEY, signature)
+    data = (await response.json()) as Record<string, unknown>
   } catch {
-    valid = false
+    /* сервер мог ответить без JSON */
   }
-  if (!valid) return { ok: false, error: 'invalid' }
-  if (payload.expiresAt <= Date.now()) return { ok: false, error: 'expired' }
-  return { ok: true, payload }
+  if (!response.ok) {
+    const error = data.error as { code?: string } | undefined
+    throw new Error('LICENSE_' + onlineError(error?.code).toUpperCase())
+  }
+
+  const license = typeof data.license === 'string' ? data.license.trim() : ''
+  const result = verifyLicense(license)
+  if (!result.ok || result.payload.v !== 2 || !result.payload.keyId) {
+    throw new Error('LICENSE_BAD_RESPONSE')
+  }
+
+  const meta = data.key as Record<string, unknown> | undefined
+  await patchAppConfig({
+    license: {
+      key: license,
+      plan: 'pro',
+      keyId: result.payload.keyId,
+      email: result.payload.email,
+      validUntil: result.payload.expiresAt,
+      features: result.payload.features ?? [],
+      activations: typeof meta?.activations === 'number' ? meta.activations : undefined,
+      maxActivations: typeof meta?.maxActivations === 'number' ? meta.maxActivations : undefined,
+      activatedAt: Date.now()
+    }
+  })
+  return getLicenseStatus()
 }
 
 export async function getLicenseStatus(): Promise<LicenseStatus> {
@@ -111,20 +116,32 @@ export async function getLicenseStatus(): Promise<LicenseStatus> {
     plan: 'pro',
     email: result.payload.email,
     validUntil: result.payload.expiresAt,
-    features: result.payload.features ?? []
+    features: result.payload.features ?? [],
+    keyId: result.payload.keyId,
+    activations: cfg.license?.activations,
+    maxActivations: cfg.license?.maxActivations,
+    online: result.payload.v === 2
   }
 }
 
 export async function activateLicense(raw: string): Promise<LicenseStatus> {
-  const result = verifyLicense(raw)
+  const input = raw.trim()
+  // Короткий формат UW-… — это ключ реестра. Он активируется на сервере,
+  // потому что только сервер знает, сколько устройств уже занято.
+  if (/^UW-/i.test(input)) return activateOnline(input.toUpperCase())
+
+  const result = verifyLicense(input)
   if (!result.ok) throw new Error('LICENSE_' + result.error.toUpperCase())
   await patchAppConfig({
     license: {
-      key: raw.trim(),
+      key: input,
       plan: 'pro',
+      keyId: result.payload.keyId,
       email: result.payload.email,
       validUntil: result.payload.expiresAt,
       features: result.payload.features ?? [],
+      activations: undefined,
+      maxActivations: undefined,
       activatedAt: Date.now()
     }
   })
@@ -132,13 +149,33 @@ export async function activateLicense(raw: string): Promise<LicenseStatus> {
 }
 
 export async function deactivateLicense(): Promise<LicenseStatus> {
+  const cfg = await getAppConfig()
+  const key = cfg.license?.key?.trim() ?? ''
+  const keyId = String(cfg.license?.keyId || '').trim()
+  const base = cloudEndpoint(cfg)
+  if (key.startsWith('UW2.') && keyId && base && validDeviceId(String(cfg.licenseDeviceId || ''))) {
+    try {
+      // Освобождаем слот по keyId: исходный короткий ключ на устройстве не хранится.
+      await fetch(base + '/api/license/release', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ keyId, deviceId: cfg.licenseDeviceId }),
+        signal: AbortSignal.timeout(5000)
+      })
+    } catch {
+      /* офлайн-выход допустим */
+    }
+  }
   await patchAppConfig({
     license: {
       key: '',
       plan: 'free',
+      keyId: undefined,
       email: undefined,
       validUntil: undefined,
       features: [],
+      activations: undefined,
+      maxActivations: undefined,
       activatedAt: undefined
     }
   })

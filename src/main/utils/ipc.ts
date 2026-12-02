@@ -65,6 +65,8 @@ import { setBaseUiScale } from './ui-scale'
 import { setAutoLaunch, getAutoLaunchEnabled } from '../core/autolaunch'
 import { notify } from '../core/notifications'
 import { updateTrayMenu } from '../core/tray'
+import { refreshAppWindowIcons } from './accent-icon'
+import { currentPalette } from './theme-palette'
 import { runStrategyTests, getStrategyTestResults, isStrategyTestRunning } from '../core/zapret-tester'
 import { getCuratedIpSets, getIpListSnapshot, applyIpListPatch, clearIpList, restoreIpListBackup } from '../core/zapret-iplist'
 import { getServiceProfiles, getServiceProfileById, getDomainsForProfiles, getIpRangesForProfiles } from '../core/service-profiles'
@@ -97,6 +99,9 @@ import {
   listCloudSessions,
   revokeCloudSession,
   revokeOtherCloudSessions,
+  listCloudLicenses,
+  claimCloudLicense,
+  updateCloudDevice,
   setCloudEndpoint
 } from '../core/cloud'
 import { getTelemetryStatus, setTelemetryConsent, track, initTelemetry } from '../core/telemetry'
@@ -121,12 +126,18 @@ export function registerIpcMainHandlers(): void {
   'app:patchConfig',
   h(async (patch) => {
     const result = await patchAppConfig(patch as Partial<AppConfig>)
-    // Язык меняется на лету: меню трея строится в главном процессе,
-    // поэтому его нужно пересобрать сразу, а не после действия с сервисом.
-    // Акцент трея зависит и от языка, и от темы, и от своего фона (градиент
-    // или цвет задают акцент сами) — его тоже пересобираем сразу.
-    if (patch && typeof patch === 'object' && ('language' in patch || 'themePreset' in patch || 'background' in patch)) {
+    // Язык, тема и уровень движения меняются на лету: popover трея живёт
+    // в главном процессе и должен обновиться сразу, не дожидаясь действия
+    // с сервисом. Акцент системных иконок зависит от темы или своего фона.
+    if (
+      patch &&
+      typeof patch === 'object' &&
+      ('language' in patch || 'themePreset' in patch || 'background' in patch || 'motionLevel' in patch)
+    ) {
       updateTrayMenu()
+      if ('themePreset' in patch || 'background' in patch) {
+        refreshAppWindowIcons(currentPalette().accent)
+      }
     }
     return result
   })
@@ -260,6 +271,13 @@ export function registerIpcMainHandlers(): void {
   ipcMain.handle('cloud:sessions', h(() => listCloudSessions()))
   ipcMain.handle('cloud:revokeSession', h((id) => revokeCloudSession(id as string)))
   ipcMain.handle('cloud:revokeOtherSessions', h(() => revokeOtherCloudSessions()))
+  ipcMain.handle('cloud:licenses', h(() => listCloudLicenses()))
+  ipcMain.handle('cloud:claimLicense', h((key) => claimCloudLicense(key as string)))
+  ipcMain.handle('cloud:updateDevice', h((licenseId, deviceId, action) => updateCloudDevice(
+    licenseId as string,
+    Number(deviceId),
+    action as 'release' | 'block' | 'unblock'
+  )))
 
   // ---- Anonymous telemetry ------------------------------------------------------
   ipcMain.handle('telemetry:status', h(() => getTelemetryStatus()))

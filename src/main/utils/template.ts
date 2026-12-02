@@ -12,16 +12,13 @@ export const defaultConfig: AppConfig = {
     type: 'animated',
     gradientFrom: '#0a0a0a',
     gradientTo: '#161616',
-    opacity: 1,
-    glassmorphism: true,
-    glassOpacity: 0.6
+    opacity: 1
   },
   disableTray: false,
   autoLaunch: false,
   silentStart: false,
   language: 'ru-RU',
   uiScale: 1,
-  backgroundAnimated: true,
   sidebarAutoHide: false,
   neonStyle: 'line',
   opaqueButtons: false,
@@ -76,5 +73,6 @@ export const defaultConfig: AppConfig = {
   },
   license: {
     plan: 'free'
-  }
+  },
+  licenseDeviceId: ''
 }

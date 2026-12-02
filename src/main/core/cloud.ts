@@ -24,7 +24,7 @@ function sessionPath(): string {
 }
 
 function apiEndpointFromConfig(cfg: AppConfig): string {
-  const raw = String(cfg.cloudApiUrl || process.env.UNDERWORLD_API_URL || '').trim()
+  const raw = String(cfg.cloudApiUrl || process.env.UNDERWORLD_API_URL || __UNDERWORLD_API_URL__ || '').trim()
   if (!raw) return ''
   return normalizeEndpoint(raw)
 }
@@ -255,6 +255,40 @@ export async function revokeCloudSession(id: string): Promise<void> {
 export async function revokeOtherCloudSessions(): Promise<number> {
   const data = await request('/api/auth/sessions', { method: 'DELETE' })
   return Number(data.removed || 0)
+}
+
+export async function listCloudLicenses(): Promise<CloudLicense[]> {
+  const data = await request('/api/account/licenses')
+  if (!Array.isArray(data.licenses)) throw new Error('CLOUD_BAD_RESPONSE')
+  return data.licenses as CloudLicense[]
+}
+
+export async function claimCloudLicense(key: string): Promise<CloudLicense> {
+  const clean = String(key || '').trim()
+  if (!/^UW-[A-Z0-9]{5}(?:-[A-Z0-9]{5}){3}$/.test(clean)) throw new Error('INVALID_KEY')
+  const data = await request('/api/account/licenses/claim', { method: 'POST', body: { key: clean } })
+  if (!data.license) throw new Error('CLOUD_BAD_RESPONSE')
+  return data.license as CloudLicense
+}
+
+export async function updateCloudDevice(
+  licenseId: string,
+  deviceId: number,
+  action: 'release' | 'block' | 'unblock'
+): Promise<CloudLicense> {
+  if (!/^[0-9a-f-]{36}$/.test(String(licenseId || ''))) throw new Error('CLOUD_BAD_RESPONSE')
+  if (!Number.isInteger(deviceId) || deviceId < 1) throw new Error('CLOUD_BAD_RESPONSE')
+  let data: Record<string, unknown>
+  if (action === 'release') {
+    data = await request('/api/account/licenses/' + licenseId + '/devices/' + deviceId, { method: 'DELETE' })
+  } else {
+    data = await request('/api/account/licenses/' + licenseId + '/devices/' + deviceId, {
+      method: 'PATCH',
+      body: { blocked: action === 'block' }
+    })
+  }
+  if (!data.license) throw new Error('CLOUD_BAD_RESPONSE')
+  return data.license as CloudLicense
 }
 
 export async function setCloudEndpoint(value: string): Promise<CloudStatus> {

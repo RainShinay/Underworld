@@ -26,7 +26,7 @@
   if (siteUrl) {
     try {
       const base = new URL(siteUrl);
-      const path = window.location.pathname.replace(/\/index\.html$/, "/");
+      const path = window.location.pathname.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
       const url = new URL(base.toString());
       url.pathname = path;
       url.search = "";
@@ -59,6 +59,15 @@
       a.setAttribute("rel", "noreferrer");
     }
   });
+  const heroDownload = $("[data-download-hero]");
+  if (heroDownload) {
+    const dot = $(".win-dot", heroDownload);
+    heroDownload.replaceChildren(
+      ...(dot ? [dot] : []),
+      document.createTextNode(available(downloadUrl) ? " Скачать для Windows" : " Скачать скоро")
+    );
+    heroDownload.classList.toggle("is-pending", !available(downloadUrl));
+  }
   const main = $("#downloadMain");
   const portable = $("#downloadPortable");
   if (main && available(downloadUrl)) {
@@ -85,6 +94,8 @@
         toast("Сборка готовится. Ссылка появится после первого релиза.");
       });
     });
+    if (main) main.textContent = "Скачать скоро";
+    if (portable && !available(portableUrl)) portable.textContent = "Portable · скоро";
   }
   const buildNote = $("#buildNote");
   if (buildNote) {
@@ -104,10 +115,12 @@
   if ($("#sizeLabel") && cfg.size) $("#sizeLabel").textContent = cfg.size;
 
   // ---- Внешние ссылки ---------------------------------------------------
-  [["githubUrl", "[data-github]"], ["telegramUrl", "[data-telegram]"]].forEach(([key, sel]) => {
-    if (!available(cfg[key])) return;
+  const telegramHref = cfg.telegramUrl ||
+    (cfg.telegramSupport ? "https://t.me/" + String(cfg.telegramSupport).replace(/^@/, "") : "");
+  [["githubUrl", "[data-github]"], [telegramHref, "[data-telegram]"]].forEach(([href, sel]) => {
+    if (!available(href)) return;
     $$(sel).forEach((a) => {
-      a.href = cfg[key];
+      a.href = href;
       a.target = "_blank";
       a.rel = "noreferrer";
     });
@@ -117,21 +130,51 @@
     if (a.getAttribute("href") === "#") {
       a.addEventListener("click", (e) => {
         e.preventDefault();
-        toast("Ссылка появится после публикации репозитория.");
+        toast("Контакт появится после настройки config.js.");
       });
     }
   });
 
   // ---- Pro --------------------------------------------------------------
-  $$("[data-purchase]").forEach((b) => {
-    if (available(cfg.purchaseUrl)) {
-      b.addEventListener("click", () => window.open(cfg.purchaseUrl, "_blank", "noopener"));
-    } else {
-      b.addEventListener("click", () =>
-        toast("Оплата ещё не подключена. Для проверки используйте демо-ключ в приложении.")
-      );
-    }
+  // Цены совпадают с серверным каталогом. Кнопка ведёт на страницу заказа,
+  // где оплата и выдача происходят вручную в Telegram; платёж не имитируется.
+  const priceMatrix = {
+    30: { 1: 299, 2: 399, 3: 499, 4: 599, 5: 699 },
+    90: { 1: 749, 2: 949, 3: 1149, 4: 1349, 5: 1549 },
+    365: { 1: 2490, 2: 2790, 3: 3090, 4: 3390, 5: 3690 },
+    3650: { 1: 5990, 2: 6490, 3: 6990, 4: 7490, 5: 7990 }
+  };
+  const termLabel = { 30: "30 дней", 90: "90 дней", 365: "365 дней", 3650: "10 лет" };
+  const deviceWord = (n) => (n === 1 ? "устройство" : n < 5 ? "устройства" : "устройств");
+  const rub = (n) => new Intl.NumberFormat("ru-RU").format(n) + " ₽";
+  let selectedDevices = 1;
+
+  const orderHref = (term, devices) => "/buy.html?term=" + term + "&devices=" + devices;
+
+  const updatePricing = () => {
+    $$("[data-device]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(Number(button.dataset.device) === selectedDevices));
+    });
+    $$("[data-term]").forEach((card) => {
+      const term = Number(card.dataset.term);
+      const price = priceMatrix[term]?.[selectedDevices];
+      if (!price) return;
+      const priceNode = card.querySelector("[data-price]");
+      const deviceNode = card.querySelector("[data-device-label]");
+      const orderNode = card.querySelector("[data-order]");
+      if (priceNode) priceNode.textContent = rub(price);
+      if (deviceNode) deviceNode.textContent = selectedDevices + " " + deviceWord(selectedDevices);
+      if (orderNode) orderNode.href = orderHref(term, selectedDevices);
+    });
+  };
+
+  $$("[data-device]").forEach((button) => {
+    button.addEventListener("click", () => {
+      selectedDevices = Number(button.dataset.device) || 1;
+      updatePricing();
+    });
   });
+  updatePricing();
 
   // ---- Чаевые -----------------------------------------------------------
   const tipsSbp = $("#tipsSbp");
@@ -310,20 +353,7 @@
       running = false;
     };
     netRun.addEventListener("click", runChecks);
-    const network = $("#network");
-    if (network && "IntersectionObserver" in window) {
-      const once = new IntersectionObserver(
-        (entries) => {
-          if (!entries.some((entry) => entry.isIntersecting)) return;
-          once.disconnect();
-          runChecks();
-        },
-        { threshold: 0.3 }
-      );
-      once.observe(network);
-    } else {
-      runChecks();
-    }
+    // Внешние запросы отправляются только по явному нажатию, не при прокрутке.
   }
 
   // ---- Демонстрация выбора региона ---------------------------------------
@@ -489,6 +519,125 @@
   }
   const copyBtn = $("#copySite");
   if (copyBtn) copyBtn.addEventListener("click", copyLink);
+  // ---- Первый визит: короткая инструкция с пропуском ---------------------
+  const tour = $("#siteTour");
+  if (tour) {
+    const TOUR_KEY = "underworld.site.tour.v1";
+    let tourSeen = false;
+    try {
+      tourSeen = localStorage.getItem(TOUR_KEY) === "1";
+    } catch {
+      // localStorage может быть недоступен в приватном режиме.
+    }
+    const forceTour = new URLSearchParams(location.search).has("tour");
+    const steps = [
+      {
+        title: "Один центр вместо пяти утилит",
+        text: "Underworld собирает WARP, Zapret, Telegram WS, hosts и диагностику в одном окне. Никаких облачных профилей по умолчанию.",
+        points: ["WARP с выбором региона", "Zapret-профили для Discord и YouTube", "Локальные логи и снимки настроек"]
+      },
+      {
+        title: "Сначала проверка — потом изменения",
+        text: "Перед сменой стратегии посмотрите диагностику и сохраните снимок. Так можно вернуться к рабочему состоянию за один клик.",
+        points: ["Проверка DNS и доступности", "Снимки конфигурации", "Понятные ошибки без магии"]
+      },
+      {
+        title: "Можно начинать",
+        text: "Скачайте сборку для Windows, запустите от администратора и выберите профиль. Pro — по желанию: базовые функции остаются бесплатными.",
+        points: ["Установщик и portable", "Ключ активируется в приложении", "Аккаунт не обязателен"]
+      }
+    ];
+    const tourTitle = $("#siteTourTitle");
+    const tourBody = $("#siteTourBody");
+    const tourStep = $("#siteTourStep");
+    const tourPoints = $("#siteTourPoints");
+    const tourDots = $("#siteTourDots");
+    const tourNext = $("#siteTourNext");
+    let tourIndex = 0;
+    let lastFocus = null;
+    let tourOpen = false;
+
+    const renderTour = () => {
+      const item = steps[tourIndex];
+      if (!item) return;
+      tourStep.textContent = String(tourIndex + 1).padStart(2, "0") + " / " + String(steps.length).padStart(2, "0");
+      tourTitle.textContent = item.title;
+      tourBody.textContent = item.text;
+      tourPoints.replaceChildren(
+        ...item.points.map((point) => {
+          const li = document.createElement("li");
+          li.textContent = point;
+          return li;
+        })
+      );
+      tourDots.replaceChildren(
+        ...steps.map((_, index) => {
+          const dot = document.createElement("i");
+          dot.className = index === tourIndex ? "is-active" : "";
+          return dot;
+        })
+      );
+      tourNext.textContent = tourIndex === steps.length - 1 ? "Понятно" : "Далее";
+    };
+
+    const closeTour = () => {
+      if (!tourOpen) return;
+      tourOpen = false;
+      tour.hidden = true;
+      document.body.classList.remove("tour-open");
+      try {
+        localStorage.setItem(TOUR_KEY, "1");
+      } catch {
+        // Ничего не ломаем, если хранилище недоступно.
+      }
+      if (lastFocus && typeof lastFocus.focus === "function") lastFocus.focus();
+    };
+
+    const openTour = () => {
+      tourOpen = true;
+      lastFocus = document.activeElement;
+      tour.hidden = false;
+      document.body.classList.add("tour-open");
+      renderTour();
+      requestAnimationFrame(() => tourNext.focus({ preventScroll: true }));
+    };
+
+    $$("[data-tour-skip]").forEach((button) => button.addEventListener("click", closeTour));
+    tourNext.addEventListener("click", () => {
+      if (tourIndex === steps.length - 1) {
+        closeTour();
+        return;
+      }
+      tourIndex += 1;
+      renderTour();
+    });
+    tour.addEventListener("click", (event) => {
+      if (event.target === tour) closeTour();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (!tourOpen) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeTour();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = $$("button", tour);
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
+
+    if (!tourSeen || forceTour) openTour();
+  }
+
   // ---- Появление секций -------------------------------------------------
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const items = $$(".reveal");

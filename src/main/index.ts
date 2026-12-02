@@ -17,6 +17,8 @@ import { autoCheckComponentUpdates } from './core/update-check'
 import { mt } from './utils/i18n'
 import { refreshMediaAllowlist, registerMediaProtocol, registerMediaScheme } from './core/media-protocol'
 import { bindAdaptiveZoom } from './utils/ui-scale'
+import { buildAppIcon } from './utils/accent-icon'
+import { paletteForConfig } from './utils/theme-palette'
 
 app.setName(is.dev ? 'underworld-dev' : 'underworld')
 
@@ -194,6 +196,7 @@ export async function createWindow(appConfig?: AppConfig): Promise<void> {
     show: false,
     frame: false,
     fullscreenable: false,
+    icon: buildAppIcon(paletteForConfig(config).accent, 256),
     titleBarStyle: 'hidden',
     autoHideMenuBar: true,
     webPreferences: {

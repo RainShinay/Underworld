@@ -209,7 +209,7 @@ const ColorWheelPicker: React.FC<ColorWheelPickerProps> = ({
       }}
     >
       <div
-        className="color-picker-dialog glass-strong"
+        className="color-picker-dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby="color-picker-title"

@@ -95,6 +95,13 @@ export const cloudChangePassword = (currentPassword: string, newPassword: string
 export const cloudSessions = (): Promise<CloudSession[]> => invoke('cloud:sessions')
 export const cloudRevokeSession = (id: string): Promise<void> => invoke('cloud:revokeSession', id)
 export const cloudRevokeOtherSessions = (): Promise<number> => invoke('cloud:revokeOtherSessions')
+export const cloudLicenses = (): Promise<CloudLicense[]> => invoke('cloud:licenses')
+export const cloudClaimLicense = (key: string): Promise<CloudLicense> => invoke('cloud:claimLicense', key)
+export const cloudUpdateDevice = (
+  licenseId: string,
+  deviceId: number,
+  action: 'release' | 'block' | 'unblock'
+): Promise<CloudLicense> => invoke('cloud:updateDevice', licenseId, deviceId, action)
 
 // ---- Анонимная статистика ---------------------------------------------------
 export const telemetryStatus = (): Promise<TelemetryStatus> => invoke('telemetry:status')

@@ -144,11 +144,11 @@ Ed25519-ключ; сервер умеет аккаунты, сессии, тел
 1. **Аккаунт** больше не категория: убран из `primaryNav`; внизу сайдбара
    отдельная карточка `.sidebar-account` с аватаром, подписью, активным
    состоянием и переходом на `/account`. В рельсе 78 px остаётся аватар.
-2. **Трей**: настоящее системное меню Windows через `Menu.setContextMenu`
-   (`main/core/tray.ts`), live-статусы TG WS/Zapret/WARP, тумблеры,
-   Start all/Stop all, Show window, Quit; закрывается вместе с областью
-   уведомлений. Кастомный popover `tray-menu.ts` удалён, иконка тонируется
-   акцентом.
+2. **Трей**: собственный прозрачный popover (`main/core/tray.ts` +
+   `renderer/tray.html`), а не нативное меню Windows. ЛКМ/ПКМ открывают его
+   над областью уведомлений; три переключателя TG WS/Zapret/WARP, выбор темы
+   из 10 пресетов, Start all/Stop all, Show window, Quit; закрытие по blur,
+   Escape и повторному клику. Иконка трея и окна тонируются акцентом.
 3. **Уведомления**: `buildAccentIcon()` даёт accent-tinted логотип 64 px.
 4. **Темы**: 10 пресетов, включая переливающиеся Aurora и Holo; каталог
    `src/shared/theme-presets.ts` используется и renderer, и main.
@@ -187,8 +187,8 @@ Ed25519-ключ; сервер умеет аккаунты, сессии, тел
   через `isThemePreset()`.
 - Настройки: прямое `app:patchConfig` обновляет поле цвета без перезахода.
 - Пикер: Apply пишет HEX, Cancel не пишет.
-- Трей: нативное меню собирается из живого состояния, dev-превью
-  `tray:preview` открывает его; Show window фокусирует главное окно.
+- Трей: popover собирается из живого состояния, три переключателя и выбор
+  темы проверены в живом Electron; Show window фокусирует главное окно.
 - UI категорий и центрирование: `tsc` node/web — 0, `electron-vite build` — 0;
   страницы смотрели в живом Electron через CDP (screenshots workspace):
   Settings (8 плиток, панель во всю ширину, «Горячие клавиши»), TG WS и WARP
@@ -240,10 +240,10 @@ Playwright-хелперы: `C:/Users/Pusha/.deepai-code/scratch/underworld-tools
   `config.language`. Если UI не на ru при `language: ru-RU` — это не баг
   конфига, а сохранённый выбор (очистить `uw.locale` для проверки).
 - Не возвращать старый whitelist пресетов: только `isThemePreset()`.
-- `showMainWindow()` фильтрует окна с `data:` URL; кастомного tray-popover
-  больше нет, но фильтр остаётся безвредной страховкой.
-- В dev остаётся только `tray:preview` (открывает нативное меню);
-  `accent:preview` и `tray:windows` удалены.
+- `showMainWindow()` фильтрует окна с `data:` URL и сам tray-popover;
+  popover создаётся лениво при первом клике.
+- `tray:preview` больше нет: popover открывается кликом по трею или
+  dev-хуком; `accent:preview` и `tray:windows` удалены.
 - Сохранять CRLF в существующих `.ts/.css/.md`; новые файлы можно LF.
 - Не трогать `.claude/`, `.continue/`, `graphify-out/`, `src/graphify-out/`.
 
