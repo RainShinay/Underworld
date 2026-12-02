@@ -113,6 +113,9 @@ class WarpApi {
         val endpointIp = endpoint?.get("v4")?.jsonPrimitive?.contentOrNull
             ?.let { splitHostPort(it).first }
             ?.takeIf { it != "0.0.0.0" && it.isNotBlank() }
+        val endpointIpV6 = endpoint?.get("v6")?.jsonPrimitive?.contentOrNull
+            ?.let { splitHostPort(it).first }
+            ?.takeIf { it.isNotBlank() }
 
         return WarpProfile(
             privateKey = keys.privateKey.toBase64(),
@@ -121,7 +124,9 @@ class WarpApi {
             addressV6 = addressV6,
             endpointHost = endpointParts.first,
             endpointIp = endpointIp,
-            endpointPort = endpointPort
+            endpointIpV6 = endpointIpV6,
+            endpointPort = endpointPort,
+            endpointPorts = ports
         )
     }
 

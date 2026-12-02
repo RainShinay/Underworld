@@ -25,10 +25,10 @@
   диалог; `INTERACT_ACROSS_USERS_FULL` объявлен только для защиты
   `ShizukuProvider` и обычному приложению не выдаётся.
 - **Сборки.** Debug APK — 35 191 210 Б, SHA-256
-  `1eed05c9e2726853fbc9a1fcb50c9bca37755cd1718903c12c7251c8c869f3aa`;
+  `a9171230db8d396db5b73a53e97c68f880034dde35ad0714778d32428f7a940a`;
   package `app.underworld.mobile.debug`, подписан debug-ключом, ставится.
   Release — 15 756 038 Б, SHA-256
-  `5b0258fede1f7ef90823c64f12bae52d1b4ae8eff611bb3f418f0badfb1aab00`,
+  `488729ae5951e8b49247ed8ee1c49e026fdf981d75412925e9c95937fc65a1a4`,
   package `app.underworld.mobile`, **unsigned** и не устанавливается.
   Keystore/подписи в репозитории нет; не публиковать как релиз.
 - **Бренд.** Лаунчер Android приведён к Mesh 04: лаймовая плитка, тёмный

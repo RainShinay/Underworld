@@ -14,5 +14,7 @@ data class WarpProfile(
     val addressV6: String? = null,
     val endpointHost: String,
     val endpointIp: String? = null,
-    val endpointPort: Int = 2408
+    val endpointIpV6: String? = null,
+    val endpointPort: Int = 2408,
+    val endpointPorts: List<Int> = emptyList()
 )

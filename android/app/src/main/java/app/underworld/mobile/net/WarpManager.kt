@@ -74,18 +74,27 @@ class WarpManager(context: Context) {
     fun hasProfile(): Boolean = store.load() != null
 
     private fun endpointCandidates(profile: WarpProfile): List<String> {
-        val port = if (profile.endpointPort in 1..65535) profile.endpointPort else 2408
         val hosts = listOfNotNull(
             profile.endpointIp,
+            profile.endpointIpV6,
             profile.endpointHost,
             "162.159.192.1",
             "162.159.193.1"
         ).map { it.trim().trim('[', ']') }
             .filter { it.isNotBlank() }
             .distinct()
-        return hosts.map { host ->
-            if (host.contains(':') && !host.startsWith("[")) "[$host]:$port" else "$host:$port"
-        }
+        val ports = (
+            listOf(profile.endpointPort) +
+                profile.endpointPorts +
+                listOf(2408, 500, 1701, 4500)
+            ).filter { it in 1..65535 }
+            .distinct()
+        return hosts.flatMap { host ->
+            ports.map { port ->
+                if (host.contains(':') && !host.startsWith("[")) "[$host]:$port"
+                else "$host:$port"
+            }
+        }.distinct()
     }
 
     private fun buildConfig(profile: WarpProfile, endpoint: String): Config {
