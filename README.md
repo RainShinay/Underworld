@@ -47,7 +47,7 @@
 <p align="center">
   <img src="docs/media/demo.gif" width="100%" alt="Короткий тур по Underworld: WARP, Pro и настройки" />
 </p>
-<p align="center"><sub>13 секунд: WARP, Pro и переключение языка. Запись с чистой установки — компоненты ставятся отдельно.</sub></p>
+<p align="center"><sub>13 секунд: WARP, Pro и настройки. Запись с чистой установки — компоненты ставятся отдельно.</sub></p>
 
 | Underworld Pro | Настройки |
 |---|---|
