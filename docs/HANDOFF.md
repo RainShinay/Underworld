@@ -1,8 +1,39 @@
 # Underworld — handoff
 
-Обновлено: 2026-12-01. Это точка входа для следующей сессии: сначала прочитать
+Обновлено: 2026-12-02. Это точка входа для следующей сессии: сначала прочитать
 этот файл, затем ROADMAP.md. Контекст чата может быть потерян — здесь зафиксированы
 решения, файлы и проверки.
+
+## Упаковка Pro-сборки (2026-12-02)
+
+- **Исправлен краш собранного приложения.** NSIS/portable из `dist/` падали
+  с `Uncaught Exception: Error: Cannot find module 'ms'`: electron-builder
+  собрал `debug` и `https-proxy-agent`, но пропустил транзитивный `ms`
+  из изолированного pnpm-дерева. `ms` добавлен прямой зависимостью в
+  `package.json` / `pnpm-lock.yaml`; в `app.asar` появился
+  `node_modules/ms`. Без этого установщик непригоден: падает до окна.
+- **Локальная сборка без symlink-прав.** На этой машине electron-builder не
+  может распаковать winCodeSign (symlink в `darwin/...`) и падает. Обход,
+  который не меняет продукт: `electron-builder --dir --win
+  -c.win.signAndEditExecutable=false`, затем `rcedit-x64.exe` из
+  `Cache/winCodeSign/206510003` (иконка, версии, `requireAdministrator`),
+  затем `electron-builder --prepackaged dist/win-unpacked --win nsis` и
+  отдельно `--win 7z`. В CI основной путь — обычный `pnpm build:win`.
+- **Артефакты (unsigned, не опубликованы).**
+  `dist/Underworld_x64.exe` — 87 245 367 байт, SHA-256
+  `50724175f90481237fee91c55da17cc9dfca0486f7f8e2c3d62e54c1f1af5b4d`;
+  `dist/Underworld_x64-portable.7z` — 79 434 671 байт, SHA-256
+  `769cb5d06e98f5ba6e8b6813f332eff919030f8ebd07aee6557db46d94356521`.
+  Внутри — `Underworld.exe` 204 509 696 байт; манифест требует администратора,
+  код-подписи нет, SmartScreen предупредит.
+- **Проверено.** Собранный exe до выставления `requireAdministrator` стартовал
+  и показывал ожидаемый диалог «нужны права администратора», а не JS-ошибку;
+  запуск уже с манифестом в этой сессии не автоматизирован (UAC). Typecheck
+  node/web 0, `pnpm test:license` 15/15, `pnpm test:server` 79 PASS,
+  production build 0.
+- **Почему не релиз.** Нет живого API/домена, `site/config.js` пуст, нет
+  самозанятости/эквайринга и подписи. Выкладывать артефакт с пустым
+  `UNDERWORLD_API_URL` и без проверки чистой VM нельзя.
 
 ## Актуальное состояние — витрина, заказы и кабинет (2026-12-01)
 

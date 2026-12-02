@@ -65,6 +65,28 @@ tags: [underworld, log]
   [[10 Handoff Prompt — Brand and Key Shop]].
 - Установщик/portable после истории диагностики ещё не пересобраны.
 
+## 2026-12-02 — Pro checkout, аккаунты и упаковка
+
+- Витрина `site/buy.html|js|css`: 20 SKU (30/90/365/3650 дней × 1–5
+  устройств), цена и номер заказа синхронизированы с URL, согласие
+  обязательно; без `apiUrl`/`telegramSupport` оплата честно недоступна.
+- API: `POST /api/orders`, `GET /api/account/licenses`,
+  `POST …/claim`, `GET …/:id`, удаление/блокировка слотов; админка
+  `GET /api/admin/orders`, `PATCH …/status`, `POST …/issue`, аудит.
+  Ручная выдача ключа после подтверждённой оплаты; на клиенте ключей нет.
+- Кабинет: вкладки Вход/Профиль/Лицензии/Устройства/Безопасность/Приватность;
+  исправлена гонка GET/claim, блокировка устройства даёт `403 DEVICE_BLOCKED`.
+- **Упаковка**: собранный exe падал с `Cannot find module 'ms'`;
+  electron-builder потерял транзитивный `ms` при pnpm. Добавлена прямая
+  зависимость, `app.asar` проверен, NSIS/portable пересобраны.
+- На этой машине winCodeSign не распаковывается из-за symlink-прав; локально
+  использован `--dir` + `rcedit` + `--prepackaged`. Обычный CI-путь —
+  `pnpm build:win`.
+- Артефакты: NSIS 87 245 367 Б (`50724175…b5b4d`), portable 79 434 671 Б
+  (`769cb5d0…56521`); unsigned, `requireAdministrator`, не опубликованы.
+- Проверки: typecheck node/web 0, license 15/15, server 79 PASS, build 0.
+  Запуск собранного exe до манифеста — диалог прав, без JS-ошибки.
+
 ## Открытые хвосты
 
 - Нет e-mail verification/password reset.

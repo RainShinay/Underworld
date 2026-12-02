@@ -19,7 +19,7 @@ Telegram WS, Zapret, Cloudflare WARP, hosts и диагностика — в о�
 
 </div>
 
-![Главный экран Underworld](site/assets/home.png)
+![Главный экран Underworld](site/assets/home.jpg)
 
 ## Что это
 

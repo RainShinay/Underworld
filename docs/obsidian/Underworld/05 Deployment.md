@@ -47,7 +47,9 @@ Caddy отдаёт `site/` и проксирует `/api/*` на `api:8787`. П�
 
 `.github/workflows/release.yml`: pnpm 10, Node 24, typecheck, `pnpm build:win`, артефакты в `dist/`, загрузка artifact; по тегу `v*` — GitHub Release. Подпись не настроена, поэтому сборка unsigned; `CSC_IDENTITY_AUTO_DISCOVERY=false`. Не добавляйте фиктивный сертификат.
 
-Иконка: `build/icon.ico` (16–256 px), подключена как `win.icon`. На Windows без admin распаковка winCodeSign может упасть на symlink — нужен Developer Mode или CI. Проверочные артефакты: NSIS 183 МБ, portable 168 МБ.
+Иконка: `build/icon.ico` (16–256 px), подключена как `win.icon`. На Windows без admin распаковка winCodeSign может упасть на symlink — нужен Developer Mode или CI. Локальный обход без symlink-прав: `--dir` + `-c.win.signAndEditExecutable=false`, затем `rcedit` (иконка/версии/`requireAdministrator`) и `--prepackaged` для `nsis`/`7z`.
+
+**Ловушка упаковки:** electron-builder 26 + pnpm не кладёт транзитивный `ms` от `debug`/`https-proxy-agent`; приложение падает с `Cannot find module 'ms'`. `ms` держать прямой зависимостью. Актуальные артефакты: NSIS 87,2 МБ, portable 79,4 МБ; SHA-256 — в `docs/HANDOFF.md`. Оба unsigned.
 
 Установщик требует администратора (WinDivert/hosts/WARP). Это описано в README и на сайте.
 
