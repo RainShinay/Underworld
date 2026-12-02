@@ -1,37 +1,24 @@
 <div align="center">
+  <img src="site/assets/favicon.svg" width="84" alt="Mesh 04 — знак Underworld" />
+  <h1>UNDERWORLD</h1>
+  <p><strong>Сеть под контролем.</strong><br />
+  Telegram WS, Zapret, Cloudflare WARP, hosts и диагностика — в одном спокойном интерфейсе для Windows.</p>
 
-<img src="site/assets/favicon.svg" width="76" alt="Underworld" />
+  <p>
+    <a href="#быстрый-старт"><img src="https://img.shields.io/badge/Windows-10%2F11-B8F36B?style=flat-square&labelColor=05070A&logo=windows&logoColor=B8F36B" alt="Windows 10/11" /></a>
+    <a href="android/README.md"><img src="https://img.shields.io/badge/Android-companion-3DDC84?style=flat-square&labelColor=05070A&logo=android&logoColor=3DDC84" alt="Android companion" /></a>
+    <a href="#стек"><img src="https://img.shields.io/badge/Electron-37-9FEAF9?style=flat-square&labelColor=05070A&logo=electron&logoColor=9FEAF9" alt="Electron 37" /></a>
+    <a href="#стек"><img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&labelColor=05070A&logo=react&logoColor=61DAFB" alt="React 19" /></a>
+    <a href="#стек"><img src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&labelColor=05070A&logo=typescript&logoColor=white" alt="TypeScript strict" /></a>
+    <a href="#лицензия"><img src="https://img.shields.io/badge/license-proprietary-8A8F98?style=flat-square&labelColor=05070A" alt="Proprietary license" /></a>
+  </p>
 
-# UNDERWORLD
-
-**Спокойный контроль над соединением для Windows.**
-
-Telegram WS, Zapret, Cloudflare WARP, hosts и диагностика — в одном интерфейсе.
-Бесплатная база. Честный Pro. Анонимная статистика только по согласию.
-
-[![Windows](https://img.shields.io/badge/Windows-10%2F11%20x64-0078D4?logo=windows&logoColor=white)](#установка)
-[![Android](https://img.shields.io/badge/Android-8%2B%20companion-3DDC84?logo=android&logoColor=white)](android/README.md)
-[![Electron](https://img.shields.io/badge/Electron-37-2B2E3A?logo=electron&logoColor=9FEAF9)](#стек)
-[![React](https://img.shields.io/badge/React-19-20232A?logo=react&logoColor=61DAFB)](#стек)
-[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](#стек)
-[![License](https://img.shields.io/badge/лицензия-проприетарная-8A8F98)](#лицензия)
-
-[Сайт](site/index.html) · [Документация](docs/HANDOFF.md) · [Дорожная карта](docs/ROADMAP.md) · [Приватность](site/privacy.html)
-
+  <p><a href="#возможности">Возможности</a> · <a href="#интерфейс">Интерфейс</a> · <a href="#underworld-pro">Pro</a> · <a href="#android-01">Android</a> · <a href="#быстрый-старт">Сборка</a> · <a href="#документация">Документация</a></p>
 </div>
 
-![Главный экран Underworld](site/assets/home.jpg)
+<img src="docs/media/hero.png" alt="Underworld: сеть под контролем — WARP, Psiphon и выбор страны" width="100%" />
 
-## Что это
-
-Underworld — не «ещё один VPN». Это локальный центр управления инструментами, которые уже работают на вашей машине: прокси Telegram, обход через Zapret, SOCKS5 через Cloudflare WARP, генератор hosts и диагностика. Приложение не подменяет результат: если порт не слушает или WARP недоступен — вы увидите это, а не зелёную галочку.
-
-- **Без аккаунта для базовых функций.** Скачал, запустил, подключился.
-- **Ключи и конфиги — локально.** Лицензия Pro проверяется офлайн по подписи Ed25519.
-- **Никакой телеметрии по умолчанию.** Отдельный тумблер и отдельное согласие.
-- **Аккаунт — по желанию.** Локальный режим остаётся полноценным; вход нужен для профиля и привязки купленных ключей.
-- **Русский, English, 中文.** Полная локализация интерфейса.
-- **Один визуальный язык.** Neon-темы, живые состояния, аккуратные пустые состояния.
+> **Underworld — не VPN-сервис.** Это локальный пульт для сетевых инструментов Windows. Он не изображает подключение: показывает состояние, проверяет фактический выход и честно пишет, когда компонент ещё не установлен.
 
 ## Возможности
 
@@ -39,140 +26,98 @@ Underworld — не «ещё один VPN». Это локальный цент�
 |---|---|
 | **TG WS Proxy** | Локальный прокси с FakeTLS, пулом соединений, портом и логами. |
 | **Zapret** | Установка сборки, выбор стратегий, тесты и применение. |
-| **Cloudflare WARP** | SOCKS5 через WARP+, endpoint вручную или автовыбор (Pro). |
-| **Hosts** | Генерация, резервные копии и безопасное применение. |
-| **Подписки** | Импорт, шаблоны маршрутизации, несколько аккаунтов. |
-| **Диагностика** | DNS, доступность сервисов, права, порты, версии компонентов. |
-| **Underworld Pro** | Офлайн-лицензия, автоматизация, экспорт отчёта в JSON. |
-| **Аккаунт** | Опциональный профиль, привязанные Pro-ключи, блокировка устройств, сессии и согласие на статистику. |
+| **Cloudflare WARP** | SOCKS5 через WARP. Ручной endpoint или автовыбор по RTT (Pro). |
+| **Регион без WARP+** | Режим Psiphon (`cfon`): выбор страны и сверка фактического LOC с ожидаемым. |
+| **Hosts** | Генерация, резервные копии и безопасное применение записей. |
+| **Подписки** | Импорт, шаблоны маршрутизации и несколько профилей. |
+| **Диагностика** | DNS, доступность сервисов, права, порты и версии компонентов. |
+| **Аккаунт** | Опциональный профиль, привязанные Pro-ключи, устройства и сессии. |
 
-### Pro без иллюзий
+Базовые функции не требуют аккаунта и не ограничены по времени. Приложение работает локально; ключи и конфиги остаются на машине.
 
-Базовые функции не ограничены. Pro добавляет две реальные вещи:
+### Честные состояния
+
+- Нет зелёной галочки, если порт не слушает или WARP недоступен.
+- Нет телеметрии без отдельного согласия — и никаких ключей, конфигов, e-mail или трафика в событиях.
+- Нет аккаунта по умолчанию: локальный режим остаётся полноценным.
+- Русский, English и 中文 — полная локализация интерфейса.
+
+## Интерфейс
+
+<p align="center">
+  <img src="docs/media/demo.gif" width="100%" alt="Короткий тур по Underworld: WARP, Pro и настройки" />
+</p>
+<p align="center"><sub>13 секунд: WARP, Pro и переключение языка. Запись с чистой установки — компоненты ставятся отдельно.</sub></p>
+
+| Underworld Pro | Настройки |
+|---|---|
+| <img src="docs/media/app-pro.jpg" alt="Экран Underworld Pro: активация ключа и возможности" /> | <img src="docs/media/app-settings.jpg" alt="Настройки Underworld: язык, разделы и автопроверка обновлений" /> |
+
+## Underworld Pro
+
+Pro не отключает бесплатные функции. Он добавляет две реальные вещи:
 
 1. **Автовыбор самого быстрого WARP endpoint** по RTT.
 2. **Экспорт диагностики в JSON** без ключей и конфигурации.
 
-Права проверяются в main-процессе (<code>requirePro</code>), а не только в интерфейсе.
+| | Free | Pro |
+|---|---|---|
+| TG WS, Zapret, WARP, hosts, диагностика | ✓ | ✓ |
+| Ручной endpoint и выбор региона | ✓ | ✓ |
+| Автовыбор endpoint по RTT | — | ✓ |
+| Экспорт диагностики в JSON | — | ✓ |
+| Цена | 0 ₽ | по конфигурации |
 
-Pro продаётся вручную: страница <code>site/buy.html</code> собирает заказ на 30/90/365/3650 дней и 1–5 устройств, затем открывает Telegram продавца с готовым сообщением. Сайт не списывает деньги и не показывает ложное «оплачено». После подтверждения оплаты владелец выдаёт ключ в админке; покупатель активирует его в приложении или привязывает к аккаунту и управляет слотами устройств. Автоматический эквайринг, вебхуки и возвраты пока не подключены.
+Права проверяются в main-процессе, а не только в интерфейсе. Лицензия подписана Ed25519 и проверяется офлайн; приватный ключ не попадает в клиент.
+
+### Как купить
+
+1. Выберите срок (30/90/365/3650 дней) и количество устройств (1–5) в [конфигураторе](site/buy.html).
+2. Отправьте заказ продавцу в Telegram: [@EbbAniYLeim](https://t.me/EbbAniYLeim).
+3. После **подтверждения оплаты** продавец выдаёт ключ `UW-…` вручную.
+4. Активируйте ключ в приложении или привяжите его к аккаунту.
+
+> Сайт не списывает деньги и не показывает ложное «оплачено». Автоматический эквайринг, вебхуки и возвраты пока не подключены. Номер заказа — не подтверждение оплаты.
 
 ## Android 0.1
 
-В `android/` лежит нативный клиент-компаньон на Kotlin + Jetpack Compose:
-вход, привязка ключа, срок, слоты, отключение и блокировка устройств. Он не
-является VPN, не меняет трафик и не содержит фиктивных переключателей.
-Сборка — [android/README.md](android/README.md); release пока unsigned и не
-предназначен для распространения.
+В [`android/`](android/README.md) — нативный компаньон на Kotlin + Jetpack Compose: вход, привязка ключа, срок, слоты, отключение и блокировка устройств.
+
+**Это не VPN.** Android 0.1 не меняет трафик, не фильтрует соединения и не содержит фиктивных переключателей. Release пока unsigned и не предназначен для распространения.
+
+## Быстрый старт
+
+Нужны Windows 10/11 x64, Node 24 и pnpm.
+
+```bash
+pnpm install
+pnpm dev          # electron-vite dev
+pnpm typecheck    # tsc для node + web
+pnpm lint
+pnpm test:license # UW1/UW2 без Electron
+pnpm test:server  # API аккаунтов и лицензий
+```
+
+### Сборка для Windows
+
+```powershell
+$env:UNDERWORLD_API_URL = "https://api.example.com"  # необязательно для Free
+pnpm build:win
+```
+
+Артефакты появятся в `dist/`: NSIS-установщик и portable-архив. `UNDERWORLD_API_URL` нужен только для онлайн-активации ручных ключей; без него Free-функции работают, а интерфейс честно пишет, что облако не настроено.
+
+> Установщик не подписан code signing — SmartScreen может предупредить. Для Zapret (WinDivert), WARP и изменения hosts нужны права администратора. Это ожидаемое поведение, а не баг.
 
 ## Стек
 
 - **Electron 37** + **electron-vite 4** — desktop-оболочка и сборка.
 - **React 19** + **TypeScript** + **Tailwind 4** + **Framer Motion**.
-- **Zustand** — состояние; IPC — через типизированный preload.
-- **Ed25519** (<code>node:crypto</code>) — офлайн-лицензии.
-- **Electron safeStorage** — токен сессии шифруется ОС и не попадает в renderer.
-- **Playwright** — интерактивные проверки Electron.
-- **Node 24 + node:sqlite** — сервер аккаунтов/статистики без npm-зависимостей (см. <code>server/</code>).
+- **Zustand** для состояния; IPC через типизированный preload.
+- **Ed25519** (`node:crypto`) для офлайн-лицензий; **safeStorage** шифрует токен сессии.
+- **Node 24 + node:sqlite** для сервера аккаунтов и статистики без npm-зависимостей.
 
-Полный разбор архитектуры — в [docs/obsidian/Underworld/01 Architecture.md](docs/obsidian/Underworld/01%20Architecture.md).
-
-## Установка
-
-Скачайте установщик на странице релизов после публикации или соберите сами:
-
-```bash
-pnpm install
-UNDERWORLD_API_URL=https://api.example.com pnpm build:win
-```
-
-Адрес API зашивается в production-сборку: без него Free-функции работают,
-но ручные ключи `UW-…` не смогут активироваться. Для локальной проверки
-подойдёт `http://127.0.0.1:8787`. Артефакты появятся в <code>dist/</code>:
-установщик NSIS и portable-архив.
-
-> Установщик пока не подписан code signing — Windows SmartScreen может показать предупреждение. Для локальной сборки без прав администратора включите Developer Mode: electron-builder распаковывает winCodeSign с симлинками. В GitHub Actions среда обычно это позволяет.
-
-> Для Zapret (WinDivert), WARP и изменения hosts приложение требует прав администратора. Это ожидаемое поведение, а не баг.
-
-## Разработка
-
-```bash
-pnpm install
-pnpm dev            # electron-vite dev
-pnpm typecheck      # tsc для node + web
-pnpm lint
-pnpm test:license   # 15 проверок UW1/UW2 без Electron
-pnpm test:server    # 79 проверок API
-pnpm build:win      # сборка Windows-артефактов
-```
-
-Если <code>npm.cmd</code>/<code>pnpm.cmd</code> в вашем окружении падают с <code>EINVAL</code>, запускайте инструменты напрямую через <code>node</code> — команды есть в [docs/HANDOFF.md](docs/HANDOFF.md).
-
-### Проверки перед релизом
-
-```bash
-D:/nodejs/node.exe node_modules/typescript/bin/tsc --noEmit -p tsconfig.node.json --composite false
-D:/nodejs/node.exe node_modules/typescript/bin/tsc --noEmit -p tsconfig.web.json --composite false
-D:/nodejs/node.exe node_modules/electron-vite/bin/electron-vite.js build
-pnpm test:license
-pnpm test:server
-```
-
-Плюс интерактивный аудит маршрутов: скрипты Playwright лежат в <code>shots/</code>; пути к Electron и Playwright в них правятся под свою машину.
-
-## Приватность
-
-- По умолчанию приложение не отправляет аналитику.
-- При включении отправляются только версия, ОС, язык, названия экранов и обезличенные коды ошибок.
-- Никаких ключей, конфигов, e-mail, доменов и трафика.
-- Сырые события хранятся до 90 дней.
-- Политика: [site/privacy.html](site/privacy.html).
-
-Серверная часть статистики и аккаунтов лежит в <code>server/</code> и не требует npm-зависимостей:
-
-```bash
-cd server
-PORT=8787 DB_PATH=./data/dev.db \
-  ADMIN_TOKEN=dev-admin \
-  LICENSE_KEY_PEPPER=dev-pepper-change-me \
-  LICENSE_PRIVATE_KEY_PATH=~/.underworld-secrets/license-private.pem \
-  SITE_ORIGIN=http://127.0.0.1:4173 \
-  node src/server.mjs
-```
-
-В приложении укажите <code>http://127.0.0.1:8787</code> на странице «Аккаунт» или задайте <code>UNDERWORLD_API_URL</code>. Без адреса интерфейс честно пишет, что облако не настроено, и не имитирует вход.
-
-### Что хранит облако
-
-- E-mail, имя, scrypt-хэш пароля и сессии — только если вы создали аккаунт.
-- Анонимные события — только после отдельного согласия; без e-mail, IP, ключей и трафика.
-- Ручной Pro-ключ активируется на сервере один раз, чтобы занять слот устройства; дальше подпись проверяется локально и не привязана к аккаунту.
-- В базе хранятся только HMAC-хеш ключа, префикс и последние 4 символа; открытый ключ показывается владельцу один раз.
-- Админ-консоль: `/admin`, вход по `ADMIN_TOKEN`; токен хранится только в sessionStorage вкладки.
-
-Токен сессии хранится в main-процессе, шифруется <code>safeStorage</code> и удаляется при выходе. Сырые события статистики удаляются через 90 дней.
-
-### Ручная выдача Pro: заказ → оплата → ключ
-
-1. Задайте `ADMIN_TOKEN`, `LICENSE_KEY_PEPPER`, `LICENSE_PRIVATE_KEY_PATH`, `TELEGRAM_SUPPORT` (ник без `@`) и `PUBLIC_SITE_URL`. Pepper и приватный ключ создаются один раз и хранятся вне git; после первой выдачи pepper не меняют.
-2. Покупатель на `site/buy.html` выбирает срок 30/90/365/3650 дней и 1–5 устройств (20 SKU, шаг 100–500 ₽), подтверждает согласие и оставляет Telegram или e-mail. `buy.js` создаёт заказ через `POST /api/orders`, затем открывает чат продавца с номером заказа; без `apiUrl` или `telegramSupport` кнопка оплаты честно недоступна. Деньги сайт не списывает и «оплачено» не показывает.
-3. Владелец открывает `/admin` → «Заказы», находит заказ по номеру/контакту, сверяет оплату и переводит его в «Оплачен». Затем выдаёт ключ на нужный SKU: `UW-…` показывается один раз, в базе остаются только HMAC-хеш, префикс и последние 4 символа.
-4. Покупатель активирует ключ в приложении («Underworld Pro») или в личном кабинете: «Лицензии» → вставить ключ → «Привязать». Привязка закрепляет лицензию за аккаунтом, активация занимает слот устройства.
-5. Слоты, устройства и сессии видны в кабинете: «Устройства» — активные слоты с отпечатком и последней активностью, блокировка устройства не даёт активировать ключ повторно (`403 DEVICE_BLOCKED`), разблокировка возвращает слот. «Безопасность» — смена пароля и выход со всех устройств.
-6. «Продлить» в админке меняет срок в базе, но уже выданная подпись обновится только после повторной активации — попросите деактивировать ключ и ввести его заново. Деактивация освобождает слот; отзыв блокирует будущие активации, но не отбирает уже выданную подпись до срока.
-7. Для восстановления нужны база, `LICENSE_KEY_PEPPER` и приватный ключ. Потеря pepper делает старые ключи ненаходимыми, потеря приватного ключа ломает новые активации. Автоочистка: лицензии — 365 дней после срока/отзыва, аудит — 730, телеметрия — 90; вручную — `POST /api/admin/retention`.
-8. Платежи, e-mail-доставка, вебхуки и автоматические возвраты не подключены. Не выдавайте ключ по ложному «оплачено» и не принимайте PII до российского хостинга и статуса ИП/НПД.
-
-## Деплой
-
-- Статический сайт — <code>site/</code>, без сборщика.
-- Docker-стек сайта и API — <code>deploy/</code>.
-- Тестовый стенд без PII: одна VM Oracle Always Free (ARM) + Docker Compose; для коммерческого API+БД — российский VPS, затем тот же Compose без переписывания. Инструкция: [deploy/free/README.md](deploy/free/README.md).
-- GitHub Actions собирает Windows-релиз по тегу; перед сборкой workflow требует
-  repository variable `UNDERWORLD_API_URL` (bare HTTPS origin), иначе релиз
-  остановится — иначе ручные ключи не активируются у покупателя.
-- Общая инструкция: [deploy/README.md](deploy/README.md).
+Архитектура: [docs/obsidian/Underworld/01 Architecture.md](docs/obsidian/Underworld/01%20Architecture.md).
 
 ## Документация
 
@@ -180,12 +125,24 @@ PORT=8787 DB_PATH=./data/dev.db \
 - [RELEASE](docs/RELEASE.md) — чек-лист выпуска и чистой VM.
 - [ROADMAP](docs/ROADMAP.md) — этапы и backlog.
 - [Obsidian vault](docs/obsidian/Underworld/00%20Underworld%20MOC.md) — карта проекта, решения, архитектура.
-- [Site README](site/README.md) — как заполнить ссылки и задеплоить лендинг.
+- [Site README](site/README.md) — как запустить и задеплоить лендинг.
 - [CHANGELOG](CHANGELOG.md) — что вошло в 1.0.0.
 - [SECURITY](SECURITY.md) — как сообщить об уязвимости.
 
+## Приватность
+
+По умолчанию аналитика выключена. При включении отправляются только версия, ОС, язык, названия экранов и обезличенные коды ошибок — без ключей, конфигов, e-mail, доменов и трафика. Сырые события хранятся до 90 дней.
+
+Подробнее: [site/privacy.html](site/privacy.html).
+
 ## Лицензия
 
-Исходный код и бренд Underworld — проприетарные. Копирование, перепродажа и распространение сборок без разрешения запрещены. Сторонние компоненты (Zapret, WARP+, Telegram WS Proxy) распространяются по своим лицензиям.
+Исходный код и бренд Underworld — проприетарные. Копирование, перепродажа и распространение сборок без разрешения запрещены. Сторонние компоненты (Zapret, WARP, Telegram WS Proxy) распространяются по своим лицензиям.
 
 Underworld не является VPN-провайдером и не гарантирует доступ к конкретным сервисам. Используйте инструменты в рамках закона и правил вашего провайдера.
+
+---
+
+<div align="center">
+  <sub>Вопросы, покупка и поддержка — <a href="https://t.me/EbbAniYLeim">@EbbAniYLeim</a></sub>
+</div>

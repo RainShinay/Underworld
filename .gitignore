@@ -44,13 +44,11 @@ logs/
 dist-check*/
 dist-test.asar
 
-# Local AI tooling and generated maps
-.claude/
-.continue/
-graphify-out/
-src/graphify-out/
+# Local artifacts
+screenshots/
 shots/
 .underworld-secrets
+docs/media/tmp-*
 # Android build output and local SDK path
 android/.gradle/
 android/.kotlin/

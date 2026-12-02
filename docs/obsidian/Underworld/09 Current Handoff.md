@@ -60,8 +60,6 @@ updated: 2026-12-02
 - **Проверки**: typecheck node/web — 0 ошибок; production build прошёл;
   E2E через внешний Playwright-core и CDP; панель истории адаптивна на effective
   widths 929/697, плотностях `compact`/`tiny`.
-- **Готовый промпт для нового чата** лежит в
-  [[10 Handoff Prompt — Brand and Key Shop]] и скопирован в буфер обмена.
 
 ## Следующая задача: живой запуск Pro
 
@@ -254,29 +252,7 @@ Playwright-хелперы: `C:/Users/Pusha/.deepai-code/scratch/underworld-tools
 - `tray:preview` больше нет: popover открывается кликом по трею или
   dev-хуком; `accent:preview` и `tray:windows` удалены.
 - Сохранять CRLF в существующих `.ts/.css/.md`; новые файлы можно LF.
-- Не трогать `.claude/`, `.continue/`, `graphify-out/`, `src/graphify-out/`.
-
-## Промпт для нового чата
-
-Скопировать целиком:
-
-```text
-Продолжаем проект Underworld (Electron + React). Найди репозиторий от текущей
-директории и прочитай Obsidian-заметки 09 Current Handoff, 02 Desktop UX,
-08 Session Log, а также HANDOFF.md. Не пересказывай их — проверь текущее
-состояние репозитория и продолжай с раздела «Что осталось / следующие шаги».
-
-Не делай git reset --hard, git clean или checkout. Не коммить
-.underworld-secrets. Последняя закрытая задача — нативный трей и адаптивный
-интерфейс (см. 09 Current Handoff). До неё сделаны аккаунт в нижней кнопке
-сайдбара, акцентные уведомления, 10 тем, HSV-пикер, lazy routes и ambient 30 fps.
-
-Перед изменениями проверь typecheck/build и перечитай актуальные файлы; не
-возвращай старый whitelist пресетов и не трогай .claude/, .continue/,
-graphify-out/, src/graphify-out/. Сохраняй CRLF в существующих файлах.
-Следующий приоритет — физическая проверка трея/toast, затем публичный запуск
-(почта, оплата, юридические данные, Windows VM, Oracle Free).
-```
+- Не трогать служебные каталоги и локальные артефакты.
 
 ## Связанное
 

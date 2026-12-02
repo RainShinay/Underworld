@@ -267,8 +267,7 @@
   Windows не проверены; тёмная тема и иконки трея глазами не сверялись;
   e-mail verification/reset, реальные платежи и юридические реквизиты не
   сделаны; домен не подтверждён. Не коммитить `screenshots/`, `dist/`,
-  `.underworld-secrets`, `.claude/`, `.continue/`, `graphify-out/`,
-  `shots/`.
+  `.underworld-secrets`, `shots/`.
 - Полезные проверки: `pnpm typecheck` (node + web), `electron-vite build`,
   E2E через внешний Playwright-core и CDP-порт 9340. Для Electron не
   использовать путь установки npm — в этой среде `npm` может отсутствовать;

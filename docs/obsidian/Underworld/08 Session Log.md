@@ -48,8 +48,8 @@ tags: [underworld, log]
   настройки слушают config:updated.
 - Финальный typecheck node/web 0, build 0; скриншоты sidebar-account-home/active/rail,
   color-picker, tray-menu-holo.
-- Создана [[09 Current Handoff]] с состоянием дерева, проверками, ловушками и
-  готовым промптом для нового чата; HANDOFF/ROADMAP/MOC обновлены.
+- Создана [[09 Current Handoff]] с состоянием дерева, проверками и ловушками;
+  HANDOFF/ROADMAP/MOC обновлены.
 
 ## 2026-12-01 — история диагностики, гайд и handoff
 
@@ -61,8 +61,7 @@ tags: [underworld, log]
   открытие, подсветку, очистку и тост; ошибок в консоли нет.
 - Коммиты `d35be17` (история + гайд) и `b94d3a9` (handoff), отправлены в
   `origin/master`.
-- Следующий запрос: новый U/wordmark и магазин ключей. Промпт сохранён в
-  [[10 Handoff Prompt — Brand and Key Shop]].
+- Следующий запрос: новый U/wordmark и магазин ключей (закрыто).
 - Установщик/portable после истории диагностики ещё не пересобраны.
 
 ## 2026-12-02 — Pro checkout, аккаунты и упаковка
