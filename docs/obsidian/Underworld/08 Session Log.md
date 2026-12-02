@@ -96,12 +96,15 @@ tags: [underworld, log]
   `EncryptedSharedPreferences`, полный ключ не сохраняется, backup выключен.
 - Ник продавца `@EbbAniYLeim` зафиксирован в `site/config.js`,
   `deploy/.env.example`, `server/.env.example` и Android.
-- Debug APK 18 667 265 Б (`6ba48af2…fb05`), release 1 865 784 Б
-  (`e7a88fc6…c5f0f`) — **unsigned**, не устанавливается.
+- Debug APK 18 667 437 Б (`5f7c822a…0ce6`), release 1 865 784 Б
+  (`d7ec9171…6e0a`) — **unsigned**, не устанавливается.
 - Debug/release собираются; lint 0 errors / 7 warnings. На устройстве не
   запускались: adb не видит ни телефона, ни эмулятора. Release без keystore
   не публиковать.
 - Android — не VPN: WARP/Zapret/VpnService остаются следующей задачей.
+- Знак Mesh 04 синхронизирован: узлы Android-иконки возвращены на вершины,
+   плитка стала лаймовой; убраны старые `U` из `site/buy.html`, админки и
+   серверного favicon; Windows .png/.ico пересобраны.
 
 ## Открытые хвосты
 

@@ -20,13 +20,16 @@
 - **Сессия.** Токен в `EncryptedSharedPreferences` (Android Keystore), полный
   ключ не сохраняется, backup исключён. Разрешения только INTERNET и
   ACCESS_NETWORK_STATE.
-- **Сборки.** Debug APK — 18 667 265 Б, SHA-256
-  `6ba48af2d5bcb5ac8a7a76d86af4dd893e35cadd498d4a739f605b24eb54d614`;
+- **Сборки.** Debug APK — 18 667 437 Б, SHA-256
+  `5f7c822ae42c761d85c34b99efdfa8862ee29e931bf5c345487f9d34f7a60ce6`;
   package `app.underworld.mobile.debug`, подписан debug-ключом, ставится.
   Release — 1 865 784 Б, SHA-256
-  `e7a88fc62439b7e19f3a99a7b57a63cf1b31ad6f9255f091ce039a62538c5f0f`,
+  `d7ec917164968aa9874d13361c99d7551e0c7e36961e13c0fa9de3c334176e0a`,
   package `app.underworld.mobile`, **unsigned** и не устанавливается.
   Keystore/подписи в репозитории нет; не публиковать как релиз.
+- **Бренд.** Лаунчер Android приведён к Mesh 04: лаймовая плитка, тёмный
+треугольник с узлами на вершинах. Старый знак `U` убран из `site/buy.html`,
+админки и `/admin/favicon.svg`; Windows `icon.png`/`icon.ico` пересобраны.
 - **Проверено.** `:app:assembleDebug` и `:app:assembleRelease` — успех;
   lint — 0 errors, 7 warnings (версии зависимостей и
   `enableOnBackInvokedCallback`). APK не запускался на устройстве: adb не

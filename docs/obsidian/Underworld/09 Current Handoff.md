@@ -32,8 +32,8 @@ updated: 2026-12-02
 
 - `android/` — Kotlin/Compose-клиент: вход, claim ключа, активация, срок,
   слоты, отключение/блокировка устройств. Это не VPN и не VpnService.
-- Debug APK 18 667 265 Б, SHA-256
-  `6ba48af2d5bcb5ac8a7a76d86af4dd893e35cadd498d4a739f605b24eb54d614`;
+- Debug APK 18 667 437 Б, SHA-256
+  `5f7c822ae42c761d85c34b99efdfa8862ee29e931bf5c345487f9d34f7a60ce6`;
   release 1 865 784 Б, **unsigned**, не устанавливается. Копия debug —
   `dist/android/Underworld-0.1.0-debug.apk`.
 - Сборка: JDK 21 + SDK 35, `-Punderworld.apiUrl=...`; без URL экран
@@ -41,6 +41,8 @@ updated: 2026-12-02
 - Проверки: debug/release собираются, lint 0 errors / 7 warnings. На устройстве
   не запускался: adb не видит ни телефона, ни эмулятора.
 - Ник продавца `@EbbAniYLeim` записан в сайт, env-примеры и Android.
+- Логотип Mesh 04 синхронизирован: лендинг, `buy.html`, админка и favicon
+  сервера, Android-лаунчер (лаймовая плитка), Windows .png/.ico.
 
 ## Актуальный срез (2026-12-01, вечер)
 
