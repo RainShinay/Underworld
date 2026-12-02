@@ -1,8 +1,43 @@
 # Underworld — handoff
 
-Обновлено: 2026-12-02. Это точка входа для следующей сессии: сначала прочитать
+Обновлено: 2026-12-03. Это точка входа для следующей сессии: сначала прочитать
 этот файл, затем ROADMAP.md. Контекст чата может быть потерян — здесь зафиксированы
 решения, файлы и проверки.
+
+## Android 0.1 — клиент-компаньон (2026-12-03)
+
+- **Что это.** Нативный Kotlin/Compose-клиент в `android/`: вход и регистрация,
+  привязка ключа, активация на телефоне, срок, слоты, отключение/блокировка
+  устройств, `/api/health`. Это **не VPN** и не VpnService: WARP, Zapret,
+  Telegram-прокси и hosts остаются следующими этапами.
+- **Стек.** Kotlin 2.0.21, Compose BOM 2024.12.01, Material 3, minSdk 26,
+  target/compile 35, OkHttp 4.12, kotlinx.serialization, Gradle 8.9 + AGP 8.7.3
+  (wrapper в репозитории). Unbounded — SIL OFL, файл лицензии в
+  `android/third_party/unbounded/OFL.txt`.
+- **API URL.** `-Punderworld.apiUrl=https://…` или `UNDERWORLD_API_URL`;
+  без него приложение показывает «Сервер не настроен». Debug разрешает HTTP
+  только для локального API, release — только HTTPS.
+- **Сессия.** Токен в `EncryptedSharedPreferences` (Android Keystore), полный
+  ключ не сохраняется, backup исключён. Разрешения только INTERNET и
+  ACCESS_NETWORK_STATE.
+- **Сборки.** Debug APK — 18 667 265 Б, SHA-256
+  `6ba48af2d5bcb5ac8a7a76d86af4dd893e35cadd498d4a739f605b24eb54d614`;
+  package `app.underworld.mobile.debug`, подписан debug-ключом, ставится.
+  Release — 1 865 784 Б, SHA-256
+  `e7a88fc62439b7e19f3a99a7b57a63cf1b31ad6f9255f091ce039a62538c5f0f`,
+  package `app.underworld.mobile`, **unsigned** и не устанавливается.
+  Keystore/подписи в репозитории нет; не публиковать как релиз.
+- **Проверено.** `:app:assembleDebug` и `:app:assembleRelease` — успех;
+  lint — 0 errors, 7 warnings (версии зависимостей и
+  `enableOnBackInvokedCallback`). APK не запускался на устройстве: adb не
+  видит ни телефона, ни эмулятора.
+- **Локальный тулчейн.** JDK 21 + SDK 35 в `D:\uw-android-toolchain`.
+  На этой машине IPv4-адреса Google Maven отдают 404, а IPv6 — 200, поэтому
+  Gradle запускался с `JAVA_TOOL_OPTIONS=-Djava.net.preferIPv6Addresses=true`.
+  Это особенность сети, не продукта.
+- **Telegram.** Ник продавца `@EbbAniYLeim` записан в `site/config.js`,
+  `deploy/.env.example`, `server/.env.example` и экраны Android. Полный ключ
+  по-прежнему выдаётся вручную после подтверждённой оплаты.
 
 ## Упаковка Pro-сборки (2026-12-02)
 
@@ -31,8 +66,8 @@
   запуск уже с манифестом в этой сессии не автоматизирован (UAC). Typecheck
   node/web 0, `pnpm test:license` 15/15, `pnpm test:server` 79 PASS,
   production build 0.
-- **Почему не релиз.** Нет живого API/домена, `site/config.js` пуст, нет
-  самозанятости/эквайринга и подписи. Выкладывать артефакт с пустым
+- **Почему не релиз.** Нет живого API/домена, в `site/config.js` нет `apiUrl`
+  и ссылок на файлы (Telegram указан); нет самозанятости/эквайринга и подписи. Выкладывать артефакт с пустым
   `UNDERWORLD_API_URL` и без проверки чистой VM нельзя.
 
 ## Актуальное состояние — витрина, заказы и кабинет (2026-12-01)
@@ -69,11 +104,11 @@
   `pnpm test:license` — 15 проверок; `tsc` node/web; production build.
   E2E: заказ `ORD-42332A45B9`, ручная выдача ключа, claim, блокировка и
   разблокировка устройства, активация в приложении и деактивация.
-- **Не сделано.** Live-деплоя нет: `site/config.js` пуст (`apiUrl`,
-  `telegramSupport`, `downloadUrl`), домена и VPS нет; Telegram-кнопки скрыты,
-  загрузка честно показывает «скоро». Нет статуса самозанятого/ЮKassa, поэтому
-  оплата только вручную. Установщик не подписан. Перед релизом: заполнить ник
-  продавца и origin API, поднять сервер, собрать установщик, обновить SHA-256,
+- **Не сделано.** Live-деплоя нет: в `site/config.js` задан только
+  `telegramSupport`/`telegramUrl`, а `apiUrl` и `downloadUrl` пусты; домена и VPS нет.
+  Загрузка честно показывает «скоро». Нет статуса самозанятого/ЮKassa, поэтому
+  оплата только вручную. Установщик не подписан. Перед релизом: заполнить
+  origin API, поднять сервер, собрать установщик, обновить SHA-256,
   проверить чистую VM.
 
 

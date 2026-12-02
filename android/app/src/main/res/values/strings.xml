@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Underworld</string>
+
+    <string name="error_generic">Не получилось. Попробуйте ещё раз.</string>
+    <string name="error_network">Нет связи с сервером. Проверьте интернет и адрес API.</string>
+    <string name="error_auth">Сессия истекла. Войдите снова.</string>
+    <string name="error_email_taken">Аккаунт с таким e-mail уже есть.</string>
+    <string name="error_invalid_credentials">Неверный e-mail или пароль.</string>
+    <string name="error_invalid_email">Проверьте адрес e-mail.</string>
+    <string name="error_password_short">Пароль должен быть от 10 до 200 символов.</string>
+    <string name="error_terms">Нужно принять условия.</string>
+    <string name="error_key_not_found">Ключ не найден. Проверьте раскладку и дефисы.</string>
+    <string name="error_key_expired">Срок действия ключа истёк.</string>
+    <string name="error_key_revoked">Ключ отозван.</string>
+    <string name="error_license_claimed">Ключ уже привязан к другому аккаунту.</string>
+    <string name="error_activation_limit">Свободных слотов нет. Отключите лишнее устройство.</string>
+    <string name="error_device_blocked">Это устройство заблокировано для лицензии.</string>
+    <string name="error_invalid_key">Проверьте формат ключа.</string>
+    <string name="error_rate_limited">Слишком много попыток. Подождите 15 минут.</string>
+    <string name="error_server_config">На сервере не настроена выдача лицензий.</string>
+
+    <string name="claim_success">Ключ привязан к аккаунту</string>
+    <string name="activate_success">Лицензия активирована на этом телефоне</string>
+    <string name="device_released">Устройство отключено</string>
+    <string name="device_blocked_done">Устройство заблокировано</string>
+    <string name="device_unblocked_done">Устройство разблокировано</string>
+    <string name="health_ok">Сервер отвечает: %1$s</string>
+    <string name="health_fail">Сервер недоступен: %1$s</string>
+</resources>

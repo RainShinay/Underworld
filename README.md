@@ -10,6 +10,7 @@ Telegram WS, Zapret, Cloudflare WARP, hosts и диагностика — в о�
 Бесплатная база. Честный Pro. Анонимная статистика только по согласию.
 
 [![Windows](https://img.shields.io/badge/Windows-10%2F11%20x64-0078D4?logo=windows&logoColor=white)](#установка)
+[![Android](https://img.shields.io/badge/Android-8%2B%20companion-3DDC84?logo=android&logoColor=white)](android/README.md)
 [![Electron](https://img.shields.io/badge/Electron-37-2B2E3A?logo=electron&logoColor=9FEAF9)](#стек)
 [![React](https://img.shields.io/badge/React-19-20232A?logo=react&logoColor=61DAFB)](#стек)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](#стек)
@@ -55,6 +56,14 @@ Underworld — не «ещё один VPN». Это локальный цент�
 Права проверяются в main-процессе (<code>requirePro</code>), а не только в интерфейсе.
 
 Pro продаётся вручную: страница <code>site/buy.html</code> собирает заказ на 30/90/365/3650 дней и 1–5 устройств, затем открывает Telegram продавца с готовым сообщением. Сайт не списывает деньги и не показывает ложное «оплачено». После подтверждения оплаты владелец выдаёт ключ в админке; покупатель активирует его в приложении или привязывает к аккаунту и управляет слотами устройств. Автоматический эквайринг, вебхуки и возвраты пока не подключены.
+
+## Android 0.1
+
+В `android/` лежит нативный клиент-компаньон на Kotlin + Jetpack Compose:
+вход, привязка ключа, срок, слоты, отключение и блокировка устройств. Он не
+является VPN, не меняет трафик и не содержит фиктивных переключателей.
+Сборка — [android/README.md](android/README.md); release пока unsigned и не
+предназначен для распространения.
 
 ## Стек
 

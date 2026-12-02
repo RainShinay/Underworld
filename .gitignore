@@ -51,6 +51,15 @@ graphify-out/
 src/graphify-out/
 shots/
 .underworld-secrets
+# Android build output and local SDK path
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+android/*log*.txt
+*.iml
+
 # Deploy runtime data and secrets
 deploy/data/
 deploy/secrets/

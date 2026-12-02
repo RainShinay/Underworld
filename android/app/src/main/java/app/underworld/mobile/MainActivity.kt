@@ -1,0 +1,28 @@
+package app.underworld.mobile
+
+import android.graphics.Color
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.viewmodel.compose.viewModel
+import app.underworld.mobile.ui.AppRoot
+import app.underworld.mobile.ui.AppViewModel
+import app.underworld.mobile.ui.theme.UnderworldTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
+        )
+        setContent {
+            UnderworldTheme {
+                val app: AppViewModel = viewModel()
+                AppRoot(app)
+            }
+        }
+    }
+}

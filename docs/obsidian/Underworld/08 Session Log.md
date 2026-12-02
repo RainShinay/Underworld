@@ -87,6 +87,22 @@ tags: [underworld, log]
 - Проверки: typecheck node/web 0, license 15/15, server 79 PASS, build 0.
   Запуск собранного exe до манифеста — диалог прав, без JS-ошибки.
 
+## 2026-12-03 — Android 0.1, Telegram продавца
+
+- Добавлен `android/`: Kotlin 2.0.21 + Compose, minSdk 26, target 35,
+  Gradle 8.9 wrapper, OkHttp/kotlinx.serialization, Unbounded (OFL).
+- Экраны: вход/регистрация, лицензии и слоты, активация ключа, отключение и
+  блокировка устройств, аккаунт, «О приложении». Токен — в
+  `EncryptedSharedPreferences`, полный ключ не сохраняется, backup выключен.
+- Ник продавца `@EbbAniYLeim` зафиксирован в `site/config.js`,
+  `deploy/.env.example`, `server/.env.example` и Android.
+- Debug APK 18 667 265 Б (`6ba48af2…fb05`), release 1 865 784 Б
+  (`e7a88fc6…c5f0f`) — **unsigned**, не устанавливается.
+- Debug/release собираются; lint 0 errors / 7 warnings. На устройстве не
+  запускались: adb не видит ни телефона, ни эмулятора. Release без keystore
+  не публиковать.
+- Android — не VPN: WARP/Zapret/VpnService остаются следующей задачей.
+
 ## Открытые хвосты
 
 - Нет e-mail verification/password reset.

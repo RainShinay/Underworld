@@ -12,10 +12,10 @@ window.UNDERWORLD_SITE = {
   portableUrl: "",
   sha256: "",
   githubUrl: "https://github.com/RainShinay/Underworld",
-  telegramUrl: "",
+  telegramUrl: "https://t.me/EbbAniYLeim",
   // Ник продавца без @, например "underworld_support". Пока пусто — страница
   // заказа честно говорит, что контакт не настроен, и не ведёт в чужой чат.
-  telegramSupport: "",
+  telegramSupport: "EbbAniYLeim",
   mail: "hello@underworld.app",
   // Ключи Pro выдаются вручную в Telegram. Платёжная страница не подключена:
   // сайт не имитирует успешную оплату и не списывает деньги.
