@@ -2,6 +2,8 @@
 
 Статический сайт без сборки: `index.html` + `styles.css` + `app.js` + `config.js`, личный кабинет `account.html|css|js`. Юридические страницы — `privacy.html` и `terms.html`. Деплой — копирование папки на любой HTTPS-хостинг.
 
+Прод: **https://underworld-nu.vercel.app** (Vercel, статическая папка `site/`).
+
 ## 1. Перед публикацией
 
 Откройте `config.js` и заполните:
