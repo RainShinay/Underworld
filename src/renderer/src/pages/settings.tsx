@@ -7,7 +7,9 @@ import {
   runDiagnostics, pickBackgroundFile,
   hostsStatus, hostsGenerate, hostsApply, hostsRemove, hostsRestore,
   configSnapshotsList, configSnapshotCreate, configSnapshotDelete, configSnapshotRestore,
-  type ConfigSnapshotMeta
+  type ConfigSnapshotMeta,
+ appUpdateCheck, appUpdateState, onAppUpdateState,
+ type AppUpdateState
 } from '@renderer/utils/ipc'
 import { toast } from 'sonner'
 import {
@@ -271,6 +273,69 @@ const BackgroundMediaPicker: React.FC<{
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+function UpdateSettingsPanel({ enabled, onToggle }: { enabled: boolean; onToggle: (v: boolean) => void }): React.ReactElement {
+  const { t } = useI18n()
+  const [state, setState] = useState<AppUpdateState | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    let alive = true
+    void appUpdateState().then((value) => {
+      if (alive) setState(value)
+    }).catch(() => void 0)
+    const off = onAppUpdateState((value) => {
+      if (alive) setState(value)
+    })
+    return () => {
+      alive = false
+      off()
+    }
+  }, [])
+
+  const check = async (): Promise<void> => {
+    setBusy(true)
+    try {
+      setState(await appUpdateCheck(true))
+    } catch (error) {
+      toast.error(t('appUpdate.error'), { description: String(error) })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const status = (): string => {
+    if (!state) return t('appUpdate.checking')
+    if (state.status === 'checking' || busy) return t('appUpdate.checking')
+    if (state.status === 'downloaded') return t('appUpdate.available', { version: state.latestVersion || '' })
+    if (state.status === 'available' || state.status === 'downloading') return t('appUpdate.available', { version: state.latestVersion || '' })
+    if (state.status === 'unsupported') return t('appUpdate.dev')
+    if (state.status === 'error') return state.message || t('appUpdate.error')
+    if (state.upToDate) return t('appUpdate.uptodate')
+    return t('appUpdate.autoHint')
+  }
+
+  return (
+    <div className="space-y-3">
+      <ToggleRow label={t('set.ui.autoupdate')} checked={enabled} onChange={onToggle} />
+      <div className="flex items-center gap-3 rounded-lg border border-[var(--line-soft)] bg-[var(--wash)] px-3 py-2.5">
+        <div className="min-w-0 flex-1">
+          <div className="text-xs font-medium text-[var(--text-1)]">Underworld v{state?.currentVersion || '—'}</div>
+          <p className="mt-0.5 truncate text-[11px] text-[var(--text-3)]" title={status()}>{status()}</p>
+        </div>
+        <button
+          type="button"
+          className="btn-ghost shrink-0"
+          onClick={() => void check()}
+          disabled={busy || state?.status === 'unsupported' || state?.status === 'installing'}
+        >
+          {busy ? <Loader2 size={13} className="spin" /> : <RefreshCw size={13} />}
+          {t('appUpdate.check')}
+        </button>
+      </div>
     </div>
   )
 }
@@ -644,7 +709,7 @@ const SettingsPage: React.FC = () => {
       )
     }
     if (cat === 'general') {
-      if (item === 'updates') return <ToggleRow label={t('set.ui.autoupdate')} checked={config?.autoCheckUpdate ?? false} onChange={(v) => handleToggle('autoCheckUpdate', v)} />
+      if (item === 'updates') return <UpdateSettingsPanel enabled={config?.autoCheckUpdate ?? false} onToggle={(v) => handleToggle('autoCheckUpdate', v)} />
       if (item === 'scale') return <SliderRow label={t('set.ui.scale')} value={Math.round((config?.uiScale ?? 1) * 100)} min={80} max={140} step={5} onChange={(v) => { void handleScaleChange(v) }} />
       if (item === 'autolaunch') return <ToggleRow label={t('set.ui.autolaunch')} checked={config?.autoLaunch ?? false} onChange={(v) => handleToggle('autoLaunch', v)} />
       return <ToggleRow label={t('set.ui.hideTray')} checked={!(config?.disableTray ?? false)} onChange={(v) => handleToggle('disableTray', !v)} />

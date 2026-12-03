@@ -204,6 +204,10 @@ interface CloudStatus {
   configured: boolean
   endpoint: string
   connected: boolean
+ /** Публичный API доступен; настраивать адрес вручную не нужно. */
+ apiOnline?: boolean
+ apiLatencyMs?: number
+ apiVersion?: string
   /** ОС умеет шифровать токен сессии через safeStorage. */
   persisted?: boolean
   account?: CloudAccount

@@ -4,6 +4,53 @@
 этот файл, затем ROADMAP.md. Контекст чата может быть потерян — здесь зафиксированы
 решения, файлы и проверки.
 
+## 2026-12-04 — автообновление, продление Pro и Telegram-бот
+
+- **Автообновление.** `src/main/core/app-updater.ts` на `electron-updater@6.8.11`:
+  проверка при старте и раз в 6 часов, фоновая загрузка, состояние в
+  `app-update:state`, окно `app-update-dialog.tsx` только после загрузки.
+  «Позже» — на текущую сессию; установка сначала останавливает сервисы и
+  WinDivert. Windows-toast ведёт в окно обновления. `electron-builder.yml`
+  публикует в GitHub Releases (`RainShinay/Underworld`), workflow проверяет
+  наличие `latest.yml`. **Пакетная сборка и живой updater ещё не проверены.**
+- **Заставка.** `intro-splash.tsx` переработан: фазы, версия, прогресс,
+  CORE/NETWORK/LICENSES, подпись; reduced-motion укорачивает тайминги.
+- **Продление.** На `pro.tsx` — карточка продления и предупреждение за 30
+  дней. Продление создаёт **новый ключ**, не добавляет дни к текущему.
+  `account.tsx` показывает `planExpiresAt` и кнопку продления.
+- **Telegram-бот.** Отдельный `D:\Underworld-TG`: API-заказы, Stars (`XTR`),
+  ручное подтверждение, идемпотентность по charge id, выдача ключа в личный
+  чат. 11 тестов, включая неверную сумму и повторный платёж. Секреты и
+  admin-токен только на сервере бота. Публичного деплоя нет.
+- **Репозитории.** `site/` вынесен в `D:\Underworld-site` и снят с учёта в
+  основном репозитории; `Underworld-TG` лежит рядом. Границы и порядок
+  публикации — `docs/REPOS.md`. Remotes не созданы: доступа к GitHub нет.
+- **Сайт.** `/buy.html` при заданном `telegramBot` ведёт в бота с выбранным
+  тарифом, скрывает ручные поля и не создаёт заказ напрямую. Без бота
+  остаётся резервный сценарий поддержки. `telegramBot` пока пуст.
+- **Проверено.** `pnpm typecheck` — 0; тесты `Underworld-TG` — 11/11;
+  `node --check` для бота и статики. Не проверены пакетная сборка, окно
+  обновления на реальном релизе и визуальный рендер после выноса сайта.
+
+## 2026-12-03 — Supabase-адаптер API
+
+- **Сделано.** `server/src/storage.mjs` выбирает SQLite или Postgres по
+`SUPABASE_DB_URL`; при пустом URL поведение прежнее. Postgres-схема API —
+отдельная `underworld`, 11 таблиц, не public/PostgREST. SQLite и Postgres
+проходят один и тот же набор `server/test/server.test.mjs`.
+- **Проверено.** На Supabase тестовая схема `underworld_test_api`: полный
+прогон — PASS (92 проверки), после чего схема удалена. Рабочая `underworld`
+создана, 20 SKU засеяны; smoke `/api/health` и `/api/license/products` — 200.
+- **Конфигурация.** `SUPABASE_DB_URL` (pooler, порт 6543),
+`SUPABASE_DB_SCHEMA=underworld`, `SUPABASE_AUTO_MIGRATE` (после первого
+запуска можно 0), `SUPABASE_DB_SSL=1`, `DB_POOL_SIZE=10`. Добавлены в
+`server/.env.example`, `deploy/.env.example`; Dockerfile ставит `pg` и
+копирует `supabase/api_schema.sql`. Подробности —
+`server/supabase/README.md`.
+- **Не сделано.** Автопереноса данных из `server/data/underworld.db` нет;
+сессии при переключении перевыпускаются. API всё ещё не развёрнут на
+публичном HTTPS-хосте, `site/config.js` смотрит в пустой `apiUrl`.
+
 ## 2026-12-03 — публичный сайт и Supabase
 
 - **Vercel.** Сайт задеплоен: <https://underworld-nu.vercel.app>, проект

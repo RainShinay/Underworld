@@ -15,6 +15,10 @@ const keyPair = crypto.generateKeyPairSync('ed25519')
 const privateKeyPath = join(dir, 'license-private.pem')
 await writeFile(privateKeyPath, keyPair.privateKey.export({ type: 'pkcs8', format: 'pem' }))
 const keyPepper = crypto.randomBytes(32).toString('hex')
+const supabaseUrl = String(process.env.TEST_SUPABASE_DB_URL || '').trim()
+const supabaseSchema = String(process.env.TEST_SUPABASE_DB_SCHEMA || '').trim()
+if (Boolean(supabaseUrl) !== Boolean(supabaseSchema)) throw new Error('Set both TEST_SUPABASE_DB_URL and TEST_SUPABASE_DB_SCHEMA')
+if (supabaseSchema && !/^underworld_test_[a-z0-9_]{1,40}$/.test(supabaseSchema)) throw new Error('TEST_SUPABASE_DB_SCHEMA must start with underworld_test_')
 const env = {
   ...process.env,
   PORT: String(port),
@@ -27,7 +31,8 @@ const env = {
   TELEGRAM_SUPPORT: 'underworld_test',
   PUBLIC_SITE_URL: 'https://underworld.test',
   TELEMETRY_RETENTION_DAYS: '90',
- AUTH_DEV_CODES: '1'
+ AUTH_DEV_CODES: '1',
+ ...(supabaseUrl ? { SUPABASE_DB_URL: supabaseUrl, SUPABASE_DB_SCHEMA: supabaseSchema, SUPABASE_AUTO_MIGRATE: '1' } : {})
 }
 const child = spawn(process.execPath, [serverPath], { env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
 let logs = ''
@@ -520,15 +525,32 @@ const logout = await req('/api/auth/logout', { method: 'POST', headers: auth })
   const revokedOldId = revokedOld.json.keys[0].id
   const oldDate = new Date(Date.now() - 400 * 864e5).toISOString()
   const oldAuditDate = new Date(Date.now() - 800 * 864e5).toISOString()
-  const writeDb = new DatabaseSync(dbPath)
-  writeDb.prepare('UPDATE license_keys SET expires_at = ? WHERE id IN (?, ?)').run(oldDate, retentionId, revokedOldId)
-  writeDb
-    .prepare(
-      "INSERT INTO admin_audit (actor, action, target, detail, ip_hash, created_at) VALUES ('test', 'retention.test', 'old-target', NULL, NULL, ?)"
-    )
-    .run(oldAuditDate)
-  writeDb.close()
-  const revokedNow = await req('/api/admin/keys/' + revokedOldId + '/revoke', {
+  let retentionPg = null
+if (supabaseUrl) {
+const pg = (await import('pg')).default
+retentionPg = new pg.Client({ connectionString: supabaseUrl, ssl: { rejectUnauthorized: false }, options: '-c search_path=' + supabaseSchema + ',public' })
+await retentionPg.connect()
+}
+const retentionRun = async (sql, params) => {
+if (retentionPg) {
+let index = 0
+return retentionPg.query(sql.replace(/\?/g, () => '$' + (++index)), params)
+}
+const db = new DatabaseSync(dbPath)
+try { return db.prepare(sql).run(...params) } finally { db.close() }
+}
+const retentionGet = async (sql, params) => {
+if (retentionPg) {
+let index = 0
+const result = await retentionPg.query(sql.replace(/\?/g, () => '$' + (++index)), params)
+return result.rows[0]
+}
+const db = new DatabaseSync(dbPath)
+try { return db.prepare(sql).get(...params) } finally { db.close() }
+}
+await retentionRun('UPDATE license_keys SET expires_at = ? WHERE id IN (?, ?)', [oldDate, retentionId, revokedOldId])
+await retentionRun("INSERT INTO admin_audit (actor, action, target, detail, ip_hash, created_at) VALUES ('test', 'retention.test', 'old-target', NULL, NULL, ?)", [oldAuditDate])
+const revokedNow = await req('/api/admin/keys/' + revokedOldId + '/revoke', {
     method: 'POST',
     headers: { authorization: 'Bearer ' + admin },
     body: { reason: 'retention test' }
@@ -544,12 +566,11 @@ const logout = await req('/api/auth/logout', { method: 'POST', headers: auth })
     retention
   )
   check('retention removes old audit', retention.json.auditDeleted >= 1 && retention.json.auditRetentionDays === 730, retention)
-  const readDb = new DatabaseSync(dbPath)
-  const oldKeyRow = readDb.prepare('SELECT id FROM license_keys WHERE id = ?').get(retentionId)
-  const revokedRow = readDb.prepare('SELECT id FROM license_keys WHERE id = ?').get(revokedOldId)
-  const oldAuditRow = readDb.prepare("SELECT id FROM admin_audit WHERE target = 'old-target'").get()
-  readDb.close()
-  check('expired key row deleted', oldKeyRow === undefined, oldKeyRow)
+  const oldKeyRow = await retentionGet('SELECT id FROM license_keys WHERE id = ?', [retentionId])
+const revokedRow = await retentionGet('SELECT id FROM license_keys WHERE id = ?', [revokedOldId])
+const oldAuditRow = await retentionGet("SELECT id FROM admin_audit WHERE target = 'old-target'", [])
+if (retentionPg) await retentionPg.end()
+check('expired key row deleted', oldKeyRow === undefined, oldKeyRow)
   check('recently revoked key kept', revokedRow !== undefined, revokedRow)
   check('old audit row deleted', oldAuditRow === undefined, oldAuditRow)
 } catch (error) {

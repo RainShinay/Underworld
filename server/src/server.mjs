@@ -1,15 +1,19 @@
 import http from 'node:http'
 import crypto from 'node:crypto'
 import net from 'node:net'
-import { DatabaseSync } from 'node:sqlite'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { createStorage } from './storage.mjs'
 
 const scryptAsync = promisify(crypto.scrypt)
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const SITE_ROOT = resolve(ROOT, '..', 'site')
+const SITE_ROOT = [
+  process.env.UNDERWORLD_SITE_ROOT,
+  resolve(ROOT, '..', 'site'),
+  resolve(ROOT, '..', '..', 'Underworld-site'),
+].find((candidate) => candidate && existsSync(candidate)) || ''
 const VERSION = '1.0.0'
 const TERMS_VERSION = '1.0'
 const CONSENT_VERSION = '2026-11-29'
@@ -32,6 +36,11 @@ const config = {
   port: envInt('PORT', 8787),
   host: process.env.HOST || '127.0.0.1',
   dbPath: resolve(ROOT, process.env.DB_PATH || './data/underworld.db'),
+  databaseUrl: String(process.env.SUPABASE_DB_URL || process.env.DATABASE_URL || '').trim(),
+  dbSchema: String(process.env.SUPABASE_DB_SCHEMA || 'underworld').trim(),
+  dbAutoMigrate: process.env.SUPABASE_AUTO_MIGRATE !== '0',
+  dbSsl: process.env.SUPABASE_DB_SSL !== '0',
+  dbPoolSize: envInt('DB_POOL_SIZE', 10),
   origins: (process.env.SITE_ORIGIN || '')
     .split(',')
     .map((origin) => origin.trim().replace(/\/$/, ''))
@@ -47,6 +56,8 @@ const config = {
  emailCodePepper: String(process.env.EMAIL_CODE_PEPPER || '').trim(),
  authDevCodes: process.env.AUTH_DEV_CODES === '1',
   privateKeyPath: process.env.LICENSE_PRIVATE_KEY_PATH || '',
+ // Vercel: PEM передаём через секретную переменную, без файла в бандле.
+ privateKey: process.env.LICENSE_PRIVATE_KEY || '',
   keyPepper: process.env.LICENSE_KEY_PEPPER || '',
   retentionDays: envInt('TELEMETRY_RETENTION_DAYS', 90),
   licenseRetentionDays: envInt('LICENSE_RETENTION_DAYS', 365),
@@ -54,12 +65,13 @@ const config = {
   trustProxy: process.env.TRUST_PROXY === '1'
 }
 
-mkdirSync(dirname(config.dbPath), { recursive: true })
-const db = new DatabaseSync(config.dbPath)
-db.exec('PRAGMA journal_mode = WAL')
-db.exec('PRAGMA foreign_keys = ON')
-db.exec('PRAGMA busy_timeout = 5000')
-db.exec(
+if (!config.databaseUrl) mkdirSync(dirname(config.dbPath), { recursive: true })
+const db = await createStorage(config)
+if (db.kind === 'sqlite') {
+await db.exec('PRAGMA journal_mode = WAL')
+await db.exec('PRAGMA foreign_keys = ON')
+await db.exec('PRAGMA busy_timeout = 5000')
+await db.exec(
   'CREATE TABLE IF NOT EXISTS accounts (' +
   'id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE, name TEXT NOT NULL DEFAULT \'\', ' +
   'password_hash TEXT NOT NULL, password_salt TEXT NOT NULL, plan TEXT NOT NULL DEFAULT \'free\', ' +
@@ -111,7 +123,7 @@ db.exec(
   'CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);' +
   'CREATE INDEX IF NOT EXISTS idx_orders_telegram ON orders(telegram);'
 )
-db.exec(
+await db.exec(
  'CREATE TABLE IF NOT EXISTS email_codes (' +
  'id TEXT PRIMARY KEY, email TEXT NOT NULL, code_hash TEXT NOT NULL, ' +
  'attempts INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, ' +
@@ -124,22 +136,25 @@ db.exec(
  'expires_at TEXT NOT NULL, approved_at TEXT, consumed_at TEXT);' +
  'CREATE INDEX IF NOT EXISTS idx_device_auth_expiry ON device_authorizations(expires_at);'
 )
-
-function ensureColumn(table, column, definition) {
-  const columns = db.prepare('PRAGMA table_info(' + table + ')').all()
-  if (!columns.some((item) => item.name === column)) {
-    db.exec('ALTER TABLE ' + table + ' ADD COLUMN ' + column + ' ' + definition)
-  }
 }
-ensureColumn('license_keys', 'account_id', 'TEXT REFERENCES accounts(id) ON DELETE SET NULL')
-ensureColumn('license_activations', 'blocked_at', 'TEXT')
-ensureColumn('license_activations', 'blocked_reason', 'TEXT')
-ensureColumn('accounts', 'telemetry_opt_in', 'INTEGER NOT NULL DEFAULT 0')
-ensureColumn('accounts', 'telemetry_updated_at', 'TEXT')
-ensureColumn('accounts', 'trial_started_at', 'TEXT')
-ensureColumn('sessions', 'client_label', 'TEXT')
-db.exec('CREATE INDEX IF NOT EXISTS idx_keys_account ON license_keys(account_id)')
-db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_keys_order_unique ON license_keys(order_id) WHERE order_id IS NOT NULL')
+
+async function ensureColumn(table, column, definition) {
+ const columns = await db.prepare('PRAGMA table_info(' + table + ')').all()
+ if (!columns.some((item) => item.name === column)) {
+ await db.exec('ALTER TABLE ' + table + ' ADD COLUMN ' + column + ' ' + definition)
+ }
+}
+if (db.kind === 'sqlite') {
+await ensureColumn('license_keys', 'account_id', 'TEXT REFERENCES accounts(id) ON DELETE SET NULL')
+await ensureColumn('license_activations', 'blocked_at', 'TEXT')
+await ensureColumn('license_activations', 'blocked_reason', 'TEXT')
+await ensureColumn('accounts', 'telemetry_opt_in', 'INTEGER NOT NULL DEFAULT 0')
+await ensureColumn('accounts', 'telemetry_updated_at', 'TEXT')
+await ensureColumn('accounts', 'trial_started_at', 'TEXT')
+await ensureColumn('sessions', 'client_label', 'TEXT')
+await db.exec('CREATE INDEX IF NOT EXISTS idx_keys_account ON license_keys(account_id)')
+await db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_keys_order_unique ON license_keys(order_id) WHERE order_id IS NOT NULL')
+}
 
 // Возможности тарифа. Коды стабильны: их читают Android, сайт и будущий
 // Windows-клиент. Лейблы живут на клиентах, чтобы API оставался языконезависимым.
@@ -182,7 +197,7 @@ for (const [devices, days, price] of PRODUCT_SEED) {
   )
 }
 // 60-дневная линейка больше не продаётся, но старые ключи на неё ссылаются.
-db.prepare("UPDATE products SET active = 0 WHERE term_days NOT IN (30, 90, 365, 3650)").run()
+await db.prepare("UPDATE products SET active = 0 WHERE term_days NOT IN (30, 90, 365, 3650)").run()
 
 // Каталог для вкладки «Игры». Ping — это TCP RTT до публичного сервиса игры,
 // а не до игрового матча. Так мы не притворяемся ExitLag: туннелирование
@@ -375,9 +390,10 @@ const q = {
 }
 
 let privateKey = null
-if (config.privateKeyPath) {
-  try {
-    privateKey = crypto.createPrivateKey(readFileSync(resolve(ROOT, config.privateKeyPath)))
+if (config.privateKey || config.privateKeyPath) {
+ try {
+ const material = config.privateKey || readFileSync(resolve(ROOT, config.privateKeyPath))
+ privateKey = crypto.createPrivateKey(material)
     if (privateKey.asymmetricKeyType !== 'ed25519') throw new Error('not Ed25519')
   } catch (error) {
     console.error('[license] cannot load private key:', error.message)
@@ -429,8 +445,8 @@ function ipHash(req) {
   return crypto.createHmac('sha256', config.keyPepper || 'audit').update(ip).digest('hex').slice(0, 32)
 }
 
-function audit(req, action, target, detail) {
-  q.insertAudit.run('admin', action, target || null, detail ? JSON.stringify(detail) : null, ipHash(req), nowIso())
+async function audit(req, action, target, detail) {
+  await q.insertAudit.run('admin', action, target || null, detail ? JSON.stringify(detail) : null, ipHash(req), nowIso())
 }
 
 function keyStatus(row) {
@@ -438,7 +454,7 @@ function keyStatus(row) {
   return Date.parse(row.expires_at) <= Date.now() ? 'expired' : 'active'
 }
 
-function keyView(row, includeActivations = false) {
+async function keyView(row, includeActivations = false) {
   const view = {
     id: row.id,
     prefix: row.prefix,
@@ -461,7 +477,7 @@ function keyView(row, includeActivations = false) {
     accountId: row.account_id || undefined
   }
   if (includeActivations) {
-    view.devices = q.keyActivations.all(row.id).map((a) => ({
+    view.devices = (await q.keyActivations.all(row.id)).map((a) => ({
       id: a.id,
       label: a.device_label || 'Устройство',
       activatedAt: a.activated_at,
@@ -500,8 +516,8 @@ function normalizeOptionalEmail(value) {
   return normalizeEmail(value)
 }
 
-function orderView(row) {
-  const product = row.product_id ? q.productAnyById.get(row.product_id) : null
+async function orderView(row) {
+  const product = row.product_id ? await q.productAnyById.get(row.product_id) : null
   return {
     id: row.id,
     productId: row.product_id || undefined,
@@ -532,8 +548,8 @@ function telegramOrderUrl(order, product) {
   return 'https://t.me/' + config.telegramSupport + '?text=' + encodeURIComponent(text)
 }
 
-function accountLicenseView(row) {
-  const view = keyView(row, true)
+async function accountLicenseView(row) {
+  const view = await keyView(row, true)
   return {
     ...view,
     email: undefined,
@@ -544,19 +560,19 @@ function accountLicenseView(row) {
   }
 }
 
-function ownedLicenseOrThrow(accountId, licenseId) {
+async function ownedLicenseOrThrow(accountId, licenseId) {
   if (!/^[A-Za-z0-9-]{8,64}$/.test(String(licenseId || ''))) {
     throw new HttpError(404, 'LICENSE_NOT_FOUND', 'License not found')
   }
-  const row = q.keyForAccount.get(licenseId, accountId)
+  const row = await q.keyForAccount.get(licenseId, accountId)
   if (!row) throw new HttpError(404, 'LICENSE_NOT_FOUND', 'License not found')
   return row
 }
 
-function ownedDeviceOrThrow(accountId, deviceId) {
+async function ownedDeviceOrThrow(accountId, deviceId) {
   const id = Number(deviceId)
   if (!Number.isInteger(id) || id < 1) throw new HttpError(404, 'DEVICE_NOT_FOUND', 'Device not found')
-  const row = q.activationForAccount.get(id, accountId)
+  const row = await q.activationForAccount.get(id, accountId)
   if (!row) throw new HttpError(404, 'DEVICE_NOT_FOUND', 'Device not found')
   return row
 }
@@ -578,7 +594,7 @@ function signLicense(row) {
   return 'UW2.' + raw.toString('base64url') + '.' + signature.toString('base64url')
 }
 
-function issueKey(input) {
+async function issueKey(input) {
   const days = Number(input.days)
   const maxActivations = Number(input.maxActivations)
   if (!Number.isFinite(days) || days < 1 || days > 3650) {
@@ -602,14 +618,14 @@ function issueKey(input) {
     if (!key) continue
     const id = crypto.randomUUID()
     try {
-      q.insertKey.run(
+      await q.insertKey.run(
         id, keyHash(key), key.slice(0, 8), key.slice(-4), input.productId || null,
         days, maxActivations, JSON.stringify(features), email, note, nowText, expires,
         input.createdBy || 'admin', input.orderId || null
       )
       return { id, key, nowText, expires, days, maxActivations, features, email, note }
     } catch (error) {
-      if (String(error.message || '').includes('UNIQUE')) continue
+      if (error.code === '23505' || String(error.message || '').includes('UNIQUE') || String(error.message || '').includes('duplicate key')) continue
       throw error
     }
   }
@@ -652,8 +668,20 @@ function sendAdminFile(res, file, type) {
   res.end(body)
 }
 
+function redirect(res, url) {
+ res.writeHead(302, { location: url, 'cache-control': 'no-store' })
+ res.end()
+}
+
 function sendSiteFile(res, file, type) {
- const body = readFileSync(resolve(SITE_ROOT, file))
+ const target = resolve(SITE_ROOT, file)
+ let body
+ try {
+ body = readFileSync(target)
+ } catch (error) {
+ if (error && error.code === 'ENOENT') throw new HttpError(404, 'SITE_FILE_NOT_FOUND', 'Site file not found')
+ throw error
+ }
  res.writeHead(200, {
  'content-type': type + '; charset=utf-8',
  'content-length': body.length,
@@ -753,9 +781,9 @@ function nowIso() {
   return new Date().toISOString()
 }
 
-function subscriptionFor(row) {
+async function subscriptionFor(row) {
  const now = Date.now()
- const licenses = q.activeLicensesByAccount.all(row.id, nowIso())
+ const licenses = await q.activeLicensesByAccount.all(row.id, nowIso())
  let paidUntil = 0
  for (const license of licenses) paidUntil = Math.max(paidUntil, Date.parse(license.expires_at) || 0)
  const trialUntil = row.plan === 'pro' ? Date.parse(row.plan_expires_at || '') || 0 : 0
@@ -782,8 +810,8 @@ function subscriptionFor(row) {
  }
 }
 
-function publicAccount(row) {
- const subscription = subscriptionFor(row)
+async function publicAccount(row) {
+ const subscription = await subscriptionFor(row)
   return {
     id: row.id,
     email: row.email,
@@ -807,7 +835,7 @@ async function createSession(accountId, clientLabel = '') {
   const token = crypto.randomBytes(32).toString('base64url')
   const now = nowIso()
   const expires = new Date(Date.now() + SESSION_DAYS * 864e5).toISOString()
-  q.insertSession.run(sha256(token), accountId, now, expires, now, sanitizeLabel(clientLabel))
+  await q.insertSession.run(sha256(token), accountId, now, expires, now, sanitizeLabel(clientLabel))
   return { token, expiresAt: expires }
 }
 
@@ -829,12 +857,12 @@ function normalizeUserCode(value) {
  return code
 }
 
-function newUserCode() {
+async function newUserCode() {
  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
  for (let attempt = 0; attempt < 20; attempt += 1) {
  let code = ''
  for (let i = 0; i < 8; i += 1) code += alphabet[crypto.randomInt(0, alphabet.length)]
- if (!q.deviceAuthByUserCode.get(code)) return code
+ if (!(await q.deviceAuthByUserCode.get(code))) return code
  }
  throw new HttpError(503, 'CODE_BUSY', 'Could not allocate a device code')
 }
@@ -896,15 +924,15 @@ async function requireAccount(req) {
   const token = header.slice(7).trim()
   if (token.length < 20 || token.length > 200) throw new HttpError(401, 'INVALID_SESSION', 'Invalid session')
   const hash = sha256(token)
-  const session = q.sessionByHash.get(hash)
+  const session = await q.sessionByHash.get(hash)
   if (!session) throw new HttpError(401, 'INVALID_SESSION', 'Session is not valid')
   if (new Date(session.expires_at).getTime() <= Date.now()) {
-    q.deleteSession.run(hash)
+    await q.deleteSession.run(hash)
     throw new HttpError(401, 'SESSION_EXPIRED', 'Session expired')
   }
-  const account = q.accountById.get(session.account_id)
+  const account = await q.accountById.get(session.account_id)
   if (!account) throw new HttpError(401, 'INVALID_SESSION', 'Account no longer exists')
-  q.touchSession.run(nowIso(), hash)
+  await q.touchSession.run(nowIso(), hash)
   return { account, tokenHash: hash }
 }
 
@@ -1057,14 +1085,14 @@ if (path === '/api/health' && method === 'GET') {
     const password = normalizePassword(body.password)
     const name = normalizeName(body.name)
     if (body.acceptTerms !== true) throw new HttpError(400, 'TERMS_REQUIRED', 'Terms must be accepted')
-    if (q.accountByEmail.get(email)) throw new HttpError(409, 'EMAIL_TAKEN', 'Account with this email already exists')
+    if (await q.accountByEmail.get(email)) throw new HttpError(409, 'EMAIL_TAKEN', 'Account with this email already exists')
     const salt = crypto.randomBytes(16).toString('hex')
     const hash = (await scryptAsync(password, salt, 64)).toString('hex')
     const id = crypto.randomUUID()
     const now = nowIso()
-    q.insertAccount.run(id, email, name, hash, salt, TERMS_VERSION, CONSENT_VERSION, now, now)
+    await q.insertAccount.run(id, email, name, hash, salt, TERMS_VERSION, CONSENT_VERSION, now, now)
     const session = await createSession(id)
-    return send(res, 201, { account: publicAccount(q.accountById.get(id)), ...session })
+    return send(res, 201, { account: await publicAccount(await q.accountById.get(id)), ...session })
   }
 
   if (path === '/api/auth/login' && method === 'POST') {
@@ -1072,16 +1100,16 @@ if (path === '/api/health' && method === 'GET') {
     const body = await readJson(req)
     const email = normalizeEmail(body.email)
     const password = normalizePassword(body.password)
-    const account = q.accountByEmail.get(email)
+    const account = await q.accountByEmail.get(email)
     if (!account) throw new HttpError(401, 'INVALID_CREDENTIALS', 'Email or password is incorrect')
     const expected = Buffer.from(account.password_hash, 'hex')
     const actual = await scryptAsync(password, account.password_salt, 64)
     if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
       throw new HttpError(401, 'INVALID_CREDENTIALS', 'Email or password is incorrect')
     }
-    q.deleteExpiredSessions.run(nowIso())
+    await q.deleteExpiredSessions.run(nowIso())
     const session = await createSession(account.id, sanitizeLabel(req.headers['user-agent'], 'Браузер'))
-    return send(res, 200, { account: publicAccount(account), ...session })
+    return send(res, 200, { account: await publicAccount(account), ...session })
   }
 
   // ---- Вход по коду из письма ------------------------------------------------
@@ -1096,15 +1124,15 @@ if (path === '/api/auth/email/start' && method === 'POST') {
  const body = await readJson(req)
  const email = normalizeEmail(body.email)
  const now = nowIso()
- q.deleteExpiredEmailCodes.run(now)
- const account = q.accountByEmail.get(email)
+ await q.deleteExpiredEmailCodes.run(now)
+ const account = await q.accountByEmail.get(email)
  let devCode = null
  let delivery = 'email'
  if (account) {
- const recent = q.countEmailCodesSince.get(email, new Date(Date.now() - 15 * 60000).toISOString())
+ const recent = await q.countEmailCodesSince.get(email, new Date(Date.now() - 15 * 60000).toISOString())
  if (Number(recent.c) >= 3) throw new HttpError(429, 'EMAIL_RATE_LIMIT', 'Too many codes, retry later')
  const code = String(crypto.randomInt(0, 1e6)).padStart(6, '0')
- q.insertEmailCode.run(
+ await q.insertEmailCode.run(
  crypto.randomUUID(), email, emailCodeHash(email, code), now,
  new Date(Date.now() + 10 * 60000).toISOString()
  )
@@ -1128,7 +1156,7 @@ if (path === '/api/auth/email/verify' && method === 'POST') {
  const body = await readJson(req)
  const email = normalizeEmail(body.email)
  const code = normalizeLoginCode(body.code)
- const row = q.latestEmailCode.get(email)
+ const row = await q.latestEmailCode.get(email)
  if (!row || Date.parse(row.expires_at) <= Date.now()) {
  throw new HttpError(400, 'INVALID_CODE', 'Code is invalid or expired')
  }
@@ -1136,28 +1164,28 @@ if (path === '/api/auth/email/verify' && method === 'POST') {
  const expected = Buffer.from(row.code_hash, 'hex')
  const actual = Buffer.from(emailCodeHash(email, code), 'hex')
  if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
- q.incrementEmailCodeAttempts.run(row.id)
+ await q.incrementEmailCodeAttempts.run(row.id)
  throw new HttpError(400, 'INVALID_CODE', 'Code is invalid or expired')
  }
- const account = q.accountByEmail.get(email)
+ const account = await q.accountByEmail.get(email)
  if (!account) throw new HttpError(400, 'INVALID_CODE', 'Code is invalid or expired')
- q.consumeEmailCode.run(nowIso(), row.id)
- q.deleteExpiredSessions.run(nowIso())
+ await q.consumeEmailCode.run(nowIso(), row.id)
+ await q.deleteExpiredSessions.run(nowIso())
  const session = await createSession(account.id, sanitizeLabel(req.headers['user-agent'], 'Браузер'))
- return send(res, 200, { account: publicAccount(account), ...session })
+ return send(res, 200, { account: await publicAccount(account), ...session })
 }
 
 // ---- Вход на Android через браузер (device authorization) ------------------
 if (path === '/api/auth/device/start' && method === 'POST') {
  rateLimit(req, 'device-start', 15, 15 * 60000)
  const body = await readJson(req).catch(() => ({}))
- q.deleteExpiredDeviceAuth.run(nowIso())
+ await q.deleteExpiredDeviceAuth.run(nowIso())
  const deviceCode = crypto.randomBytes(32).toString('base64url')
- const userCode = newUserCode()
+ const userCode = await newUserCode()
  const now = nowIso()
  const expires = new Date(Date.now() + 10 * 60000).toISOString()
  const id = crypto.randomUUID()
- q.insertDeviceAuth.run(
+ await q.insertDeviceAuth.run(
  id, sha256(deviceCode), userCode,
  sanitizeLabel(body.deviceId), sanitizeLabel(body.deviceLabel, 'Android'),
  now, expires
@@ -1179,18 +1207,18 @@ if (path === '/api/auth/device/poll' && method === 'POST') {
  if (typeof body.deviceCode !== 'string' || body.deviceCode.length < 20 || body.deviceCode.length > 200) {
  throw new HttpError(400, 'INVALID_DEVICE_CODE', 'Device code is invalid')
  }
- const row = q.deviceAuthByHash.get(sha256(body.deviceCode))
+ const row = await q.deviceAuthByHash.get(sha256(body.deviceCode))
  if (!row) throw new HttpError(404, 'DEVICE_NOT_FOUND', 'Device authorization was not found')
  if (Date.parse(row.expires_at) <= Date.now()) throw new HttpError(410, 'DEVICE_EXPIRED', 'Device authorization expired')
  if (row.status === 'denied') throw new HttpError(403, 'DEVICE_DENIED', 'Authorization was denied')
  if (row.status === 'consumed') throw new HttpError(409, 'DEVICE_CONSUMED', 'Authorization was already used')
  if (row.status === 'approved') {
- const consumed = q.consumeDeviceAuth.run(nowIso(), row.id)
+ const consumed = await q.consumeDeviceAuth.run(nowIso(), row.id)
  if (!Number(consumed.changes || 0)) throw new HttpError(409, 'DEVICE_CONSUMED', 'Authorization was already used')
- const account = q.accountById.get(row.account_id)
+ const account = await q.accountById.get(row.account_id)
  if (!account) throw new HttpError(410, 'DEVICE_EXPIRED', 'Account no longer exists')
  const session = await createSession(account.id, 'Android · ' + (row.device_label || 'устройство'))
- return send(res, 200, { status: 'approved', account: publicAccount(account), ...session })
+ return send(res, 200, { status: 'approved', account: await publicAccount(account), ...session })
  }
  return send(res, 200, { status: 'pending', interval: 3 })
 }
@@ -1200,14 +1228,14 @@ if (path === '/api/auth/device/approve' && method === 'POST') {
  const { account } = await requireAccount(req)
  const body = await readJson(req)
  const code = normalizeUserCode(body.userCode)
- const row = q.deviceAuthByUserCode.get(code)
+ const row = await q.deviceAuthByUserCode.get(code)
  if (!row) throw new HttpError(404, 'DEVICE_NOT_FOUND', 'Device code was not found')
  if (Date.parse(row.expires_at) <= Date.now()) throw new HttpError(410, 'DEVICE_EXPIRED', 'Device code expired')
  if (row.status === 'approved' && row.account_id === account.id) {
  return send(res, 200, { ok: true, userCode: userCodeLabel(row.user_code), deviceLabel: row.device_label })
  }
  if (row.status !== 'pending') throw new HttpError(409, 'DEVICE_USED', 'Device code is no longer available')
- const result = q.approveDeviceAuth.run(account.id, nowIso(), row.id)
+ const result = await q.approveDeviceAuth.run(account.id, nowIso(), row.id)
  if (!Number(result.changes || 0)) throw new HttpError(409, 'DEVICE_USED', 'Device code is no longer available')
  return send(res, 200, { ok: true, userCode: userCodeLabel(row.user_code), deviceLabel: row.device_label })
 }
@@ -1217,13 +1245,13 @@ if (path === '/api/auth/device/deny' && method === 'POST') {
  const { account } = await requireAccount(req)
  const body = await readJson(req)
  const code = normalizeUserCode(body.userCode)
- const row = q.deviceAuthByUserCode.get(code)
+ const row = await q.deviceAuthByUserCode.get(code)
  if (!row) throw new HttpError(404, 'DEVICE_NOT_FOUND', 'Device code was not found')
  if (row.status === 'approved' && row.account_id === account.id) {
  throw new HttpError(409, 'DEVICE_ALREADY_APPROVED', 'Device is already approved')
  }
  if (row.status !== 'pending') throw new HttpError(409, 'DEVICE_USED', 'Device code is no longer available')
- q.denyDeviceAuth.run(nowIso(), row.id)
+ await q.denyDeviceAuth.run(nowIso(), row.id)
  return send(res, 200, { ok: true })
 }
 
@@ -1231,18 +1259,18 @@ if (path === '/api/auth/device/deny' && method === 'POST') {
 
 if (path === '/api/auth/me' && method === 'GET') {
     const { account } = await requireAccount(req)
-    return send(res, 200, { account: publicAccount(account) })
+    return send(res, 200, { account: await publicAccount(account) })
   }
 
   if (path === '/api/auth/logout' && method === 'POST') {
     const { tokenHash } = await requireAccount(req)
-    q.deleteSession.run(tokenHash)
+    await q.deleteSession.run(tokenHash)
     return send(res, 200, { ok: true })
   }
 
   if (path === '/api/auth/sessions' && method === 'GET') {
     const { account, tokenHash } = await requireAccount(req)
-    const rows = q.sessionsByAccount.all(account.id, nowIso())
+    const rows = await q.sessionsByAccount.all(account.id, nowIso())
     return send(res, 200, {
       sessions: rows.map((row) => ({
         id: row.token_hash,
@@ -1256,7 +1284,7 @@ if (path === '/api/auth/me' && method === 'GET') {
 
   if (path === '/api/auth/sessions' && method === 'DELETE') {
     const { account, tokenHash } = await requireAccount(req)
-    const result = q.deleteOtherSessions.run(account.id, tokenHash)
+    const result = await q.deleteOtherSessions.run(account.id, tokenHash)
     return send(res, 200, { ok: true, removed: Number(result.changes || 0) })
   }
 
@@ -1265,7 +1293,7 @@ if (path === '/api/auth/me' && method === 'GET') {
     const { account, tokenHash } = await requireAccount(req)
     const target = sessionMatch[1]
     if (target === tokenHash) throw new HttpError(400, 'CURRENT_SESSION', 'Current session cannot be revoked here')
-    const result = q.deleteSessionForAccount.run(target, account.id)
+    const result = await q.deleteSessionForAccount.run(target, account.id)
     if (!Number(result.changes || 0)) throw new HttpError(404, 'SESSION_NOT_FOUND', 'Session not found')
     return send(res, 200, { ok: true })
   }
@@ -1274,8 +1302,8 @@ if (path === '/api/auth/me' && method === 'GET') {
     const { account } = await requireAccount(req)
     const body = await readJson(req)
     const name = normalizeName(body.name)
-    q.updateName.run(name, account.id)
-    return send(res, 200, { account: publicAccount(q.accountById.get(account.id)) })
+    await q.updateName.run(name, account.id)
+    return send(res, 200, { account: await publicAccount(await q.accountById.get(account.id)) })
   }
 
   if (path === '/api/auth/password' && method === 'POST') {
@@ -1292,8 +1320,8 @@ if (path === '/api/auth/me' && method === 'GET') {
     if (currentPassword === newPassword) throw new HttpError(400, 'SAME_PASSWORD', 'New password must be different')
     const salt = crypto.randomBytes(16).toString('hex')
     const hash = (await scryptAsync(newPassword, salt, 64)).toString('hex')
-    q.updatePassword.run(hash, salt, account.id)
-    q.deleteOtherSessions.run(account.id, tokenHash)
+    await q.updatePassword.run(hash, salt, account.id)
+    await q.deleteOtherSessions.run(account.id, tokenHash)
     return send(res, 200, { ok: true })
   }
 
@@ -1306,15 +1334,15 @@ if (path === '/api/auth/me' && method === 'GET') {
     if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
       throw new HttpError(401, 'INVALID_CREDENTIALS', 'Password is incorrect')
     }
-    q.deleteAccount.run(account.id)
+    await q.deleteAccount.run(account.id)
     return send(res, 200, { ok: true })
   }
 
   // ---- Обзор подписки и приватность ------------------------------------------
 if (path === '/api/account/overview' && method === 'GET') {
  const { account, tokenHash } = await requireAccount(req)
- const licenses = q.keysByAccount.all(account.id).map(accountLicenseView)
- const sessions = q.sessionsByAccount.all(account.id, nowIso()).map((row) => ({
+ const licenses = await Promise.all((await q.keysByAccount.all(account.id)).map((row) => accountLicenseView(row)))
+ const sessions = (await q.sessionsByAccount.all(account.id, nowIso())).map((row) => ({
  id: row.token_hash,
  createdAt: row.created_at,
  lastSeenAt: row.last_seen_at,
@@ -1322,9 +1350,9 @@ if (path === '/api/account/overview' && method === 'GET') {
  label: row.client_label || 'Браузер',
  current: row.token_hash === tokenHash
  }))
- const orders = q.ordersByEmail.all(account.email).map(orderView)
+ const orders = await Promise.all((await q.ordersByEmail.all(account.email)).map((row) => orderView(row)))
  return send(res, 200, {
- account: publicAccount(account),
+ account: await publicAccount(account),
  licenses,
  sessions,
  orders,
@@ -1338,19 +1366,19 @@ if (path === '/api/account/privacy' && method === 'PATCH') {
  if (typeof body.telemetry !== 'boolean') {
  throw new HttpError(400, 'INVALID_PRIVACY', 'telemetry must be a boolean')
  }
- q.updatePrivacy.run(body.telemetry ? 1 : 0, nowIso(), account.id)
- return send(res, 200, { account: publicAccount(q.accountById.get(account.id)) })
+ await q.updatePrivacy.run(body.telemetry ? 1 : 0, nowIso(), account.id)
+ return send(res, 200, { account: await publicAccount(await q.accountById.get(account.id)) })
 }
 
 if (path === '/api/account/trial' && method === 'POST') {
  rateLimit(req, 'trial-start', 3, 24 * 60 * 60000)
  const { account } = await requireAccount(req)
- const current = subscriptionFor(account)
+ const current = await subscriptionFor(account)
  if (current.status === 'active') throw new HttpError(409, 'ALREADY_ACTIVE', 'Subscription is already active')
  if (account.trial_started_at) throw new HttpError(409, 'TRIAL_USED', 'Trial was already used')
  const expires = new Date(Date.now() + 7 * 864e5).toISOString()
- q.startTrial.run(expires, nowIso(), account.id)
- return send(res, 200, { account: publicAccount(q.accountById.get(account.id)) })
+ await q.startTrial.run(expires, nowIso(), account.id)
+ return send(res, 200, { account: await publicAccount(await q.accountById.get(account.id)) })
 }
 
 // ACCOUNT_EXTENSION
@@ -1358,8 +1386,8 @@ if (path === '/api/account/trial' && method === 'POST') {
 // ---- Личный кабинет лицензий -------------------------------------------------
   if (path === '/api/account/licenses' && method === 'GET') {
     const { account } = await requireAccount(req)
-    const rows = q.keysByAccount.all(account.id)
-    return send(res, 200, { licenses: rows.map(accountLicenseView) })
+    const rows = await q.keysByAccount.all(account.id)
+    return send(res, 200, { licenses: await Promise.all(rows.map((row) => accountLicenseView(row))) })
   }
 
   if (path === '/api/account/licenses/claim' && method === 'POST') {
@@ -1368,7 +1396,7 @@ if (path === '/api/account/trial' && method === 'POST') {
     const body = await readJson(req)
     const key = normalizeKey(body.key)
     if (!key) throw new HttpError(400, 'INVALID_KEY', 'Key format is invalid')
-    const row = q.keyByHash.get(keyHash(key))
+    const row = await q.keyByHash.get(keyHash(key))
     if (!row) throw new HttpError(404, 'KEY_NOT_FOUND', 'Key was not found')
     if (row.revoked_at) throw new HttpError(403, 'KEY_REVOKED', 'Key was revoked')
     if (Date.parse(row.expires_at) <= Date.now()) throw new HttpError(403, 'KEY_EXPIRED', 'Key has expired')
@@ -1376,48 +1404,48 @@ if (path === '/api/account/trial' && method === 'POST') {
       throw new HttpError(409, 'LICENSE_ALREADY_CLAIMED', 'License is already linked to another account')
     }
     if (!row.account_id) {
-      q.claimKey.run(account.id, row.id, account.id)
-      q.insertLicenseEvent.run(row.id, 'claim', 'account', null, nowIso())
+      await q.claimKey.run(account.id, row.id, account.id)
+      await q.insertLicenseEvent.run(row.id, 'claim', 'account', null, nowIso())
     }
-    return send(res, 200, { license: accountLicenseView(q.keyDetail.get(row.id)) })
+    return send(res, 200, { license: await accountLicenseView(await q.keyDetail.get(row.id)) })
   }
 
   const accountLicenseMatch = /^\/api\/account\/licenses\/([A-Za-z0-9-]{8,64})$/.exec(path)
   if (accountLicenseMatch && method === 'GET') {
     const { account } = await requireAccount(req)
-    ownedLicenseOrThrow(account.id, accountLicenseMatch[1])
-    return send(res, 200, { license: accountLicenseView(q.keyDetail.get(accountLicenseMatch[1])) })
+    await ownedLicenseOrThrow(account.id, accountLicenseMatch[1])
+    return send(res, 200, { license: await accountLicenseView(await q.keyDetail.get(accountLicenseMatch[1])) })
   }
 
   const accountDeviceMatch = /^\/api\/account\/licenses\/([A-Za-z0-9-]{8,64})\/devices\/(\d+)$/.exec(path)
   if (accountDeviceMatch && method === 'DELETE') {
     const { account } = await requireAccount(req)
-    const license = ownedLicenseOrThrow(account.id, accountDeviceMatch[1])
-    const device = ownedDeviceOrThrow(account.id, accountDeviceMatch[2])
+    const license = await ownedLicenseOrThrow(account.id, accountDeviceMatch[1])
+    const device = await ownedDeviceOrThrow(account.id, accountDeviceMatch[2])
     if (!device.deactivated_at && !device.blocked_at) {
-      q.deactivateActivationAccount.run(nowIso(), device.id)
-      q.insertLicenseEvent.run(license.id, 'release', 'account', null, nowIso())
+      await q.deactivateActivationAccount.run(nowIso(), device.id)
+      await q.insertLicenseEvent.run(license.id, 'release', 'account', null, nowIso())
     }
-    return send(res, 200, { license: accountLicenseView(q.keyDetail.get(license.id)) })
+    return send(res, 200, { license: await accountLicenseView(await q.keyDetail.get(license.id)) })
   }
 
   if (accountDeviceMatch && method === 'PATCH') {
     const { account } = await requireAccount(req)
-    const license = ownedLicenseOrThrow(account.id, accountDeviceMatch[1])
-    const device = ownedDeviceOrThrow(account.id, accountDeviceMatch[2])
+    const license = await ownedLicenseOrThrow(account.id, accountDeviceMatch[1])
+    const device = await ownedDeviceOrThrow(account.id, accountDeviceMatch[2])
     const body = await readJson(req)
     if (typeof body.blocked !== 'boolean') {
       throw new HttpError(400, 'INVALID_BLOCK_STATE', 'blocked must be a boolean')
     }
     const now = nowIso()
     if (body.blocked) {
-      q.blockActivationAccount.run(now, 'Заблокировано владельцем', now, device.id)
-      q.insertLicenseEvent.run(license.id, 'block', 'account', 'device', now)
+      await q.blockActivationAccount.run(now, 'Заблокировано владельцем', now, device.id)
+      await q.insertLicenseEvent.run(license.id, 'block', 'account', 'device', now)
     } else {
-      q.unblockActivationAccount.run(device.id)
-      q.insertLicenseEvent.run(license.id, 'unblock', 'account', 'device', now)
+      await q.unblockActivationAccount.run(device.id)
+      await q.insertLicenseEvent.run(license.id, 'unblock', 'account', 'device', now)
     }
-    return send(res, 200, { license: accountLicenseView(q.keyDetail.get(license.id)) })
+    return send(res, 200, { license: await accountLicenseView(await q.keyDetail.get(license.id)) })
   }
 
   if (path === '/api/orders' && method === 'POST') {
@@ -1427,17 +1455,17 @@ if (path === '/api/account/trial' && method === 'POST') {
     if (typeof body.productId !== 'string' || !/^pro-\d{1,4}-[1-5]$/.test(body.productId)) {
       throw new HttpError(400, 'UNKNOWN_PRODUCT', 'Unknown product')
     }
-    const product = q.productById.get(body.productId)
+    const product = await q.productById.get(body.productId)
     if (!product) throw new HttpError(404, 'UNKNOWN_PRODUCT', 'Product is not available')
     const telegram = normalizeTelegram(body.telegram)
     const email = normalizeOptionalEmail(body.email)
     const note = typeof body.note === 'string' ? body.note.trim().replace(/\s+/g, ' ').slice(0, 240) : null
     const now = nowIso()
     const id = 'ORD-' + crypto.randomBytes(5).toString('hex').toUpperCase()
-    q.insertOrder.run(id, product.id, telegram, email, product.price_rub, note, now, now)
-    const order = q.orderById.get(id)
+    await q.insertOrder.run(id, product.id, telegram, email, product.price_rub, note, now, now)
+    const order = await q.orderById.get(id)
     return send(res, 201, {
-      order: orderView(order),
+      order: await orderView(order),
       telegramUrl: telegramOrderUrl(order, product),
       telegramSupport: config.telegramSupport || undefined
     })
@@ -1445,7 +1473,7 @@ if (path === '/api/account/trial' && method === 'POST') {
 
 
   if (path === '/api/license/products' && method === 'GET') {
-    return send(res, 200, { products: q.productsActive.all().map(productView) })
+    return send(res, 200, { products: (await q.productsActive.all()).map(productView) })
   }
 
   if (path === '/api/license/activate' && method === 'POST') {
@@ -1459,38 +1487,35 @@ if (path === '/api/account/trial' && method === 'POST') {
     const deviceLabel = typeof body.deviceLabel === 'string'
       ? body.deviceLabel.trim().replace(/\s+/g, ' ').slice(0, 60)
       : ''
-    const row = q.keyByHash.get(keyHash(key))
+    const row = await q.keyByHash.get(keyHash(key))
     if (!row) throw new HttpError(404, 'KEY_NOT_FOUND', 'Key was not found')
     if (row.revoked_at) throw new HttpError(403, 'KEY_REVOKED', 'Key was revoked')
     if (Date.parse(row.expires_at) <= Date.now()) throw new HttpError(403, 'KEY_EXPIRED', 'Key has expired')
 
     const dh = deviceHash(body.deviceId)
     const now = nowIso()
-    let activation = q.activationByDevice.get(row.id, dh)
+    let activation = await q.activationByDevice.get(row.id, dh)
     if (activation?.blocked_at) {
       throw new HttpError(403, 'DEVICE_BLOCKED', 'This device is blocked for the license')
     }
-    db.exec('BEGIN IMMEDIATE')
-    try {
+
+    await db.transaction(async () => {
       if (!activation || activation.deactivated_at) {
-        const active = Number(q.activeActivationCount.get(row.id).c)
+        const active = Number((await q.activeActivationCount.get(row.id)).c)
         if (active >= row.max_activations) throw new HttpError(409, 'ACTIVATION_LIMIT', 'Activation limit reached')
-        if (activation) q.reactivateDevice.run(now, now, deviceLabel || activation.device_label, activation.id)
-        else q.insertActivation.run(row.id, dh, deviceLabel || null, now, now)
-        q.insertLicenseEvent.run(row.id, 'activate', 'app', null, now)
+        if (activation) await q.reactivateDevice.run(now, now, deviceLabel || activation.device_label, activation.id)
+        else await q.insertActivation.run(row.id, dh, deviceLabel || null, now, now)
+        await q.insertLicenseEvent.run(row.id, 'activate', 'app', null, now)
       } else {
-        q.touchActivation.run(now, activation.id)
-        q.insertLicenseEvent.run(row.id, 'seen', 'app', null, now)
+        await q.touchActivation.run(now, activation.id)
+        await q.insertLicenseEvent.run(row.id, 'seen', 'app', null, now)
       }
-      db.exec('COMMIT')
-    } catch (error) {
-      db.exec('ROLLBACK')
-      throw error
-    }
-    const fresh = q.keyDetail.get(row.id)
+
+ })
+ const fresh = await q.keyDetail.get(row.id)
     return send(res, 200, {
       license: signLicense(row),
-      key: keyView(fresh),
+      key: await keyView(fresh),
       expiresAt: row.expires_at
     })
   }
@@ -1506,13 +1531,13 @@ if (path === '/api/account/trial' && method === 'POST') {
     }
     // Приложение хранит подписанный UW2 и keyId, а не исходный короткий ключ.
     // Поиск по keyId позволяет освободить слот, не сохраняя ключ в открытом виде.
-    const row = keyId ? q.keyById.get(keyId) : q.keyByHash.get(keyHash(key))
+    const row = keyId ? await q.keyById.get(keyId) : await q.keyByHash.get(keyHash(key))
     if (row) {
-      const activation = q.activationByDevice.get(row.id, deviceHash(body.deviceId))
+      const activation = await q.activationByDevice.get(row.id, deviceHash(body.deviceId))
       if (activation && !activation.deactivated_at) {
         const now = nowIso()
-        q.deactivateDevice.run(now, activation.id)
-        q.insertLicenseEvent.run(row.id, 'release', 'app', null, now)
+        await q.deactivateDevice.run(now, activation.id)
+        await q.insertLicenseEvent.run(row.id, 'release', 'app', null, now)
       }
     }
     return send(res, 200, { ok: true })
@@ -1523,20 +1548,17 @@ if (path === '/api/account/trial' && method === 'POST') {
     const body = await readJson(req)
     const { installId, events } = validateTelemetry(body)
     const now = nowIso()
-    db.exec('BEGIN')
-    try {
+
+    await db.transaction(async () => {
       for (const event of events) {
-        q.insertEvent.run(
+        await q.insertEvent.run(
           installId, event.name, event.appVersion, event.os, event.arch,
           event.locale, event.props, CONSENT_VERSION, now
         )
       }
-      db.exec('COMMIT')
-    } catch (error) {
-      db.exec('ROLLBACK')
-      throw error
-    }
-    return send(res, 202, { accepted: events.length, consentVersion: CONSENT_VERSION })
+
+ })
+ return send(res, 202, { accepted: events.length, consentVersion: CONSENT_VERSION })
   }
 
   if (path === '/api/telemetry/consent' && method === 'GET') {
@@ -1554,29 +1576,29 @@ if (path === '/api/account/trial' && method === 'POST') {
     const since24 = new Date(Date.now() - 864e5).toISOString()
     const now = nowIso()
     const in7 = new Date(Date.now() + 7 * 864e5).toISOString()
-    const licenses = q.licenseCounts.get(now, now, in7)
+    const licenses = await q.licenseCounts.get(now, now, in7)
     return send(res, 200, {
       generatedAt: now,
       accounts: {
-        total: q.accountCount.get().c,
-        new7d: q.newAccounts.get(since7).c,
-        activeSessions: q.activeSessions.get(now).c
+        total: (await q.accountCount.get()).c,
+        new7d: (await q.newAccounts.get(since7)).c,
+        activeSessions: (await q.activeSessions.get(now)).c
       },
       licenses: {
         total: Number(licenses.total || 0),
         active: Number(licenses.active || 0),
         expiring7d: Number(licenses.expiring || 0),
         revoked: Number(licenses.revoked || 0),
-        activations: Number(q.activationCount.get().c || 0)
+        activations: Number((await q.activationCount.get()).c || 0)
       },
-      orders: Object.fromEntries(q.orderCounts.all().map((row) => [row.status, Number(row.c || 0)])),
+      orders: Object.fromEntries((await q.orderCounts.all()).map((row) => [row.status, Number(row.c || 0)])),
       telemetry: {
-        installs30d: q.installCount.get(since30).c,
-        events24h: q.eventCount.get(since24).c,
-        daily: q.daily.all(since30),
-        topEvents: q.topEvents.all(since30),
-        versions: q.versions.all(since30),
-        platforms: q.platforms.all(since30)
+        installs30d: (await q.installCount.get(since30)).c,
+        events24h: (await q.eventCount.get(since24)).c,
+        daily: await q.daily.all(since30),
+        topEvents: await q.topEvents.all(since30),
+        versions: await q.versions.all(since30),
+        platforms: await q.platforms.all(since30)
       }
     })
   }
@@ -1584,7 +1606,7 @@ if (path === '/api/account/trial' && method === 'POST') {
 
   if (path === '/api/admin/products' && method === 'GET') {
     requireAdmin(req)
-    return send(res, 200, { products: q.productsAll.all().map(productView) })
+    return send(res, 200, { products: (await q.productsAll.all()).map(productView) })
   }
 
   if (path === '/api/admin/keys' && method === 'GET') {
@@ -1593,11 +1615,11 @@ if (path === '/api/account/trial' && method === 'POST') {
     const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0)
     const search = String(url.searchParams.get('q') || '').trim()
     const rows = search
-      ? q.keysSearch.all('%' + search + '%', '%' + search + '%', '%' + search + '%', '%' + search + '%', limit, offset)
-      : q.keysPage.all(limit, offset)
+      ? await q.keysSearch.all('%' + search + '%', '%' + search + '%', '%' + search + '%', '%' + search + '%', limit, offset)
+      : await q.keysPage.all(limit, offset)
     return send(res, 200, {
-      keys: rows.map((row) => keyView(row)),
-      total: q.keyCount.get().c,
+      keys: await Promise.all(rows.map((row) => keyView(row))),
+      total: (await q.keyCount.get()).c,
       limit,
       offset
     })
@@ -1606,29 +1628,29 @@ if (path === '/api/account/trial' && method === 'POST') {
   const keyMatch = /^\/api\/admin\/keys\/([0-9a-f-]{36})(?:\/(revoke|reset|extend))?$/.exec(path)
   if (keyMatch) {
     requireAdmin(req)
-    const row = q.keyById.get(keyMatch[1])
+    const row = await q.keyById.get(keyMatch[1])
     if (!row) throw new HttpError(404, 'KEY_NOT_FOUND', 'Key was not found')
     const action = keyMatch[2]
     if (!action && method === 'GET') {
-      const detail = q.keyDetail.get(row.id)
-      return send(res, 200, { key: keyView(detail, true) })
+      const detail = await q.keyDetail.get(row.id)
+      return send(res, 200, { key: await keyView(detail, true) })
     }
     if (action === 'revoke' && method === 'POST') {
       const body = await readJson(req)
       const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 240) : ''
       const now = nowIso()
-      q.revokeKey.run(now, reason || null, row.id)
-      q.deactivateKeyDevices.run(now, row.id)
-      q.insertLicenseEvent.run(row.id, 'revoke', 'admin', reason || null, now)
-      audit(req, 'key.revoke', row.id, { reason })
-      return send(res, 200, { key: keyView(q.keyDetail.get(row.id), true) })
+      await q.revokeKey.run(now, reason || null, row.id)
+      await q.deactivateKeyDevices.run(now, row.id)
+      await q.insertLicenseEvent.run(row.id, 'revoke', 'admin', reason || null, now)
+      await audit(req, 'key.revoke', row.id, { reason })
+      return send(res, 200, { key: await keyView(await q.keyDetail.get(row.id), true) })
     }
     if (action === 'reset' && method === 'POST') {
       const now = nowIso()
-      const result = q.deactivateKeyDevices.run(now, row.id)
-      q.insertLicenseEvent.run(row.id, 'reset', 'admin', 'slots released', now)
-      audit(req, 'key.reset', row.id, { released: Number(result.changes || 0) })
-      return send(res, 200, { key: keyView(q.keyDetail.get(row.id), true) })
+      const result = await q.deactivateKeyDevices.run(now, row.id)
+      await q.insertLicenseEvent.run(row.id, 'reset', 'admin', 'slots released', now)
+      await audit(req, 'key.reset', row.id, { released: Number(result.changes || 0) })
+      return send(res, 200, { key: await keyView(await q.keyDetail.get(row.id), true) })
     }
     if (action === 'extend' && method === 'POST') {
       const body = await readJson(req)
@@ -1638,10 +1660,10 @@ if (path === '/api/account/trial' && method === 'POST') {
       }
       const base = Math.max(Date.now(), Date.parse(row.expires_at))
       const expires = new Date(base + days * 864e5).toISOString()
-      q.extendKey.run(expires, row.id)
-      q.insertLicenseEvent.run(row.id, 'extend', 'admin', String(days), nowIso())
-      audit(req, 'key.extend', row.id, { days, expiresAt: expires })
-      return send(res, 200, { key: keyView(q.keyDetail.get(row.id), true) })
+      await q.extendKey.run(expires, row.id)
+      await q.insertLicenseEvent.run(row.id, 'extend', 'admin', String(days), nowIso())
+      await audit(req, 'key.extend', row.id, { days, expiresAt: expires })
+      return send(res, 200, { key: await keyView(await q.keyDetail.get(row.id), true) })
     }
     throw new HttpError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed')
   }
@@ -1651,14 +1673,14 @@ if (path === '/api/account/trial' && method === 'POST') {
     if (!config.keyPepper) throw new HttpError(503, 'KEY_PEPPER_MISSING', 'LICENSE_KEY_PEPPER is not configured')
     const body = await readJson(req)
     const count = Math.min(50, Math.max(1, Number(body.count) || 1))
-    const product = body.productId ? q.productById.get(String(body.productId)) : null
+    const product = body.productId ? await q.productById.get(String(body.productId)) : null
     if (body.productId && !product) throw new HttpError(400, 'UNKNOWN_PRODUCT', 'Product was not found')
     const days = product ? product.term_days : Number(body.days)
     const maxActivations = product ? product.max_activations : Number(body.maxActivations || 1)
     const features = product ? JSON.parse(product.features || '[]') : body.features
     const created = []
     for (let i = 0; i < count; i++) {
-      created.push(issueKey({
+      created.push(await issueKey({
         productId: product ? product.id : null,
         days,
         maxActivations,
@@ -1668,7 +1690,7 @@ if (path === '/api/account/trial' && method === 'POST') {
         createdBy: 'admin'
       }))
     }
-    audit(req, 'key.issue', null, {
+    await audit(req, 'key.issue', null, {
       count,
       productId: product ? product.id : null,
       days,
@@ -1676,144 +1698,146 @@ if (path === '/api/account/trial' && method === 'POST') {
       ids: created.map((item) => item.id)
     })
     return send(res, 201, {
-      keys: created.map((item) => ({ key: item.key, ...keyView(q.keyDetail.get(item.id)) })),
+      keys: await Promise.all(created.map(async (item) => ({ key: item.key, ...(await keyView(await q.keyDetail.get(item.id))) }))),
       count
     })
   }
 
   if (path === '/api/admin/orders' && method === 'GET') {
-    requireAdmin(req)
-    const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit')) || 100))
-    const status = String(url.searchParams.get('status') || 'all')
-    const rows = q.ordersAll.all(status === 'all' ? 200 : 1000)
-      .filter((row) => status === 'all' || row.status === status)
-      .slice(0, limit)
-    return send(res, 200, {
-      orders: rows.map(orderView),
-      counts: Object.fromEntries(q.orderCounts.all().map((row) => [row.status, Number(row.c || 0)])),
-      telegramSupport: config.telegramSupport || undefined
-    })
-  }
+ requireAdmin(req)
+ const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit')) || 100))
+ const status = String(url.searchParams.get('status') || 'all')
+ const rows = (await q.ordersAll.all(status === 'all' ? 200 : 1000))
+ .filter((row) => status === 'all' || row.status === status)
+ .slice(0, limit)
+ return send(res, 200, {
+ orders: await Promise.all(rows.map((row) => orderView(row))),
+ counts: Object.fromEntries((await q.orderCounts.all()).map((row) => [row.status, Number(row.c || 0)])),
+ telegramSupport: config.telegramSupport || undefined
+ })
+}
 
-  const orderMatch = /^\/api\/admin\/orders\/(ORD-[A-F0-9]{10})(?:\/(status|issue))?$/.exec(path)
-  if (orderMatch) {
-    requireAdmin(req)
-    const order = q.orderById.get(orderMatch[1])
-    if (!order) throw new HttpError(404, 'ORDER_NOT_FOUND', 'Order was not found')
-    const action = orderMatch[2]
-    if (!action && method === 'GET') {
-      return send(res, 200, { order: orderView(order) })
-    }
-    if (action === 'status' && method === 'PATCH') {
-      const body = await readJson(req)
-      const allowed = new Set(['new', 'contacted', 'paid', 'cancelled', 'refunded'])
-      const status = String(body.status || '')
-      if (!allowed.has(status)) throw new HttpError(400, 'INVALID_STATUS', 'Unknown order status')
-      if (order.status === 'fulfilled') throw new HttpError(409, 'ORDER_FULFILLED', 'Fulfilled order cannot change status')
-      const now = nowIso()
-      q.updateOrderStatus.run(status, now, status === 'paid' ? now : null, order.id)
-      audit(req, 'order.status', order.id, { status })
-      return send(res, 200, { order: orderView(q.orderById.get(order.id)) })
-    }
-    if (action === 'issue' && method === 'POST') {
-      if (order.license_key_id) throw new HttpError(409, 'ORDER_ALREADY_ISSUED', 'Order already has a license')
-      if (order.status === 'cancelled' || order.status === 'refunded') {
-        throw new HttpError(409, 'ORDER_CLOSED', 'Cancelled order cannot be issued')
-      }
-      const body = await readJson(req)
-      const product = q.productAnyById.get(order.product_id)
-      if (!product) throw new HttpError(409, 'UNKNOWN_PRODUCT', 'Product no longer exists')
-      const created = issueKey({
-        productId: product.id,
-        days: product.term_days,
-        maxActivations: product.max_activations,
-        features: JSON.parse(product.features || '[]'),
-        email: order.email || undefined,
-        note: 'Заказ ' + order.id,
-        createdBy: 'order',
-        orderId: order.id
-      })
-      const now = nowIso()
-      const adminNote = typeof body.adminNote === 'string' ? body.adminNote.trim().slice(0, 240) : null
-      q.fulfillOrder.run(created.id, now, now, adminNote, order.id)
-      audit(req, 'order.issue', order.id, { keyId: created.id, productId: product.id })
-      return send(res, 201, {
-        key: created.key,
-        message: 'Underworld Pro · ' + product.name + '\nКлюч: ' + created.key +
-          '\nАктивация: приложение → Pro → Вставить ключ.',
-        order: orderView(q.orderById.get(order.id))
-      })
-    }
-    throw new HttpError(405, 'METHOD_NOT_ALLOWED', 'Method is not allowed')
-  }
-
-  if (path === '/api/admin/audit' && method === 'GET') {
-    requireAdmin(req)
-    const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 50))
-    const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0)
-    return send(res, 200, {
-      audit: q.auditPage.all(limit, offset).map((row) => ({
-        id: row.id,
-        actor: row.actor,
-        action: row.action,
-        target: row.target,
-        detail: row.detail ? JSON.parse(row.detail) : null,
-        createdAt: row.created_at
-      })),
-      limit,
-      offset
-    })
-  }
-
-  if (path === '/api/admin/licenses' && method === 'POST') {
-    requireAdmin(req)
-    if (!privateKey) throw new HttpError(503, 'LICENSE_KEY_MISSING', 'LICENSE_PRIVATE_KEY_PATH is not configured')
-    const body = await readJson(req)
-    const email = normalizeEmail(body.email)
-    const days = Number(body.days)
-    if (!Number.isFinite(days) || days < 1 || days > 3650) {
-      throw new HttpError(400, 'INVALID_DAYS', 'days must be between 1 and 3650')
-    }
-    const features = Array.isArray(body.features)
-      ? body.features.filter((f) => typeof f === 'string' && /^[a-z0-9-]{2,40}$/.test(f)).slice(0, 12)
-      : ['warp-auto', 'diagnostics-export', 'early']
-    const payload = {
-      v: 1,
-      plan: 'pro',
-      email,
-      issuedAt: Date.now(),
-      expiresAt: Date.now() + days * 864e5,
-      features
-    }
-    const raw = Buffer.from(JSON.stringify(payload))
-    const signature = crypto.sign(null, raw, privateKey)
-    const key = 'UW1.' + raw.toString('base64url') + '.' + signature.toString('base64url')
-    return send(res, 201, { key, payload })
-  }
-
-  if (path === '/api/admin/retention' && method === 'POST') {
-    requireAdmin(req)
-    const result = cleanupExpiredData()
-    return send(res, 200, {
-      deleted: result.telemetryDeleted,
-      licenseDeleted: result.licenseDeleted,
-      cutoff: result.telemetryCutoff,
-      licenseCutoff: result.licenseCutoff,
-      auditDeleted: result.auditDeleted,
-      auditCutoff: result.auditCutoff,
-      retentionDays: config.retentionDays,
-      licenseRetentionDays: config.licenseRetentionDays,
-      auditRetentionDays: config.auditRetentionDays
-    })
-  }
-
-  if (path === '/config.js' && method === 'GET') {
- return sendSiteFile(res, 'config.js', 'text/javascript')
+const orderMatch = /^\/api\/admin\/orders\/(ORD-[A-F0-9]{10})(?:\/(status|issue))?$/.exec(path)
+if (orderMatch) {
+ requireAdmin(req)
+ const order = await q.orderById.get(orderMatch[1])
+ if (!order) throw new HttpError(404, 'ORDER_NOT_FOUND', 'Order was not found')
+ const action = orderMatch[2]
+ if (!action && method === 'GET') {
+ return send(res, 200, { order: await orderView(order) })
  }
+ if (action === 'status' && method === 'PATCH') {
+ const body = await readJson(req)
+ const allowed = new Set(['new', 'contacted', 'paid', 'cancelled', 'refunded'])
+ const status = String(body.status || '')
+ if (!allowed.has(status)) throw new HttpError(400, 'INVALID_STATUS', 'Unknown order status')
+ if (order.status === 'fulfilled') throw new HttpError(409, 'ORDER_FULFILLED', 'Fulfilled order cannot change status')
+ const now = nowIso()
+ await q.updateOrderStatus.run(status, now, status === 'paid' ? now : null, order.id)
+ await audit(req, 'order.status', order.id, { status })
+ return send(res, 200, { order: await orderView(await q.orderById.get(order.id)) })
+ }
+ if (action === 'issue' && method === 'POST') {
+ if (order.license_key_id) throw new HttpError(409, 'ORDER_ALREADY_ISSUED', 'Order already has a license')
+ if (order.status === 'cancelled' || order.status === 'refunded') {
+ throw new HttpError(409, 'ORDER_CLOSED', 'Cancelled order cannot be issued')
+ }
+ const body = await readJson(req)
+ const product = await q.productAnyById.get(order.product_id)
+ if (!product) throw new HttpError(409, 'UNKNOWN_PRODUCT', 'Product no longer exists')
+ const created = await issueKey({
+ productId: product.id,
+ days: product.term_days,
+ maxActivations: product.max_activations,
+ features: JSON.parse(product.features || '[]'),
+ email: order.email || undefined,
+ note: 'Заказ ' + order.id,
+ createdBy: 'order',
+ orderId: order.id
+ })
+ const now = nowIso()
+ const adminNote = typeof body.adminNote === 'string' ? body.adminNote.trim().slice(0, 240) : null
+ await q.fulfillOrder.run(created.id, now, now, adminNote, order.id)
+ await audit(req, 'order.issue', order.id, { keyId: created.id, productId: product.id })
+ return send(res, 201, {
+ key: created.key,
+ message: 'Underworld Pro · ' + product.name + '\nКлюч: ' + created.key +
+ '\nАктивация: приложение → Pro → Вставить ключ.',
+ order: await orderView(await q.orderById.get(order.id))
+ })
+ }
+ throw new HttpError(405, 'METHOD_NOT_ALLOWED', 'Method is not allowed')
+}
+
+if (path === '/api/admin/audit' && method === 'GET') {
+ requireAdmin(req)
+ const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 50))
+ const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0)
+ return send(res, 200, {
+ audit: (await q.auditPage.all(limit, offset)).map((row) => ({
+ id: row.id,
+ actor: row.actor,
+ action: row.action,
+ target: row.target,
+ detail: row.detail ? JSON.parse(row.detail) : null,
+ createdAt: row.created_at
+ })),
+ limit,
+ offset
+ })
+}
+
+if (path === '/api/admin/licenses' && method === 'POST') {
+ requireAdmin(req)
+ if (!privateKey) throw new HttpError(503, 'LICENSE_KEY_MISSING', 'LICENSE_PRIVATE_KEY_PATH is not configured')
+ const body = await readJson(req)
+ const email = normalizeEmail(body.email)
+ const days = Number(body.days)
+ if (!Number.isFinite(days) || days < 1 || days > 3650) {
+ throw new HttpError(400, 'INVALID_DAYS', 'days must be between 1 and 3650')
+ }
+ const features = Array.isArray(body.features)
+ ? body.features.filter((f) => typeof f === 'string' && /^[a-z0-9-]{2,40}$/.test(f)).slice(0, 12)
+ : ['warp-auto', 'diagnostics-export', 'early']
+ const payload = {
+ v: 1,
+ plan: 'pro',
+ email,
+ issuedAt: Date.now(),
+ expiresAt: Date.now() + days * 864e5,
+ features
+ }
+ const raw = Buffer.from(JSON.stringify(payload))
+ const signature = crypto.sign(null, raw, privateKey)
+ const key = 'UW1.' + raw.toString('base64url') + '.' + signature.toString('base64url')
+ return send(res, 201, { key, payload })
+}
+
+if (path === '/api/admin/retention' && method === 'POST') {
+ requireAdmin(req)
+ const result = await cleanupExpiredData()
+ return send(res, 200, {
+ deleted: result.telemetryDeleted,
+ licenseDeleted: result.licenseDeleted,
+ cutoff: result.telemetryCutoff,
+ licenseCutoff: result.licenseCutoff,
+ auditDeleted: result.auditDeleted,
+ auditCutoff: result.auditCutoff,
+ retentionDays: config.retentionDays,
+ licenseRetentionDays: config.licenseRetentionDays,
+ auditRetentionDays: config.auditRetentionDays
+ })
+}
+
+if (path === '/config.js' && method === 'GET') {
+ return sendSiteFile(res, 'config.js', 'text/javascript')
+}
 if (path === '/assets/favicon.svg' && method === 'GET') {
  return sendSiteFile(res, 'assets/favicon.svg', 'image/svg+xml')
  }
-if ((path === '/account' || path === '/account/') && method === 'GET') {
+ if ((path === '/account' || path === '/account/') && method === 'GET') {
+ const publicSite = config.publicSiteUrl || config.origins[0] || ''
+ if (publicSite && !existsSync(resolve(SITE_ROOT, 'account.html'))) return redirect(res, publicSite + '/account')
  return sendSiteFile(res, 'account.html', 'text/html')
  }
 if (path === '/account.js' && method === 'GET') {
@@ -1845,21 +1869,21 @@ if ((path === '/admin' || path === '/admin/') && method === 'GET') {
 
 // Очистка персональных данных: просроченные сессии, старая телеметрия и
 // записи ключей через 12 месяцев после окончания/отзыва (настраивается).
-function cleanupExpiredData() {
+async function cleanupExpiredData() {
   const now = nowIso()
-  q.deleteExpiredSessions.run(now)
+  await q.deleteExpiredSessions.run(now)
   const telemetryCutoff = new Date(Date.now() - config.retentionDays * 864e5).toISOString()
   const licenseCutoff = new Date(Date.now() - config.licenseRetentionDays * 864e5).toISOString()
   const auditCutoff = new Date(Date.now() - config.auditRetentionDays * 864e5).toISOString()
-  const telemetry = db.prepare('DELETE FROM telemetry_events WHERE created_at < ?').run(telemetryCutoff)
-  const licenses = db
+  const telemetry = await db.prepare('DELETE FROM telemetry_events WHERE created_at < ?').run(telemetryCutoff)
+  const licenses = await db
     .prepare(
       "DELETE FROM license_keys WHERE " +
         "(status = 'revoked' AND COALESCE(revoked_at, expires_at) < ?) OR " +
         "(status != 'revoked' AND expires_at < ?)"
     )
     .run(licenseCutoff, licenseCutoff)
-  const audit = db.prepare('DELETE FROM admin_audit WHERE created_at < ?').run(auditCutoff)
+  const audit = await db.prepare('DELETE FROM admin_audit WHERE created_at < ?').run(auditCutoff)
   return {
     telemetryDeleted: Number(telemetry.changes),
     licenseDeleted: Number(licenses.changes),
@@ -1870,26 +1894,31 @@ function cleanupExpiredData() {
   }
 }
 
-const server = http.createServer(async (req, res) => {
-  const started = Date.now()
-  try {
-    if (applyCors(req, res)) return
-    await route(req, res)
-  } catch (error) {
-    fail(res, error)
-  } finally {
-    const url = (req.url || '/').split('?')[0]
-    console.log(req.method, url, res.statusCode, (Date.now() - started) + 'ms')
-  }
-})
+export async function handler(req, res) {
+ const started = Date.now()
+ try {
+ if (applyCors(req, res)) return
+ await route(req, res)
+ } catch (error) {
+ fail(res, error)
+ } finally {
+ const url = (req.url || '/').split('?')[0]
+ console.log(req.method, url, res.statusCode, (Date.now() - started) + 'ms')
+ }
+}
 
-server.listen(config.port, config.host, () => {
+export default handler
+
+const isServerless = process.env.VERCEL === '1'
+const server = isServerless ? null : http.createServer(handler)
+
+if (server) server.listen(config.port, config.host, async () => {
   console.log('[underworld-api] v' + VERSION + ' listening on http://' + config.host + ':' + config.port)
-  console.log('[underworld-api] db:', config.dbPath)
+  console.log('[underworld-api] db:', db.kind === 'postgres' ? 'supabase:' + db.schema : config.dbPath)
   if (!config.adminToken) console.warn('[underworld-api] ADMIN_TOKEN is empty - admin API disabled')
   if (!privateKey) console.warn('[underworld-api] license signing disabled - set LICENSE_PRIVATE_KEY_PATH')
   try {
-    const cleanup = cleanupExpiredData()
+    const cleanup = await cleanupExpiredData()
     if (cleanup.telemetryDeleted > 0) {
       console.log('[underworld-api] retention removed', cleanup.telemetryDeleted, 'telemetry events')
     }
@@ -1903,21 +1932,19 @@ server.listen(config.port, config.host, () => {
     console.error('[underworld-api] cleanup failed:', error.message)
   }
   setInterval(() => {
-    try {
-      cleanupExpiredData()
-    } catch (error) {
-      console.error('[underworld-api] scheduled cleanup failed:', error.message)
-    }
-  }, 24 * 60 * 60 * 1000).unref()
+ cleanupExpiredData().catch((error) => {
+ console.error('[underworld-api] scheduled cleanup failed:', error.message)
+ })
+}, 24 * 60 * 60 * 1000).unref()
 })
 
 function shutdown(signal) {
-  console.log('[underworld-api]', signal, '- shutting down')
-  server.close(() => {
-    try { db.close() } catch {}
-    process.exit(0)
-  })
-  setTimeout(() => process.exit(1), 5000).unref()
+ console.log('[underworld-api]', signal, '- shutting down')
+ server.close(async () => {
+ try { await db.close() } catch {}
+ process.exit(0)
+ })
+ setTimeout(() => process.exit(1), 5000).unref()
 }
 process.on('SIGINT', () => shutdown('SIGINT'))
 process.on('SIGTERM', () => shutdown('SIGTERM'))

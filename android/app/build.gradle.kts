@@ -7,12 +7,12 @@ plugins {
 
 val apiUrl = (project.findProperty("underworld.apiUrl") as String?)
     ?: System.getenv("UNDERWORLD_API_URL")
-    ?: ""
+    ?: "https://underworld-api.vercel.app"
 val normalizedApiUrl = apiUrl.trim().trimEnd('/')
 val escapedApiUrl = normalizedApiUrl.replace("\\", "\\\\").replace("\"", "\\\"")
 val siteUrl = (project.findProperty("underworld.siteUrl") as String?)
- ?: System.getenv("UNDERWORLD_SITE_URL")
- ?: normalizedApiUrl
+    ?: System.getenv("UNDERWORLD_SITE_URL")
+    ?: "https://underworld-nu.vercel.app"
 val normalizedSiteUrl = siteUrl.trim().trimEnd('/')
 val escapedSiteUrl = normalizedSiteUrl.replace("\\", "\\\\").replace("\"", "\\\"")
 

@@ -14,6 +14,7 @@ import { createTray, destroyTray } from './core/tray'
 import { setAutoLaunch } from './core/autolaunch'
 import { startWatchdog, stopWatchdog } from './core/watchdog'
 import { autoCheckComponentUpdates } from './core/update-check'
+import { checkAppUpdate, initAppUpdater, setAppUpdateInstallHandler } from './core/app-updater'
 import { mt } from './utils/i18n'
 import { refreshMediaAllowlist, registerMediaProtocol, registerMediaScheme } from './core/media-protocol'
 import { bindAdaptiveZoom } from './utils/ui-scale'
@@ -26,6 +27,50 @@ app.setName(is.dev ? 'underworld-dev' : 'underworld')
 registerMediaScheme()
 
 export let mainWindow: BrowserWindow | null = null
+let splashWindow: BrowserWindow | null = null
+
+/**
+ * Лёгкое нативное окно заставки: показываем его через миллисекунды после
+ * app.whenReady, не дожидаясь загрузки React-бандла. Оно закрывается только
+ * когда основной интерфейс уже готов к показу, поэтому старт ощущается быстрее.
+ */
+async function showSplash(): Promise<void> {
+ if (splashWindow) return
+ splashWindow = new BrowserWindow({
+ width: 520,
+ height: 340,
+ frame: false,
+ resizable: false,
+ movable: false,
+ minimizable: false,
+ maximizable: false,
+ closable: false,
+ skipTaskbar: true,
+ alwaysOnTop: true,
+ show: false,
+ hasShadow: true,
+ backgroundColor: '#07090e',
+ webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false }
+ })
+ splashWindow.once('ready-to-show', () => splashWindow?.show())
+ splashWindow.on('closed', () => { splashWindow = null })
+ try {
+ const url = is.dev && process.env['ELECTRON_RENDERER_URL']
+ ? `${process.env['ELECTRON_RENDERER_URL']}/splash.html?v=${encodeURIComponent(app.getVersion())}`
+ : ''
+ if (url) await splashWindow.loadURL(url)
+ else await splashWindow.loadFile(join(__dirname, '../renderer/splash.html'), { query: { v: app.getVersion() } })
+ } catch (error) {
+ appLog('warn', `Заставка не загрузилась: ${error}`)
+ if (splashWindow && !splashWindow.isDestroyed()) splashWindow.destroy()
+ splashWindow = null
+ }
+}
+
+function closeSplash(): void {
+ if (splashWindow && !splashWindow.isDestroyed()) splashWindow.destroy()
+ splashWindow = null
+}
 
 export function showError(title: string, message: string): void {
   if (mainWindow && !mainWindow.isDestroyed()) {
@@ -57,6 +102,7 @@ const initPromise = init()
 app.whenReady().then(async () => {
   electronApp.setAppUserModelId('com.underworld.app')
   appLog('info', `Underworld запущен (v${app.getVersion()}, ${process.platform}-${process.arch})`)
+ void showSplash()
 
   if (process.platform === 'win32' && !is.dev && !(await isRunningAsAdmin())) {
     dialog.showErrorBox(mt('dialog.adminTitle'), mt('dialog.adminBody'))
@@ -111,12 +157,25 @@ app.whenReady().then(async () => {
   // Start service watchdog
   startWatchdog()
 
+  // Автообновление приложения. Проверку запускаем после сплэша, чтобы старт
+  // не ждал сеть; скачивание идёт в фоне. Окно предложит перезапуск.
+  initAppUpdater({ onOpen: showMainWindow })
+  setAppUpdateInstallHandler(async () => {
+    isInstallingUpdate = true
+    await cleanupServices()
+  })
+
   // Фоновая проверка обновлений компонентов: сеть и уведомление — после того,
   // как окно и сервисы уже поднялись, чтобы не тормозить старт.
   if (appConfig.autoCheckUpdate) {
     setTimeout(() => {
       void autoCheckComponentUpdates()
     }, 4000)
+    // Приложение проверяем отдельно от компонентов: у него свой канал
+    // GitHub Releases и установщик NSIS. Каждые 6 часов — без навязчивости.
+    const appUpdateTimer = setInterval(() => { void checkAppUpdate(false) }, 6 * 60 * 60 * 1000)
+    appUpdateTimer.unref?.()
+    setTimeout(() => { void checkAppUpdate(false) }, 5200)
   }
 
   app.on('activate', () => {
@@ -133,6 +192,7 @@ app.on('window-all-closed', () => {
 
 let cleanupRan = false
 let isQuitting = false
+let isInstallingUpdate = false
 
 function syncKillChildren(): void {
   if (process.platform !== 'win32') return
@@ -164,6 +224,9 @@ app.on('before-quit', async (e) => {
   isQuitting = true
   stopWatchdog()
   destroyTray()
+  // Установщик обновления уже дождался остановки сервисов в install handler.
+  // Здесь нельзя preventDefault, иначе electron-updater не запустит NSIS.
+  if (isInstallingUpdate) return
   if (cleanupRan) return
   appLog('info', 'Выход из приложения, остановка всех сервисов…')
   e.preventDefault()
@@ -216,6 +279,7 @@ export async function createWindow(appConfig?: AppConfig): Promise<void> {
     if (!mainWindow?.isMaximized()) mainWindow?.maximize()
     mainWindow?.show()
     mainWindow?.focus()
+ closeSplash()
   })
 
   mainWindow.on('close', (e) => {

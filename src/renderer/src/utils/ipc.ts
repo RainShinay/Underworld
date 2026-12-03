@@ -17,6 +17,45 @@ export const getAppConfig = (): Promise<AppConfig> => invoke('app:getConfig')
 export const patchAppConfig = (patch: Partial<AppConfig>): Promise<void> =>
   invoke('app:patchConfig', patch)
 export const getAppVersion = (): Promise<string> => invoke('app:version')
+
+// ---- Автообновление приложения
+export type AppUpdateStatus =
+  | 'unsupported'
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'downloading'
+  | 'downloaded'
+  | 'installing'
+  | 'error'
+
+export interface AppUpdateState {
+  status: AppUpdateStatus
+  currentVersion: string
+  latestVersion?: string
+  releaseName?: string
+  releaseNotes?: string
+  releaseDate?: string
+  percent?: number
+  bytesPerSecond?: number
+  transferred?: number
+  total?: number
+  message?: string
+  manual: boolean
+  upToDate: boolean
+  lastCheckedAt?: string
+}
+
+export const appUpdateState = (): Promise<AppUpdateState> => invoke('appUpdate:getState')
+export const appUpdateCheck = (manual = true): Promise<AppUpdateState> => invoke('appUpdate:check', manual)
+export const appUpdateInstall = (): Promise<void> => invoke('appUpdate:install')
+
+/** Подписка на прогресс скачивания. Возвращает функцию отписки. */
+export const onAppUpdateState = (callback: (state: AppUpdateState) => void): (() => void) => {
+  const listener = (_event: unknown, state: AppUpdateState): void => callback(state)
+  window.electron.ipcRenderer.on('app-update:state', listener)
+  return () => window.electron.ipcRenderer.removeListener('app-update:state', listener)
+}
 /** Масштаб интерфейса окна (0.8–1.4). Возвращает применённое значение. */
 export const setUiZoom = (scale: number): Promise<number> => invoke('app:setZoom', scale)
 

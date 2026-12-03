@@ -22,7 +22,14 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: pnpm/action-setup@v4
+      - name: Require stable master branch
+        shell: pwsh
+        run: |
+          git fetch origin master
+          git merge-base --is-ancestor $env:GITHUB_SHA origin/master
+          if ($LASTEXITCODE -ne 0) { throw "Release is allowed only from master." }
+
+ - uses: pnpm/action-setup@v4
         with:
           version: 10
 
@@ -58,6 +65,17 @@ jobs:
           UNDERWORLD_API_URL: ${{ vars.UNDERWORLD_API_URL }}
           # Подпись не настроена: сборка будет unsigned. Не добавляйте фиктивные сертификаты.
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+- name: Verify auto-update metadata
+ shell: pwsh
+ run: |
+ if (-not (Test-Path dist/latest.yml)) {
+ throw "latest.yml is missing. The packaged app would have no auto-update feed."
+ }
+ $latest = Get-Content dist/latest.yml -Raw
+ if ($latest -notmatch "(?m)^version:") {
+ throw "latest.yml has no version. Check electron-builder publish configuration."
+ }
 
       - name: Write SHA-256 checksums
         run: node scripts/sha256sums.mjs

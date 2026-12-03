@@ -73,7 +73,7 @@ HTTP(S) ──► Underworld API (Node 24, node:sqlite)
 
 ## Сервер
 
-`server/src/server.mjs` — один файл, без npm-зависимостей. `node:sqlite`, WAL, foreign keys, таймауты, scrypt, SHA-256 сессий. Схема создаётся идемпотентно. Статика сайта не входит в API.
+`server/src/server.mjs` — HTTP API; хранилище выбирается в `server/src/storage.mjs`: SQLite (`node:sqlite`, по умолчанию) или Supabase Postgres (`pg`). WAL/foreign keys — для SQLite, таймауты, scrypt, SHA-256 сессий. Схема создаётся идемпотентно; статика сайта не входит в API.
 
 ## Границы доверия
 

@@ -14,7 +14,7 @@ const PUBLIC_KEY = createPublicKey({
   key: {
     kty: 'OKP',
     crv: 'Ed25519',
-    x: '2GD5NGxvVbfdP-lqIDwNkuWkMEjiavgRd5m7oHRuUbo'
+    x: 'ZdsGuWKPmvvSGVVcbDmyeby4cpNzE_tAMo7GcWQtUPo'
   },
   format: 'jwk'
 })

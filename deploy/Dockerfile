@@ -1,4 +1,4 @@
-# Underworld API — минимальный образ без npm-зависимостей.
+# Underworld API — SQLite или Supabase Postgres.
 FROM node:24-alpine AS runtime
 
 ENV NODE_ENV=production \
@@ -7,11 +7,13 @@ ENV NODE_ENV=production \
     DB_PATH=/app/data/underworld.db
 
 WORKDIR /app
-COPY server/package.json ./package.json
+COPY server/package.json server/package-lock.json ./
+RUN npm ci --omit=dev
 COPY server/src ./src
 COPY server/scripts ./scripts
+COPY server/supabase ./supabase
 
-RUN mkdir -p /app/data && chown -R node:node /app
+RUN mkdir -p /app/data && chown -R node:node /app/data
 USER node
 
 EXPOSE 8787

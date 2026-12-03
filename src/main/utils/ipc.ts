@@ -105,6 +105,7 @@ import {
   setCloudEndpoint
 } from '../core/cloud'
 import { getTelemetryStatus, setTelemetryConsent, track, initTelemetry } from '../core/telemetry'
+import { checkAppUpdate, getAppUpdateState, installAppUpdate } from '../core/app-updater'
 
 type Handler = (...args: unknown[]) => Promise<unknown> | unknown
 
@@ -143,6 +144,9 @@ export function registerIpcMainHandlers(): void {
   })
 )
   ipcMain.handle('app:version', h(() => app.getVersion()))
+ipcMain.handle('appUpdate:getState', h(() => getAppUpdateState()))
+ipcMain.handle('appUpdate:check', h((manual) => checkAppUpdate(Boolean(manual))))
+ipcMain.handle('appUpdate:install', h(() => installAppUpdate()))
   // Свой фон выбирается только в проводнике: путь руками не вводится.
   ipcMain.handle('background:pickFile', h(() => pickBackgroundFile()))
   ipcMain.handle('license:status', h(() => getLicenseStatus()))

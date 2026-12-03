@@ -37,7 +37,6 @@ import {
   cloudRevokeOtherSessions,
   cloudRevokeSession,
   cloudSessions,
-  cloudSetEndpoint,
   cloudStatus,
   cloudUpdateProfile,
   openExternal,
@@ -81,8 +80,6 @@ const AccountPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [endpoint, setEndpoint] = useState('')
-  const [editingEndpoint, setEditingEndpoint] = useState(false)
   const [deletePassword, setDeletePassword] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -104,8 +101,7 @@ const AccountPage: React.FC = () => {
     try {
       const next = await cloudStatus(force)
       setStatus(next)
-      setEndpoint(next.endpoint)
-    } catch {
+        } catch {
       setStatus({ configured: false, endpoint: '', connected: false })
     }
     try {
@@ -165,6 +161,13 @@ const AccountPage: React.FC = () => {
     return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString(dateFmt, { day: 'numeric', month: 'long', year: 'numeric' })
   }, [status, dateFmt])
 
+ const planUntil = useMemo(() => {
+ const raw = status?.account?.planExpiresAt
+ if (!raw) return ''
+ const date = new Date(raw)
+ return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString(dateFmt, { day: 'numeric', month: 'long', year: 'numeric' })
+ }, [status, dateFmt])
+
   const formatSession = (raw: string): string => {
     const date = new Date(raw)
     if (Number.isNaN(date.getTime())) return '—'
@@ -186,22 +189,6 @@ const AccountPage: React.FC = () => {
       setAcceptTerms(false)
       setView('profile')
       toast.success(t(tab === 'login' ? 'account.welcomeBack' : 'account.created'))
-      await refresh(true)
-    } catch (e) {
-      setError(t(authErrorKey(e)))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const saveEndpoint = async (): Promise<void> => {
-    setBusy(true)
-    setError('')
-    try {
-      const next = await cloudSetEndpoint(endpoint)
-      setStatus(next)
-      setEditingEndpoint(false)
-      toast.success(t('account.serverSaved'))
       await refresh(true)
     } catch (e) {
       setError(t(authErrorKey(e)))
@@ -416,33 +403,29 @@ const AccountPage: React.FC = () => {
 
       <div className="account-layout">
         <section className="account-main">
-          {!configured ? (
-            <div className="account-card account-setup">
-              <div className="account-setup-icon"><Server size={22} /></div>
-              <div>
-                <h2>{t('account.notConfiguredTitle')}</h2>
-                <p>{t('account.notConfiguredNote')}</p>
-              </div>
-              <label className="account-label" htmlFor="cloud-endpoint">{t('account.endpointLabel')}</label>
-              <div className="account-row">
-                <input
-                  id="cloud-endpoint"
-                  className="account-input"
-                  value={endpoint}
-                  onChange={(e) => setEndpoint(e.target.value)}
-                  placeholder="https://api.underworld.app"
-                  spellCheck={false}
-                  autoComplete="url"
-                />
-                <button className="btn-primary" onClick={() => void saveEndpoint()} disabled={busy || !endpoint.trim()}>
-                  {busy ? <Loader2 size={14} className="spin" /> : <Cloud size={14} />}
-                  {t('account.connect')}
-                </button>
-              </div>
-              <p className="account-fine">{t('account.endpointHint')}</p>
-              {error && <div className="account-error">{error}</div>}
+          <div className={'account-api-chip ' + (status?.apiOnline ? 'is-online' : status ? 'is-offline' : 'is-checking')}>
+          {status?.apiOnline ? <Check size={13} /> : status ? <WifiOff size={13} /> : <Loader2 size={13} className="spin" />}
+          <span>{t('account.apiStatus')}</span>
+          <b>{status?.apiOnline ? t('account.apiOnline') : status ? t('account.apiOffline') : t('account.apiChecking')}</b>
+          {status?.apiOnline && typeof status.apiLatencyMs === 'number' && <small>{status.apiLatencyMs} ms</small>}
+          <button type="button" className="account-api-refresh" onClick={() => void refresh(true)} disabled={busy} aria-label={t('account.retry')}>
+            <RefreshCw size={12} />
+          </button>
+        </div>
+
+        {!configured ? (
+          <div className="account-card account-setup">
+            <div className="account-setup-icon"><CloudOff size={22} /></div>
+            <div>
+              <h2>{t('account.apiOfflineTitle')}</h2>
+              <p>{t('account.apiOfflineNote')}</p>
             </div>
-          ) : account ? (
+            <button className="btn-primary" onClick={() => void refresh(true)} disabled={busy}>
+              {busy ? <Loader2 size={14} className="spin" /> : <RefreshCw size={14} />}
+              {t('account.retry')}
+            </button>
+          </div>
+        ) : account ? (
             <>
               <div className="account-hero">
                 <div className="account-avatar">{account.name?.trim()?.[0]?.toUpperCase() || account.email[0]?.toUpperCase() || 'U'}</div>
@@ -502,30 +485,17 @@ const AccountPage: React.FC = () => {
                   <div className="account-kv">
                     <span>{t('account.plan')}</span><b>{isPro ? 'Pro' : 'Free'}</b>
                   </div>
+ {planUntil && (
+ <div className="account-kv">
+ <span>{t('account.planUntil')}</span><b>{planUntil}</b>
+ </div>
+ )}
                   <div className="account-kv">
                     <span>{t('account.server')}</span><b className="account-mono">{status.endpoint.replace(/^https?:\/\//, '')}</b>
                   </div>
                   <div className="account-kv">
                     <span>{t('account.session')}</span><b>{status.persisted ? t('account.sessionEncrypted') : t('account.sessionMemory')}</b>
                   </div>
-                  <button className="btn-ghost mt-2" onClick={() => setEditingEndpoint((v) => !v)}>
-                    <Server size={14} />
-                    {editingEndpoint ? t('account.cancel') : t('account.changeServer')}
-                  </button>
-                  {editingEndpoint && (
-                    <div className="account-endpoint-edit">
-                      <input
-                        className="account-input"
-                        value={endpoint}
-                        onChange={(e) => setEndpoint(e.target.value)}
-                        spellCheck={false}
-                      />
-                      <button className="btn-primary" onClick={() => void saveEndpoint()} disabled={busy || !endpoint.trim()}>
-                        {busy ? <Loader2 size={14} className="spin" /> : <Check size={14} />}
-                        {t('account.save')}
-                      </button>
-                    </div>
-                  )}
                 </div>
 
                 <div className="account-card">
@@ -539,6 +509,10 @@ const AccountPage: React.FC = () => {
                     </div>
                   </div>
                   <p className="account-fine">{t('account.proLicenseNote')}</p>
+ <button className="btn-ghost mt-2" onClick={() => void openExternal('https://underworld.app/buy.html')}>
+ <RefreshCw size={14} />
+ {t('account.proRenew')}
+ </button>
                 </div>
               </div>)}
 
@@ -792,16 +766,7 @@ const AccountPage: React.FC = () => {
                 </form>
                 <div className="account-switch-hint">
                   {t('account.localHint')}
-                  <button className="account-link" onClick={() => setEditingEndpoint((v) => !v)}>{t('account.changeServer')}</button>
                 </div>
-                {editingEndpoint && (
-                  <div className="account-endpoint-edit">
-                    <input className="account-input" value={endpoint} onChange={(e) => setEndpoint(e.target.value)} spellCheck={false} />
-                    <button className="btn-ghost" onClick={() => void saveEndpoint()} disabled={busy || !endpoint.trim()}>
-                      <Check size={14} /> {t('account.save')}
-                    </button>
-                  </div>
-                )}
               </div>
               {status?.error && (
                 <div className="account-offline">

@@ -1,6 +1,7 @@
 import { app } from 'electron'
 import { randomUUID } from 'crypto'
 import { getAppConfig, patchAppConfig } from '../config'
+import { DEFAULT_API_URL } from './api-config'
 
 /**
  * Анонимная статистика.
@@ -60,7 +61,7 @@ export async function getTelemetryStatus(): Promise<TelemetryStatus> {
   const cfg = await getAppConfig()
   return {
     enabled: cfg.telemetryEnabled === true,
-    available: Boolean(String(cfg.cloudApiUrl || process.env.UNDERWORLD_API_URL || __UNDERWORLD_API_URL__ || '').trim()),
+    available: Boolean(String(cfg.cloudApiUrl || process.env.UNDERWORLD_API_URL || __UNDERWORLD_API_URL__ || DEFAULT_API_URL).trim()),
     consentVersion: TELEMETRY_CONSENT_VERSION,
     acceptedVersion: cfg.telemetryConsentVersion,
     promptVersion: cfg.telemetryPromptVersion,
@@ -104,7 +105,7 @@ export async function track(
   const cfg = await getAppConfig()
   if (cfg.telemetryEnabled !== true) return
   if (cfg.telemetryConsentVersion !== TELEMETRY_CONSENT_VERSION) return
-  if (!String(cfg.cloudApiUrl || process.env.UNDERWORLD_API_URL || __UNDERWORLD_API_URL__ || '').trim()) return
+  if (!String(cfg.cloudApiUrl || process.env.UNDERWORLD_API_URL || __UNDERWORLD_API_URL__ || DEFAULT_API_URL).trim()) return
   queue.push({ name, props: sanitizeProps(props) })
   while (queue.length > MAX_QUEUE) queue.shift()
   if (queue.length >= 10) void flushTelemetry()
@@ -117,7 +118,7 @@ export async function flushTelemetry(): Promise<void> {
     queue.length = 0
     return
   }
-  const base = String(cfg.cloudApiUrl || process.env.UNDERWORLD_API_URL || __UNDERWORLD_API_URL__ || '').trim().replace(/\/+$/, '')
+  const base = String(cfg.cloudApiUrl || process.env.UNDERWORLD_API_URL || __UNDERWORLD_API_URL__ || DEFAULT_API_URL).trim().replace(/\/+$/, '')
   const installId = cfg.telemetryInstallId
   if (!base || !installId) return
 

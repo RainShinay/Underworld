@@ -5,11 +5,15 @@
   "type": "module",
   "description": "Underworld accounts, anonymous telemetry and offline license API",
   "engines": {
-    "node": ">=24"
+    "node": "24.x"
   },
   "scripts": {
     "start": "node src/server.mjs",
     "test": "node test/server.test.mjs",
-    "backup": "node scripts/backup.mjs"
+    "backup": "node scripts/backup.mjs",
+    "migrate:supabase": "node scripts/migrate-supabase.mjs"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
   }
 }

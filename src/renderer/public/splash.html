@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Underworld</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #07090e; }
+  body {
+    display: grid; place-items: center;
+    font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    color: #eef1f8;
+    -webkit-user-select: none; user-select: none;
+  }
+  .splash {
+    position: relative; width: 100%; height: 100%;
+    display: grid; grid-template-rows: auto 1fr auto;
+    padding: 22px 26px 20px;
+    overflow: hidden;
+    background:
+      radial-gradient(70% 90% at 85% 0%, rgba(108, 92, 255, .22), transparent 62%),
+      radial-gradient(60% 80% at 8% 100%, rgba(44, 212, 191, .16), transparent 60%),
+      #07090e;
+  }
+  .splash::before {
+    content: ""; position: absolute; inset: 0;
+    background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+    background-size: 34px 34px;
+    mask-image: radial-gradient(75% 75% at 50% 45%, #000 15%, transparent 78%);
+    pointer-events: none;
+  }
+  .aurora {
+    position: absolute; width: 280px; height: 280px; border-radius: 50%;
+    filter: blur(60px); opacity: .55; pointer-events: none;
+    animation: drift 7s ease-in-out infinite alternate;
+  }
+  .aurora-a { top: -140px; right: -80px; background: #6c5cff; }
+  .aurora-b { bottom: -170px; left: -90px; background: #2cd4bf; animation-delay: -3s; }
+  .top { position: relative; display: flex; align-items: center; justify-content: space-between; z-index: 1; }
+  .word { font-size: 11px; font-weight: 700; letter-spacing: .24em; color: #b9c0d4; }
+  .ver { font-size: 9px; letter-spacing: .12em; color: #727b94; }
+  .stage { position: relative; z-index: 1; display: grid; place-items: center; align-content: center; gap: 14px; }
+  .mark {
+    position: relative; width: 78px; height: 78px; display: grid; place-items: center;
+    border-radius: 24px; border: 1px solid rgba(255,255,255,.1);
+    background: linear-gradient(145deg, rgba(255,255,255,.08), rgba(255,255,255,.015));
+    box-shadow: 0 18px 50px rgba(0,0,0,.5), inset 0 1px rgba(255,255,255,.12);
+  }
+  .mark::after {
+    content: ""; position: absolute; inset: -15px; border-radius: 34px;
+    border: 1px solid rgba(108,92,255,.28);
+    animation: pulse 2.6s ease-out infinite;
+  }
+  .mark svg { width: 44px; height: 44px; overflow: visible; }
+  h1 { margin: 0; font-size: 27px; font-weight: 650; letter-spacing: .01em; line-height: 1; }
+  h1 span { color: #8f98b4; font-weight: 420; }
+  .sub { font-size: 9px; letter-spacing: .3em; color: #69738d; }
+  .status { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #99a2ba; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: #2cd4bf; box-shadow: 0 0 12px #2cd4bf; animation: blink 1.4s ease-in-out infinite; }
+  .track { position: relative; width: 230px; height: 3px; border-radius: 9px; overflow: hidden; background: rgba(255,255,255,.08); }
+  .track i { display: block; height: 100%; width: 42%; border-radius: inherit; background: linear-gradient(90deg, #2cd4bf, #8b7cff, #2cd4bf); background-size: 220% 100%; animation: load 2.6s ease-in-out infinite; }
+  .bottom { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; font-size: 8.5px; letter-spacing: .18em; color: #555f78; }
+  .bottom b { color: #7f899f; font-weight: 600; }
+  @keyframes load { 0% { transform: translateX(-115%); } 55% { transform: translateX(60%); } 100% { transform: translateX(250%); } }
+  @keyframes pulse { 0% { transform: scale(.94); opacity: 0; } 25% { opacity: .9; } 100% { transform: scale(1.14); opacity: 0; } }
+  @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+  @keyframes drift { from { transform: translate3d(0,0,0) scale(1); } to { transform: translate3d(14px,18px,0) scale(1.08); } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } .track i { width: 68%; } }
+</style>
+</head>
+<body>
+  <main class="splash" aria-label="Underworld запускается">
+    <div class="aurora aurora-a"></div>
+    <div class="aurora aurora-b"></div>
+    <header class="top"><span class="word">UNDERWORLD</span><span class="ver" id="version"></span></header>
+    <section class="stage">
+      <div class="mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none">
+          <path d="M16 6 8 23h16Z" stroke="#eef1f8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="16" cy="6" r="2.4" fill="#2cd4bf" />
+          <circle cx="8" cy="23" r="2.4" fill="#8b7cff" />
+          <circle cx="24" cy="23" r="2.4" fill="#2cd4bf" />
+        </svg>
+      </div>
+      <h1>Under<span>world</span></h1>
+      <div class="sub">NETWORK CONTROL</div>
+      <div class="status"><span class="dot"></span> загружаем сетевые компоненты</div>
+      <div class="track" aria-hidden="true"><i></i></div>
+    </section>
+    <footer class="bottom"><span><b>WINDOWS</b> · x64</span><span>ЛОКАЛЬНЫЙ КОНТРОЛЬ</span></footer>
+  </main>
+  <script>
+    const v = new URLSearchParams(location.search).get("v");
+    if (v) document.getElementById("version").textContent = "v" + v;
+  </script>
+</body>
+</html>

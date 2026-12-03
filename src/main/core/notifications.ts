@@ -4,7 +4,7 @@ import { mt } from '../utils/i18n'
 import { buildAccentIcon } from '../utils/accent-icon'
 import { getCurrentAccent } from '../utils/current-accent'
 
-export function notify(title: string, body: string): void {
+export function notify(title: string, body: string, onClick?: () => void): void {
   try {
     if (Notification.isSupported()) {
       // Системный toast использует тот же фирменный контур, что и трей,
@@ -15,6 +15,7 @@ export function notify(title: string, body: string): void {
         body,
         icon: buildAccentIcon(getCurrentAccent(), 64)
       })
+      if (onClick) n.on('click', onClick)
       n.show()
     }
   } catch {

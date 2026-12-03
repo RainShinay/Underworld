@@ -11,7 +11,7 @@ resources/zapret/
 resources/warp/
 
 # Electron-builder
-release/
+release*/
 
 # OS files
 .DS_Store
@@ -63,3 +63,4 @@ deploy/data/
 deploy/secrets/
 deploy/.env
 server/data/
+/site/

@@ -2,6 +2,7 @@ import { app, safeStorage } from 'electron'
 import { readFile, writeFile, unlink } from 'fs/promises'
 import { join } from 'path'
 import { getAppConfig, patchAppConfig } from '../config'
+import { DEFAULT_API_URL } from './api-config'
 
 /**
  * Аккаунты Underworld Cloud.
@@ -24,7 +25,7 @@ function sessionPath(): string {
 }
 
 function apiEndpointFromConfig(cfg: AppConfig): string {
-  const raw = String(cfg.cloudApiUrl || process.env.UNDERWORLD_API_URL || __UNDERWORLD_API_URL__ || '').trim()
+  const raw = String(cfg.cloudApiUrl || process.env.UNDERWORLD_API_URL || __UNDERWORLD_API_URL__ || DEFAULT_API_URL).trim()
   if (!raw) return ''
   return normalizeEndpoint(raw)
 }
@@ -80,6 +81,31 @@ async function clearToken(): Promise<void> {
   } catch {
     /* файла может не быть */
   }
+}
+
+let healthCache: { endpoint: string; at: number; online: boolean; latencyMs?: number; version?: string } | null = null
+
+async function checkApiHealth(endpoint: string): Promise<{ apiOnline: boolean; apiLatencyMs?: number; apiVersion?: string }> {
+ if (!endpoint) return { apiOnline: false }
+ if (healthCache && healthCache.endpoint === endpoint && Date.now() - healthCache.at < 45000) {
+ return { apiOnline: healthCache.online, apiLatencyMs: healthCache.latencyMs, apiVersion: healthCache.version }
+ }
+ const started = Date.now()
+ try {
+ const response = await fetch(endpoint + '/api/health', {
+ headers: { accept: 'application/json' },
+ signal: AbortSignal.timeout(5000)
+ })
+ const data = response.ok ? ((await response.json()) as Record<string, unknown>) : {}
+ const online = response.ok && data.ok === true
+ const latencyMs = Date.now() - started
+ const version = typeof data.version === 'string' ? data.version : undefined
+ healthCache = { endpoint, at: Date.now(), online, latencyMs, version }
+ return { apiOnline: online, apiLatencyMs: latencyMs, apiVersion: version }
+ } catch {
+ healthCache = { endpoint, at: Date.now(), online: false }
+ return { apiOnline: false }
+ }
 }
 
 async function request(
@@ -142,26 +168,27 @@ async function statusFrom(account: CloudAccount | null, extra: Partial<CloudStat
 export async function getCloudStatus(force = false): Promise<CloudStatus> {
   const cfg = await getAppConfig()
   const endpoint = apiEndpointFromConfig(cfg)
-  if (!endpoint) return statusFrom(null)
+  if (!endpoint) return statusFrom(null, { apiOnline: false })
+  const health = await checkApiHealth(endpoint)
   await ensureToken()
-  if (!token) return statusFrom(null)
+  if (!token) return statusFrom(null, health)
 
   if (!force && cachedAccount && Date.now() - lastChecked < 60000) {
-    return statusFrom(cachedAccount)
+    return statusFrom(cachedAccount, health)
   }
 
   try {
     const data = await request('/api/auth/me')
     cachedAccount = data.account as CloudAccount
     lastChecked = Date.now()
-    return statusFrom(cachedAccount)
+    return statusFrom(cachedAccount, health)
   } catch (error) {
     const code = error instanceof Error ? error.message : 'CLOUD_NETWORK'
     if (['AUTH_REQUIRED', 'INVALID_SESSION', 'SESSION_EXPIRED', 'NOT_FOUND'].includes(code)) {
       await clearToken()
-      return statusFrom(null, { error: code })
+      return statusFrom(null, { ...health, error: code })
     }
-    return statusFrom(null, { error: code })
+    return statusFrom(null, { ...health, error: code })
   }
 }
 

@@ -22,6 +22,14 @@ files:
   - '!dist{,/**/*}'
   - '!dist-*{,/**/*}'
   - '!server{,/**/*}'
+  - '!android{,/**/*}'
+  - '!graphify-out{,/**/*}'
+  - '!test{,/**/*}'
+  - '!cache{,/**/*}'
+  - '!dist-check*{,/**/*}'
+  - '!dist-test.asar'
+  - '!release*{,/**/*}'
+  - '!*.tsbuildinfo'
   - '!deploy{,/**/*}'
   - '!.github{,/**/*}'
   - '!**/.*{,/**/*}'
@@ -47,6 +55,7 @@ win:
   artifactName: ${productName}_${arch}-portable.${ext}
   requestedExecutionLevel: requireAdministrator
 nsis:
+  license: build/EULA.txt
   artifactName: ${productName}_${arch}.${ext}
   uninstallDisplayName: ${productName}
   allowToChangeInstallationDirectory: true
@@ -54,4 +63,9 @@ nsis:
   perMachine: true
   createDesktopShortcut: true
 npmRebuild: true
-publish: []
+publish:
+  provider: github
+  owner: RainShinay
+  repo: Underworld
+  # Релиз создаётся тегом v*; latest.yml electron-builder кладёт рядом с установщиком.
+  releaseType: release

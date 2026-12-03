@@ -14,7 +14,6 @@
     "test:license": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/license-codec.test.mjs",
     "test:server": "node --test server/test/server.test.mjs",
     "hash:release": "node scripts/sha256sums.mjs",
-    "site:dev": "node scripts/site-dev.mjs",
     "dev": "electron-vite dev",
     "postinstall": "electron-builder install-app-deps",
     "build:win": "electron-vite build && electron-builder --publish never --win"
@@ -24,6 +23,7 @@
     "@electron-toolkit/utils": "^4.0.0",
     "adm-zip": "^0.5.17",
     "axios": "^1.15.1",
+    "electron-updater": "^6.8.11",
     "js-yaml": "^4.1.1",
     "ms": "^2.1.3",
     "yaml": "^2.8.3"

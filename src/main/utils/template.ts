@@ -22,7 +22,7 @@ export const defaultConfig: AppConfig = {
   sidebarAutoHide: false,
   neonStyle: 'line',
   opaqueButtons: false,
-  cloudApiUrl: '',
+  cloudApiUrl: 'https://underworld-api.vercel.app',
   telemetryEnabled: false,
   telemetryConsentVersion: undefined,
   telemetryPromptVersion: undefined,

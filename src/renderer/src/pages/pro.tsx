@@ -85,9 +85,13 @@ const ProPage: React.FC = () => {
   }
 
   const dateFmt = locale === 'ru' ? 'ru-RU' : locale === 'zh' ? 'zh-CN' : 'en-US'
-  const until = status?.validUntil
-    ? new Date(status.validUntil).toLocaleDateString(dateFmt, { day: 'numeric', month: 'long', year: 'numeric' })
-    : ''
+ const until = status?.validUntil
+ ? new Date(status.validUntil).toLocaleDateString(dateFmt, { day: 'numeric', month: 'long', year: 'numeric' })
+ : ''
+ const daysLeft = status?.validUntil
+ ? Math.max(0, Math.ceil((status.validUntil - Date.now()) / 86_400_000))
+ : null
+ const expiring = daysLeft !== null && daysLeft <= 30
 
   return (
     <main className="page-shell">
@@ -126,6 +130,7 @@ const ProPage: React.FC = () => {
                   </span>
                 )}
                 {until && <span><CalendarClock size={13} /> {t('pro.validUntil', { date: until })}</span>}
+ {expiring && <span className="pro-expiring"><CalendarClock size={13} /> {t('pro.expiresIn', { days: daysLeft ?? 0 })}</span>}
               </div>
             </div>
           </div>
@@ -165,6 +170,24 @@ const ProPage: React.FC = () => {
                 {t('pro.deactivate')}
               </button>
             </div>
+
+ {daysLeft !== null && (
+ <div className={'uw-panel pro-renew p-5 md:col-span-2' + (expiring ? ' is-expiring' : '')}>
+ <div className="pro-card-head">
+ <CalendarClock size={15} />
+ <span>{t('pro.renewTitle')}</span>
+ <span className="pro-renew-days">{t('pro.expiresIn', { days: daysLeft })}</span>
+ </div>
+ <p className="pro-copy">{t('pro.renewCopy')}</p>
+ <button
+ className={expiring ? 'btn-primary' : 'btn-ghost'}
+ onClick={() => void openExternal('https://underworld.app/buy.html')}
+ >
+ {t('pro.renewCta')}
+ <ExternalLink size={14} />
+ </button>
+ </div>
+ )}
           </div>
         </>
       ) : (

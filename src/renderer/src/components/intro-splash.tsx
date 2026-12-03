@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { ShieldCheck } from 'lucide-react'
 import { LogoMark } from '@renderer/components/logo'
 import { useT } from '@renderer/i18n'
+import { getAppVersion } from '@renderer/utils/ipc'
 import { useAppearanceStore } from '@renderer/store/appearance-store'
 
 /**
@@ -11,10 +13,10 @@ import { useAppearanceStore } from '@renderer/store/appearance-store'
  * закрывалась на 2.5 с и обрывала движение. Пропуск появляется только после
  * того, как брендинг и фон уже проиграли, — случайный клик не срезает анимацию.
  */
-const FULL_READY_MS = 2850
-const FULL_TOTAL_MS = 4200
-const REDUCED_READY_MS = 600
-const REDUCED_TOTAL_MS = 2400
+const FULL_READY_MS = 1500
+const FULL_TOTAL_MS = 2600
+const REDUCED_READY_MS = 350
+const REDUCED_TOTAL_MS = 1300
 
 const IntroSplash: React.FC = () => {
   const t = useT()
@@ -27,9 +29,12 @@ const IntroSplash: React.FC = () => {
     }
   })
   const [closing, setClosing] = useState(false)
-  const [ready, setReady] = useState(false)
-  const closeTimer = useRef<number | null>(null)
-  const readyTimer = useRef<number | null>(null)
+const [ready, setReady] = useState(false)
+const [phase, setPhase] = useState(0)
+const [version, setVersion] = useState('')
+const closeTimer = useRef<number | null>(null)
+const readyTimer = useRef<number | null>(null)
+const phaseTimers = useRef<number[]>([])
 
   const close = useCallback(() => {
     if (closeTimer.current !== null) window.clearTimeout(closeTimer.current)
@@ -45,6 +50,11 @@ const IntroSplash: React.FC = () => {
 
   useEffect(() => {
     if (!visible) return
+ void getAppVersion().then(setVersion).catch(() => void 0)
+ phaseTimers.current = [
+ window.setTimeout(() => setPhase(1), reduced ? 220 : 760),
+ window.setTimeout(() => setPhase(2), reduced ? 420 : 1680)
+ ]
     readyTimer.current = window.setTimeout(
       () => setReady(true),
       reduced ? REDUCED_READY_MS : FULL_READY_MS,
@@ -56,6 +66,8 @@ const IntroSplash: React.FC = () => {
     return () => {
       if (closeTimer.current !== null) window.clearTimeout(closeTimer.current)
       if (readyTimer.current !== null) window.clearTimeout(readyTimer.current)
+ for (const id of phaseTimers.current) window.clearTimeout(id)
+ phaseTimers.current = []
     }
   }, [close, reduced, visible])
 
@@ -78,28 +90,46 @@ const IntroSplash: React.FC = () => {
 
   return (
     <div className={'intro-splash' + (closing ? ' is-closing' : '')} role="presentation">
-      <div className="intro-grid" aria-hidden="true" />
-      <div className="intro-stage">
-        <div className="intro-orbit intro-orbit-a" aria-hidden="true" />
-        <div className="intro-orbit intro-orbit-b" aria-hidden="true" />
-        <LogoMark size={72} className="intro-logo" />
-        <div className="intro-word">UNDERWORLD</div>
-        <div className="intro-sub">NETWORK CONTROL</div>
-        <div className={'intro-status' + (ready ? ' is-ready' : '')} aria-live="polite">
-          <span className={'intro-dot' + (ready ? ' is-ready' : '')} aria-hidden="true" />
-          {ready ? t('intro.ready') : t('intro.boot')}
-        </div>
-        <div className={'intro-track' + (ready ? ' is-ready' : '')} aria-hidden="true">
-          <i />
-        </div>
-        <div className="intro-note">{t('intro.note')}</div>
-      </div>
-      {ready && (
-        <button type="button" className="intro-skip" onClick={close}>
-          {t('intro.skip')}
-        </button>
-      )}
-    </div>
+ <div className="intro-grid" aria-hidden="true" />
+ <div className="intro-aurora intro-aurora-a" aria-hidden="true" />
+ <div className="intro-aurora intro-aurora-b" aria-hidden="true" />
+ <div className="intro-scan" aria-hidden="true" />
+ <div className="intro-top">
+ <span className="intro-chip">DESKTOP</span>
+ {version && <span className="intro-version">v{version}</span>}
+ </div>
+ <div className="intro-stage">
+ <div className="intro-halo" aria-hidden="true" />
+ <div className="intro-orbit intro-orbit-a" aria-hidden="true" />
+ <div className="intro-orbit intro-orbit-b" aria-hidden="true" />
+ <LogoMark size={72} className="intro-logo" />
+ <div className="intro-word">UNDERWORLD</div>
+ <div className="intro-sub">NETWORK CONTROL</div>
+ <div className={'intro-status' + (ready ? ' is-ready' : '')} aria-live="polite">
+ <span className={'intro-dot' + (ready ? ' is-ready' : '')} aria-hidden="true" />
+ <span>{ready ? t('intro.ready') : t('intro.boot')}</span>
+ <span className="intro-count">{ready ? '100' : phase === 2 ? '78' : phase === 1 ? '42' : '12'}%</span>
+ </div>
+ <div className={'intro-track' + (ready ? ' is-ready' : '')} aria-hidden="true" style={{ '--intro-progress': ready ? '100%' : phase === 2 ? '78%' : phase === 1 ? '42%' : '12%' } as React.CSSProperties}>
+ <i />
+ </div>
+ <div className="intro-phases" aria-hidden="true">
+ <span className={phase >= 0 ? 'is-on' : ''}><i />CORE</span>
+ <span className={phase >= 1 ? 'is-on' : ''}><i />NETWORK</span>
+ <span className={phase >= 2 ? 'is-on' : ''}><i />LICENSES</span>
+ </div>
+ <div className="intro-note">{t('intro.note')}</div>
+ </div>
+ <div className="intro-footer">
+ <span><ShieldCheck size={11} aria-hidden="true" /> SIGNED LOCALLY</span>
+ <span>WINDOWS · x64</span>
+ </div>
+ {ready && (
+ <button type="button" className="intro-skip" onClick={close}>
+ {t('intro.skip')}
+ </button>
+ )}
+ </div>
   )
 }
 

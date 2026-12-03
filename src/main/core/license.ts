@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto'
 import { getAppConfig, patchAppConfig } from '../config'
+import { DEFAULT_API_URL } from './api-config'
 import { onlineError, verifyLicense } from './license-codec'
 
 /**
@@ -16,7 +17,7 @@ import { onlineError, verifyLicense } from './license-codec'
 const ONLINE_TIMEOUT = 12000
 
 function cloudEndpoint(cfg: AppConfig): string {
-  const raw = String(cfg.cloudApiUrl || process.env.UNDERWORLD_API_URL || __UNDERWORLD_API_URL__ || '').trim().replace(/\/+$/, '')
+  const raw = String(cfg.cloudApiUrl || process.env.UNDERWORLD_API_URL || __UNDERWORLD_API_URL__ || DEFAULT_API_URL).trim().replace(/\/+$/, '')
   if (!raw) return ''
   try {
     const url = new URL(raw)

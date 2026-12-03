@@ -1,0 +1,54 @@
+name: ci
+
+on:
+  pull_request:
+    branches:
+      - dev
+      - master
+  push:
+    branches:
+      - dev
+      - master
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${github.ref}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Typecheck, tests and bundle
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: License codec tests
+        run: pnpm test:license
+
+      - name: API tests
+        run: pnpm test:server
+
+      - name: Build main/preload/renderer bundle
+        run: pnpm exec electron-vite build
+        env:
+          # Сборка проверяет код, но не подписывает и не публикует артефакты.
+          UNDERWORLD_API_URL: https://underworld-api.vercel.app
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'

@@ -11,6 +11,7 @@ import CommandPalette from "@renderer/components/command-palette";
 import IntroSplash from "@renderer/components/intro-splash";
 import MotionWarningDialog from "@renderer/components/motion-warning";
 import PrivacyConsentDialog from "@renderer/components/privacy-consent";
+import AppUpdateDialog from "@renderer/components/app-update-dialog";
 import { getAppConfig, setUiZoom, telemetryEvent } from "@renderer/utils/ipc";
 import { attachTgwsStore } from "@renderer/store/tgws-store";
 import { attachZapretStore } from "@renderer/store/zapret-store";
@@ -195,6 +196,7 @@ const App: React.FC = () => {
       <CommandPalette />
       <MotionWarningDialog />
       <PrivacyConsentDialog />
+      <AppUpdateDialog />
       <Toaster position="bottom-right" theme="dark" />
     </div>
   );

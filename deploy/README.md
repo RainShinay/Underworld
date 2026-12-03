@@ -12,7 +12,7 @@ Underworld состоит из двух независимых частей:
 ## 0. Бесплатный старт и юридическая граница
 
 Для **тестового стенда без реальных покупателей** можно поднять одну VM
-Oracle Cloud Always Free (ARM) с этим Compose: сайт, API, SQLite и Caddy.
+Oracle Cloud Always Free (ARM) с этим Compose: сайт, API, SQLite (или Supabase Postgres) и Caddy.
 Пошаговая инструкция: [free/README.md](free/README.md).
 
 > **Для коммерческого запуска API и база с PII/заказами должны быть в
@@ -25,7 +25,7 @@ Oracle Cloud Always Free (ARM) с этим Compose: сайт, API, SQLite и Cad
 
 ## 1. Требования
 
-- Linux VM/VPS (2 ГБ RAM достаточно для тысяч аккаунтов; статистика — SQLite). Для бесплатного старта — Oracle Always Free ARM, см. [free/README.md](free/README.md).
+- Linux VM/VPS (2 ГБ RAM достаточно для тысяч аккаунтов; статистика — SQLite или Supabase Postgres). Для бесплатного старта — Oracle Always Free ARM, см. [free/README.md](free/README.md).
 - Docker Engine 27+ и Compose v2.
 - Домен, A/AAAA-запись которого указывает на сервер.
 - Свободные порты 80 и 443.
@@ -53,6 +53,11 @@ sudo chown -R 1000:1000 data
 - `LICENSE_KEY_PEPPER` — отдельный HMAC-секрет для хешей ручных ключей. Без него выпуск ключей отвечает `503 KEY_PEPPER_MISSING`. После первой выдачи не менять: иначе перестанут находиться уже выданные ключи.
 - `LICENSE_RETENTION_DAYS` — срок хранения записи ключа после окончания/отзыва (по умолчанию 365). `ADMIN_AUDIT_RETENTION_DAYS` — аудит (730). `TELEMETRY_RETENTION_DAYS` — статистика (90). Очистка запускается при старте и раз в сутки; вручную — `POST /api/admin/retention`.
 - API не публикуется наружу: только Caddy. `TRUST_PROXY=1` уже задан в compose, чтобы лимиты считались по клиенту, а не по одному IP прокси. Не открывайте порт 8787 напрямую.
+- **Supabase Postgres (необязательно).** Если задан `SUPABASE_DB_URL`, SQLite
+  игнорируется. Возьмите pooler-строку Supabase (порт 6543), задайте
+  `SUPABASE_DB_SCHEMA=underworld` и на первом запуске
+  `SUPABASE_AUTO_MIGRATE=1` (потом можно 0). Схема и ограничения —
+  `server/supabase/README.md`. Без URL всё работает как раньше, на SQLite.
 
 Положите приватный ключ Ed25519 в `deploy/secrets/license-private.pem`. Он никогда не коммитится и не попадает в образ:
 
@@ -135,6 +140,9 @@ UNDERWORLD_API_URL=https://<домен> pnpm build:win
 ## 6. Бэкапы
 
 SQLite лежит в `deploy/data/underworld.db`. Онлайн-снимок без остановки API:
+
+> Если включён `SUPABASE_DB_URL`, этот скрипт не затрагивает рабочую базу.
+> Используйте бэкапы Supabase/PITR или `pg_dump` с pooler-строкой.
 
 ```bash
 docker compose exec api node scripts/backup.mjs

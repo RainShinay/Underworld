@@ -1,106 +1,122 @@
-# Supabase + Vercel — временная схема
+# Supabase Postgres для API
 
-Статус: **проект Supabase создан, схема применена; API пока работает на SQLite.**
+Статус на 2026-12-03: адаптер реализован и проверен. API умеет работать с
+SQLite (по умолчанию) или с Postgres/Supabase. Полный набор API-тестов
+(`server/test/server.test.mjs`) проходит на обоих бэкендах; на Supabase —
+на отдельной тестовой схеме. В рабочей схеме `underworld` созданы 11 таблиц
+и засеяны 20 SKU; smoke-проверка `/api/health` и `/api/license/products`
+прошла.
 
-- Проект: `underworld`, ref `tjzdisavbtthitimzlso`, регион `eu-central-1`.
-- URL: <https://tjzdisavbtthitimzlso.supabase.co>
-- Проверено: 11 таблиц, 20 SKU, RLS включён на всех таблицах, триггер
-  `on_auth_user_created` создан.
+Важно: это **не** Supabase Auth и не PostgREST. API по-прежнему сам хранит
+scrypt-пароли, сессии, HMAC-хеши ключей и Ed25519-подписи. Supabase здесь —
+только управляемый Postgres. Схема API изолирована в `underworld`; таблицы
+`public.profiles`/`auth.users` из `schema.sql` текущим API не используются.
 
-Это осознанно: сервер содержит scrypt-пароли, HMAC-ключи, Ed25519-подписи и
-device authorization, которые нельзя безопасно заменить одним переключением
-DB_URL. Сначала переносится схема и адаптер, затем трафик. Сайт уже задеплоен
-на Vercel и обращается к API по HTTPS.
+## 1. Подключение
 
-## 1. Supabase
-
-1. Проект создан в Supabase, регион Frankfurt (`eu-central-1`).
-2. `server/supabase/schema.sql` применён. Файл идемпотентен: после изменений
-   его можно выполнить повторно в SQL Editor.
-3. Authentication → Providers → Email пока не обязателен: приложение
-   использует собственные шестизначные коды через Resend, а не Supabase magic
-   link. Пароли остаются в API до миграции.
-4. Возьмите Project URL, anon public key, service_role key. Последний
-   **нельзя** отдавать в браузер или Android.
-5. В API добавьте переменные (адаптер должен читать их, текущий SQLite-сервер
-   их игнорирует):
+1. В Supabase: **Connect** → **Connection pooler** → строка для приложения.
+   Для API нужен pooler, а не прямой `db.<ref>.supabase.co` (у прямого хоста
+   часто только IPv6).
+2. Рабочие параметры проекта `underworld`:
+   - ref: `tjzdisavbtthitimzlso`, регион `eu-central-1`;
+   - pooler host: `aws-0-eu-central-1.pooler.supabase.com`, порт `6543`;
+   - пользователь: `postgres.tjzdisavbtthitimzlso`.
+3. Пароль БД в URL должен быть percent-encoded. Строка вида:
 
 ```
-SUPABASE_URL=https://tjzdisavbtthitimzlso.supabase.co
-SUPABASE_SERVICE_ROLE_KEY=<service-role>
-SUPABASE_ANON_KEY=<anon>
+postgresql://postgres.<ref>:<url-encoded-password>@aws-0-eu-central-1.pooler.supabase.com:6543/postgres
 ```
 
-### Что уже перенесено в схему
+4. Задайте переменные окружения API:
 
-| SQLite | Postgres |
+| Переменная | Значение |
 | --- | --- |
-| accounts | profiles + auth.users |
-| sessions | Supabase Auth (JWT); серверные токены — временно |
-| subscriptions (поля plan) | profiles.plan + subscriptions |
-| products | products (20 SKU засеяны) |
-| license_keys | license_keys (только hash/prefix/last4) |
-| license_activations | license_activations |
-| license_events | license_events |
-| orders | orders |
-| telemetry_events | telemetry_events |
-| email_codes | email_codes |
-| device_authorizations | device_authorizations |
-| admin_audit | admin_audit |
+| `SUPABASE_DB_URL` | pooler-строка; если пусто — используется SQLite |
+| `SUPABASE_DB_SCHEMA` | `underworld` (по умолчанию) |
+| `SUPABASE_AUTO_MIGRATE` | `1` — применить `api_schema.sql` при старте; после первого запуска можно `0` |
+| `SUPABASE_DB_SSL` | `1` для Supabase, `0` — только локальный Postgres |
+| `DB_POOL_SIZE` | размер пула, по умолчанию `10` |
 
-### RLS
+Для Supabase-режима нужен пакет `pg`: выполните `cd server && npm install` (Dockerfile делает это сам). SQLite-режим работает без него.
 
-Включён на всех таблицах. Браузеру разрешено читать только свой профиль и
-активные товары; писать — ничего. Ключи, заказы и телеметрию читает и пишет
-только service role через API. Это защищает даже при XSS на статическом сайте:
-токен из localStorage не даст доступ к чужим лицензиям.
+Пароль и `SUPABASE_DB_URL` — серверные секреты. Не добавляйте их в `site/`,
+Android или Git. Anon/service-role ключи этому API не нужны.
 
-## 2. Vercel (только фронтенд)
+## 2. Схема
 
-Прод: <https://underworld-nu.vercel.app>. Проект Vercel: `underworld`.
+- `api_schema.sql` — таблицы API в отдельной схеме: `accounts`, `sessions`,
+  `telemetry_events`, `products`, `license_keys`, `license_activations`,
+  `license_events`, `admin_audit`, `orders`, `email_codes`,
+  `device_authorizations`.
+- Файл идемпотентен. Применить вручную:
 
-1. Проект создан и задеплоен из папки `site/`. При обновлении:
-   `npx vercel deploy --prod --yes --project underworld` из `site/`.
-2. Настройки: Root Directory — `site`; Framework Preset — Other; Build Command — пусто; Output Directory — `.`.
-3. Когда API будет развёрнут, укажите его публичный HTTPS-адрес в `site/config.js`:
-
-```js
-apiUrl: "https://api.example.com"
+```bash
+cd server
+SUPABASE_DB_URL=... SUPABASE_DB_SCHEMA=underworld npm run migrate:supabase
 ```
 
-4. На API задайте:
+или один раз запустить API с `SUPABASE_AUTO_MIGRATE=1`.
+- Схема не публикуется через PostgREST. Права `anon`/`authenticated` на неё
+  отозваны; API подключается pooler-пользователем с правами владельца.
+- `schema.sql` — отдельный задел под будущий Supabase Auth (profiles, RLS,
+  триггер `on_auth_user_created`). Он не описывает текущие таблицы API и не
+  должен применяться вместо `api_schema.sql`.
 
+## 3. Тесты
+
+Полный набор тестов можно направить в одноразовую схему Supabase. Имя схемы
+обязано начинаться с `underworld_test_`; тест сам создаёт таблицы и наполняет
+их.
+
+```bash
+cd server
+TEST_SUPABASE_DB_URL="postgresql://..." \
+TEST_SUPABASE_DB_SCHEMA=underworld_test_api \
+npm test
 ```
-SITE_ORIGIN=https://underworld-nu.vercel.app
-PUBLIC_SITE_URL=https://underworld-nu.vercel.app
+
+После прогона удалите тестовую схему:
+
+```sql
+drop schema if exists underworld_test_api cascade;
 ```
 
-5. Проверьте: `/account`, вход по коду, подтверждение устройства, trial,
-   переключатель диагностики, удаление аккаунта.
+Обычный `npm test` без этих переменных проверяет SQLite и не трогает
+Supabase.
 
-Vercel не запускает `server.mjs` с SQLite: serverless-функции не имеют
-постоянного диска. Поэтому сайт — на Vercel, API — на Node-хосте с диском
-(Render/Railway/Fly/VPS) либо после миграции — на Supabase + отдельные
-функции. Не размещайте service-role key в `site/`.
+## 4. Как устроен адаптер
 
-## 3. Порядок миграции API на Supabase
+- `server/src/storage.mjs` выбирает SQLite или Postgres по `SUPABASE_DB_URL`.
+- Интерфейс повторяет `prepare().get/all/run`, `exec`, `transaction`, `close`;
+  вызовы в `server.mjs` асинхронные.
+- Postgres: `pg.Pool`, `search_path=<schema>,public`, транзакции через
+  выделенный клиент и `AsyncLocalStorage`.
+- Плейсхолдеры `?` преобразуются в `$1…$n`; `bigint`/`numeric` возвращаются
+  числами, чтобы API сохранял прежние типы.
+- При старте есть несколько повторов на случай временной ошибки TLS у pooler.
+- SQLite остаётся бэкендом по умолчанию. Автоматического переноса данных из
+  существующего `underworld.db` нет: это отдельная задача (пароли, ключи,
+  заказы). Сессии при переключении нужно перевыпустить.
 
-1. Добавить адаптер `server/src/storage/supabase.mjs` с теми же именами
-   запросов, что у `q` в `server.mjs`.
-2. Прогнать `server/test/server.test.mjs` на тестовом Supabase-проекте
-   (RLS не должен ломать service-role запросы).
-3. Перенести данные: сгенерировать `profiles` из `auth.users`, ключи — только
-   hash, пароли — принудительный сброс (scrypt → Supabase Auth).
-4. Включить Supabase Auth для Android: PKCE + custom scheme, затем убрать
-   собственные `email_codes`/device-authorization (или оставить как fallback).
-5. Только после этого выключить SQLite. Обратной совместимости токенов нет:
-   все сессии придётся перевыпустить.
+## 5. Деплой
 
-## 4. Ограничения текущего прототипа
+- Vercel обслуживает только статический `site/`. API с постоянным Postgres
+  поднимается отдельно: VPS/Docker (см. `deploy/`) или другой Node-хост.
+- Dockerfile устанавливает `pg` и копирует `supabase/api_schema.sql`.
+- На API задайте `SITE_ORIGIN=https://underworld-nu.vercel.app`,
+  `PUBLIC_SITE_URL`, `ADMIN_TOKEN`, `LICENSE_KEY_PEPPER`, `EMAIL_CODE_PEPPER`,
+  Resend-переменные; `AUTH_DEV_CODES=0`.
+- В `site/config.js` укажите публичный HTTPS-адрес API в `apiUrl` и
+  пересоберите/передеплойте сайт.
+- Serverless-функции с пулом соединений требуют осторожности: при большом
+  трафике используйте pooler Supabase и ограничьте `DB_POOL_SIZE`.
 
-- Платёжной интеграции нет: заказ создаётся, оплата подтверждается вручную,
-  ключ выдаётся из админки. Не показывайте пользователю «оплачено» до
-  фактического подтверждения.
-- HTTPS обязателен: release-сборка Android блокирует cleartext.
-- Supabase-схема не содержит паролей. Это сделано намеренно; не добавляйте
-  колонку password_hash в `profiles`.
+## 6. Ограничения
+
+- RLS для `underworld` не включён: доступ к схеме имеет только API. Не
+  открывайте её в PostgREST и не выдавайте anon-ключ клиентам.
+- Нет нагрузочного теста и проверкидлительной работы pooler под конкурентной
+  нагрузкой. Перед продакшеном нужен мониторинг ошибок соединений и бэкапы
+  Supabase/PITR.
+- Платёжная интеграция по-прежнему ручная: заказ → Telegram → подтверждение
+  в админке → выдача ключа. Supabase это не меняет.
