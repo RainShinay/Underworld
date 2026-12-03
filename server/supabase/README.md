@@ -1,26 +1,32 @@
 # Supabase + Vercel — временная схема
 
-Статус: **схема готова, API пока работает на SQLite.** Это осознанно: сервер
-содержит scrypt-пароли, HMAC-ключи, Ed25519-подписи и device authorization,
-которые нельзя безопасно заменить одним переключением DB_URL. Сначала
-переносится схема и адаптер, затем трафик. Сайт на Vercel можно поднять уже
-сейчас — он статический и обращается к API по HTTPS.
+Статус: **проект Supabase создан, схема применена; API пока работает на SQLite.**
+
+- Проект: `underworld`, ref `tjzdisavbtthitimzlso`, регион `eu-central-1`.
+- URL: <https://tjzdisavbtthitimzlso.supabase.co>
+- Проверено: 11 таблиц, 20 SKU, RLS включён на всех таблицах, триггер
+  `on_auth_user_created` создан.
+
+Это осознанно: сервер содержит scrypt-пароли, HMAC-ключи, Ed25519-подписи и
+device authorization, которые нельзя безопасно заменить одним переключением
+DB_URL. Сначала переносится схема и адаптер, затем трафик. Сайт уже задеплоен
+на Vercel и обращается к API по HTTPS.
 
 ## 1. Supabase
 
-1. Создайте проект в Supabase (регион — ближайший к РФ из доступных, обычно
-   Frankfurt / eu-central).
-2. SQL Editor → выполните `server/supabase/schema.sql`.
-3. Authentication → Providers → Email: включите e-mail. Для входа по коду
-   приложение использует собственные шестизначные коды через Resend, а не
-   Supabase magic link; пароли остаются в API до миграции.
+1. Проект создан в Supabase, регион Frankfurt (`eu-central-1`).
+2. `server/supabase/schema.sql` применён. Файл идемпотентен: после изменений
+   его можно выполнить повторно в SQL Editor.
+3. Authentication → Providers → Email пока не обязателен: приложение
+   использует собственные шестизначные коды через Resend, а не Supabase magic
+   link. Пароли остаются в API до миграции.
 4. Возьмите Project URL, anon public key, service_role key. Последний
    **нельзя** отдавать в браузер или Android.
 5. В API добавьте переменные (адаптер должен читать их, текущий SQLite-сервер
    их игнорирует):
 
 ```
-SUPABASE_URL=https://<project>.supabase.co
+SUPABASE_URL=https://tjzdisavbtthitimzlso.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=<service-role>
 SUPABASE_ANON_KEY=<anon>
 ```
@@ -51,9 +57,12 @@ SUPABASE_ANON_KEY=<anon>
 
 ## 2. Vercel (только фронтенд)
 
-1. Импортируйте репозиторий. **Root Directory** — `site`.
-2. Framework Preset — Other, Build Command — пусто, Output Directory — `.`.
-3. В `site/config.js` укажите публичный HTTPS-адрес API:
+Прод: <https://underworld-nu.vercel.app>. Проект Vercel: `underworld`.
+
+1. Проект создан и задеплоен из папки `site/`. При обновлении:
+   `npx vercel deploy --prod --yes --project underworld` из `site/`.
+2. Настройки: Root Directory — `site`; Framework Preset — Other; Build Command — пусто; Output Directory — `.`.
+3. Когда API будет развёрнут, укажите его публичный HTTPS-адрес в `site/config.js`:
 
 ```js
 apiUrl: "https://api.example.com"
@@ -62,8 +71,8 @@ apiUrl: "https://api.example.com"
 4. На API задайте:
 
 ```
-SITE_ORIGIN=https://your-project.vercel.app
-PUBLIC_SITE_URL=https://your-project.vercel.app
+SITE_ORIGIN=https://underworld-nu.vercel.app
+PUBLIC_SITE_URL=https://underworld-nu.vercel.app
 ```
 
 5. Проверьте: `/account`, вход по коду, подтверждение устройства, trial,

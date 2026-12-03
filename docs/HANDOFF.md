@@ -4,6 +4,19 @@
 этот файл, затем ROADMAP.md. Контекст чата может быть потерян — здесь зафиксированы
 решения, файлы и проверки.
 
+## 2026-12-03 — публичный сайт и Supabase
+
+- **Vercel.** Сайт задеплоен: <https://underworld-nu.vercel.app>, проект
+  `underworld`. Статическая папка `site/`; окно оплаты и Telegram-ссылка
+  проверены на проде.
+- **Supabase.** Проект `underworld` (`tjzdisavbtthitimzlso`, `eu-central-1`)
+  создан, `schema.sql` применён: 11 таблиц, 20 SKU, RLS на всех таблицах,
+  триггер `on_auth_user_created`. API по-прежнему SQLite — нужен адаптер и
+  тесты, затем перенос данных.
+- **Оплата.** Только Telegram @EbbAniYLeim; карта, СБП и крипта отключены
+  и подписаны «недоступно».
+- **GitHub-профиль.** Контакт Telegram удалён из README, коммит `51dbdf6`.
+
 ## 2026-12-03 — согласие, вход через браузер, кабинет и игры
 
 - **Android 0.1.0-debug.** Собран заново после интеграции: `:app:assembleDebug`
@@ -46,10 +59,10 @@
   Браузерный сценарий и API-проверки на порту 8788: регистрация, trial (PRO на 7 дней),
   код из письма (dev delivery), device start/approve/poll, повторный poll 409,
   переключатель приватности, удаление тестового аккаунта. `node --check site/account.js` — OK.
-- **Supabase.** `server/supabase/schema.sql` — схема на 11 таблиц, RLS,
-  триггер `auth.users → profiles`, 20 SKU. `server/supabase/README.md` —
-  миграция и Vercel. **Схема не подключена**: текущий API по-прежнему SQLite;
-  нельзя включать Supabase одним `DB_URL` без адаптера и переноса паролей.
+- **Supabase.** Проект создан, схема из 11 таблиц применена: RLS, триггер
+  `auth.users → profiles`, 20 SKU. **К API не подключён**: текущий сервер
+  по-прежнему SQLite; нельзя включать Supabase одним `DB_URL` без адаптера
+  и переноса паролей. Инструкция — `server/supabase/README.md`.
 - **Конфигурация.** `site/config.js` возвращён на `apiUrl: ""` — перед
   деплоем укажите публичный HTTPS API. В `server/.env.example` и
   `deploy/.env.example` добавлены `PUBLIC_SITE_URL`, `EMAIL_FROM`,
@@ -66,9 +79,9 @@
    в `site/config.js` прописать `apiUrl`, собрать APK с `SITE_URL`.
 2. Resend: подтвердить домен, задать `EMAIL_FROM`, `RESEND_API_KEY`,
    `EMAIL_CODE_PEPPER`, выключить `AUTH_DEV_CODES`.
-3. Vercel: Root Directory `site`, без build; API — отдельный origin.
-4. Supabase: выполнить `schema.sql`, затем адаптер API и тесты; не хранить
-   service-role key в браузере.
+3. Vercel: готово — <https://underworld-nu.vercel.app>; API — отдельный origin.
+4. Supabase: схема применена; осталось написать адаптер API и прогнать тесты.
+   Не хранить service-role key в браузере.
 5. Подключить реальную оплату/идемпотентную выдачу ключей; сейчас оплата
    ручная и это честно написано на сайте.
 6. Проверить APK на телефоне: consent, browser sign-in, trial, игры, WARP.
