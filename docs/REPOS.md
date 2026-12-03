@@ -25,6 +25,12 @@ D:\Underworld-TG     Telegram-бот
 
 `D:\Underworld\site` и `D:\Underworld-TG` не должны попадать в коммиты основного репозитория. Для сайта это закрыто `.gitignore`; бот лежит вне рабочего дерева.
 
+## Ветки
+
+Стабильная ветка — `master`, разработка — `dev`; подробный поток релиза
+описан в [BRANCHES.md](BRANCHES.md). Теги `v*` ставятся только на `master`,
+а release workflow отклоняет тег с коммита вне stable-ветки.
+
 ## Порядок публикации
 
 1. Создать пустые GitHub-репозитории `Underworld-site` и `Underworld-TG` (private или public — решает владелец).
