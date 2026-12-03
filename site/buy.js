@@ -129,6 +129,8 @@ function showDirect(product, orderId, note, urlOverride) {
  nameNode.textContent = product.name;
  priceNode.textContent = rub(product.price);
  link.href = url;
+ const hint = $("#payTelegramHint");
+ if (hint && seller) hint.textContent = "Перевод и выдача ключа вручную · @" + seller;
  $("#payFine").textContent = note || "Откройте Telegram и отправьте подготовленное сообщение. Ключ выдаётся после подтверждения оплаты.";
  if (copy) copy.textContent = "Скопировать детали заказа";
  if (typeof payDialog.showModal === "function") {
