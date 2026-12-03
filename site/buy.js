@@ -38,12 +38,12 @@
   function orderMessage(orderId, product) {
     const lines = [
       "Здравствуйте! Хочу купить Underworld Pro.",
-      orderId ? "Заказ: " + orderId : "Заказ: новый (сайт без сервера)",
+      orderId ? "Заказ: " + orderId : "Заказ: новый",
       "Тариф: " + product.name,
       "Устройств: " + state.devices,
       "Цена: " + rub(product.price),
       "",
-      "Оплата и выдача ключа — в этом чате. Сайт деньги не списывает."
+      "Оплата и выдача ключа — в этом чате."
     ];
     const contact = $("#buyTelegram").value.trim();
     const mail = $("#buyEmail").value.trim();
