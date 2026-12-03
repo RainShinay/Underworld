@@ -4,6 +4,75 @@
 этот файл, затем ROADMAP.md. Контекст чата может быть потерян — здесь зафиксированы
 решения, файлы и проверки.
 
+## 2026-12-03 — согласие, вход через браузер, кабинет и игры
+
+- **Android 0.1.0-debug.** Собран заново после интеграции: `:app:assembleDebug`
+  — BUILD SUCCESSFUL. APK 35 191 210 Б, SHA-256
+  `625d1eef480905572a2d2ff40991d1f98c795134a2c65d759f1a5e2d7739a5e5`.
+  В этой сборке `API_URL` и `SITE_URL` пустые: приложение честно показывает
+  «Сервер не настроен». Телефон/эмулятор к adb не подключён, установка и
+  визуальная проверка на устройстве не выполнялись. Для теста на телефоне
+  в той же Wi-Fi-сети:
+  `gradlew.bat :app:assembleDebug -Punderworld.apiUrl=http://192.168.0.103:8788 -Punderworld.siteUrl=http://192.168.0.103:8788`.
+  Debug-манифест разрешает cleartext; release — только HTTPS.
+- **Первый запуск.** `ConsentScreen` с равноправным выбором «Разрешить
+  анонимную диагностику» / «Только необходимое». События не отправляются до
+  выбора; выбор хранится в `EncryptedSharedPreferences` (policy `2026-12`),
+  меняется в «Аккаунте». Ссылка ведёт на `SITE_URL/privacy`, а не на
+  захардкоженный домен.
+- **Вход через браузер.** В `AuthScreen` — device authorization: приложение
+  создаёт код вида `LCDW-2E4P`, открывает `/account?device=…`, опрашивает API
+  и получает сессию после подтверждения. Пароль на телефоне не вводится.
+  Реализованы отмена, повторная проверка, expiry/denied/consumed.
+- **Подписка в приложении.** `AccountScreen`: тариф, срок, места, список
+  возможностей, 7-дневный trial, переход в веб-кабинет, приватность,
+  лицензии/устройства, выход. `accountUrl` теперь строится из
+  `BuildConfig.SITE_URL` (fallback — `API_URL`), а не из домена API.
+- **Игры.** `GamesScreen`: каталог с сервера, честный TCP RTT до публичного
+  адреса игры, джиттер, дата замера, пометка «маршруты в разработке».
+  Каталог и ping не обещают ускорение; платные route-профили ещё не включены.
+- **Веб-кабинет.** `site/account.html|css|js`: вход по коду из письма или
+  паролю, регистрация, trial, подтверждение Android-устройства, приватность,
+  лицензии/устройства, сессии, заказы, удаление аккаунта с подтверждением
+  пароля. Токен — в `localStorage` (`underworld.account.token`), cookie нет.
+  Выход очищает состояние и токен; удаление аккаунта проверено запросом:
+  200 → повторный вход 401.
+- **API.** Добавлены `email_codes` и `device_authorizations`, эндпоинты
+  `/api/auth/email/{start,verify}`, `/api/auth/device/{start,poll,approve,deny}`,
+  `/api/account/{overview,privacy,trial}`, `DELETE /api/auth/account`,
+  `/api/games/{catalog,ping}`. Одноразовые коды: 10 минут, хеш, лимит попыток;
+  device poll одноразовый (повтор — 409 `DEVICE_CONSUMED`).
+- **Проверено локально.** Полный `server/test/server.test.mjs` — PASS.
+  Браузерный сценарий и API-проверки на порту 8788: регистрация, trial (PRO на 7 дней),
+  код из письма (dev delivery), device start/approve/poll, повторный poll 409,
+  переключатель приватности, удаление тестового аккаунта. `node --check site/account.js` — OK.
+- **Supabase.** `server/supabase/schema.sql` — схема на 11 таблиц, RLS,
+  триггер `auth.users → profiles`, 20 SKU. `server/supabase/README.md` —
+  миграция и Vercel. **Схема не подключена**: текущий API по-прежнему SQLite;
+  нельзя включать Supabase одним `DB_URL` без адаптера и переноса паролей.
+- **Конфигурация.** `site/config.js` возвращён на `apiUrl: ""` — перед
+  деплоем укажите публичный HTTPS API. В `server/.env.example` и
+  `deploy/.env.example` добавлены `PUBLIC_SITE_URL`, `EMAIL_FROM`,
+  `RESEND_API_KEY`, `EMAIL_CODE_PEPPER`, `AUTH_DEV_CODES` (в продакшене 0).
+  `EMAIL_CODE_PEPPER` обязателен и не должен совпадать с `LICENSE_KEY_PEPPER`.
+- **Приватность/условия.** `site/privacy.html` — версия 2.0: Android, вход по
+  коду, device authorization, trial, удаление, localStorage-токен, Resend,
+  Vercel/Supabase. `site/terms.html` — версия 1.4: Android, trial, аккаунт.
+  Это по-прежнему юридическая заготовка, не проверенная юристом.
+
+### Что осталось до реального запуска
+
+1. Купить VPS/API-хост, задать HTTPS, `SITE_ORIGIN`, `PUBLIC_SITE_URL`;
+   в `site/config.js` прописать `apiUrl`, собрать APK с `SITE_URL`.
+2. Resend: подтвердить домен, задать `EMAIL_FROM`, `RESEND_API_KEY`,
+   `EMAIL_CODE_PEPPER`, выключить `AUTH_DEV_CODES`.
+3. Vercel: Root Directory `site`, без build; API — отдельный origin.
+4. Supabase: выполнить `schema.sql`, затем адаптер API и тесты; не хранить
+   service-role key в браузере.
+5. Подключить реальную оплату/идемпотентную выдачу ключей; сейчас оплата
+   ручная и это честно написано на сайте.
+6. Проверить APK на телефоне: consent, browser sign-in, trial, игры, WARP.
+
 ## Android 0.1 — клиент с WARP (2026-12-03)
 
 - **Что это.** Нативный Kotlin/Compose-клиент в `android/`: вход и регистрация,

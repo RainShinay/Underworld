@@ -27,4 +27,7 @@
     <string name="device_unblocked_done">Устройство разблокировано</string>
     <string name="health_ok">Сервер отвечает: %1$s</string>
     <string name="health_fail">Сервер недоступен: %1$s</string>
+ <string name="trial_started">Pro активирован на 7 дней</string>
+ <string name="device_pending">Пока не подтверждено. Откройте браузер и завершите вход.</string>
+ <string name="device_code_expired">Код истёк. Начните вход через браузер заново.</string>
 </resources>

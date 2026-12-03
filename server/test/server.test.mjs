@@ -26,7 +26,8 @@ const env = {
   LICENSE_KEY_PEPPER: keyPepper,
   TELEGRAM_SUPPORT: 'underworld_test',
   PUBLIC_SITE_URL: 'https://underworld.test',
-  TELEMETRY_RETENTION_DAYS: '90'
+  TELEMETRY_RETENTION_DAYS: '90',
+ AUTH_DEV_CODES: '1'
 }
 const child = spawn(process.execPath, [serverPath], { env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
 let logs = ''
@@ -395,7 +396,104 @@ try {
     legacyPayload.plan === 'pro' && legacyPayload.email === email && Math.abs(legacyPayload.expiresAt - Date.now() - 30 * 864e5) < 20000
   )
 
-  const logout = await req('/api/auth/logout', { method: 'POST', headers: auth })
+  // ---- Личный кабинет, коды входа и игры ------------------------------------
+const subEmail = 'sub+' + Date.now() + '@example.com'
+const subReg = await req('/api/auth/register', {
+ method: 'POST', body: { email: subEmail, password, name: 'Sub Tester', acceptTerms: true }
+})
+const subAuth = { authorization: 'Bearer ' + subReg.json.token }
+const freeOverview = await req('/api/account/overview', { headers: subAuth })
+check(
+ 'account overview free',
+ freeOverview.status === 200 && freeOverview.json.account.plan === 'free' &&
+ freeOverview.json.account.features.includes('core') && freeOverview.json.account.trialAvailable === true,
+ freeOverview
+)
+
+const privacy = await req('/api/account/privacy', {
+ method: 'PATCH', headers: subAuth, body: { telemetry: false }
+})
+check('privacy opt-out saved', privacy.status === 200 && privacy.json.account.telemetryOptIn === false, privacy)
+
+const emailStart = await req('/api/auth/email/start', {
+ method: 'POST', body: { email: subEmail }
+})
+check(
+ 'email code dev delivery',
+ emailStart.status === 200 && emailStart.json.delivery === 'dev' && /^\d{6}$/.test(emailStart.json.devCode || ''),
+ emailStart
+)
+const emailVerify = await req('/api/auth/email/verify', {
+ method: 'POST', body: { email: subEmail, code: emailStart.json.devCode }
+})
+check(
+ 'email code login',
+ emailVerify.status === 200 && emailVerify.json.account.email === subEmail && Boolean(emailVerify.json.token),
+ emailVerify
+)
+
+const deviceStart = await req('/api/auth/device/start', {
+ method: 'POST', body: { deviceLabel: 'Test phone', deviceId: 'test-device' }
+})
+check(
+ 'device code issued',
+ deviceStart.status === 200 && /^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(deviceStart.json.userCode || '') &&
+ deviceStart.json.verificationUriComplete.includes('/account?device='),
+ deviceStart
+)
+const deviceApprove = await req('/api/auth/device/approve', {
+ method: 'POST', headers: subAuth, body: { userCode: deviceStart.json.userCode }
+})
+check('device approved in browser', deviceApprove.status === 200 && deviceApprove.json.ok === true, deviceApprove)
+const devicePoll = await req('/api/auth/device/poll', {
+ method: 'POST', body: { deviceCode: deviceStart.json.deviceCode }
+})
+check(
+ 'device poll returns session',
+ devicePoll.status === 200 && devicePoll.json.status === 'approved' && Boolean(devicePoll.json.token) &&
+ devicePoll.json.account.email === subEmail,
+ devicePoll
+)
+const deviceReplay = await req('/api/auth/device/poll', {
+ method: 'POST', body: { deviceCode: deviceStart.json.deviceCode }
+})
+check('device code is single-use', deviceReplay.status === 409, deviceReplay)
+
+const games = await req('/api/games/catalog')
+check(
+ 'games catalog',
+ games.status === 200 && games.json.games.length >= 8 && games.json.routes.length === 3 &&
+ games.json.note.includes('не пинг игрового матча'),
+ games.status
+)
+const ping = await req('/api/games/ping', {
+ method: 'POST', headers: subAuth, body: { gameId: 'cs2' }
+})
+check(
+ 'game route probe',
+ ping.status === 200 && ping.json.gameId === 'cs2' && ping.json.target === 'steamcommunity.com:443',
+ ping
+)
+
+const trial = await req('/api/account/trial', { method: 'POST', headers: subAuth })
+check(
+ 'trial activates pro',
+ trial.status === 200 && trial.json.account.plan === 'pro' &&
+ trial.json.account.subscription.source === 'trial' && trial.json.account.features.includes('games-route'),
+ trial
+)
+const trialAgain = await req('/api/account/trial', { method: 'POST', headers: subAuth })
+check('trial cannot be repeated', trialAgain.status === 409, trialAgain)
+
+const portal = await fetch(base + '/account')
+const portalHtml = await portal.text()
+check(
+ 'account portal is served',
+ portal.status === 200 && portalHtml.includes('UNDERWORLD') && portalHtml.includes('account.js'),
+ portal.status
+)
+
+const logout = await req('/api/auth/logout', { method: 'POST', headers: auth })
   check('logout', logout.status === 200, logout)
   const afterLogout = await req('/api/auth/me', { headers: auth })
   check('session invalidated', afterLogout.status === 401, afterLogout)

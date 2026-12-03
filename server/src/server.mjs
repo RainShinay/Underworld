@@ -1,5 +1,6 @@
 import http from 'node:http'
 import crypto from 'node:crypto'
+import net from 'node:net'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -8,6 +9,7 @@ import { promisify } from 'node:util'
 
 const scryptAsync = promisify(crypto.scrypt)
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const SITE_ROOT = resolve(ROOT, '..', 'site')
 const VERSION = '1.0.0'
 const TERMS_VERSION = '1.0'
 const CONSENT_VERSION = '2026-11-29'
@@ -40,6 +42,10 @@ const config = {
     return /^[A-Za-z0-9_]{5,32}$/.test(handle) ? handle : ''
   })(),
   publicSiteUrl: String(process.env.PUBLIC_SITE_URL || '').trim().replace(/\/$/, ''),
+ emailFrom: String(process.env.EMAIL_FROM || 'Underworld <no-reply@underworld.app>').trim(),
+ resendKey: String(process.env.RESEND_API_KEY || '').trim(),
+ emailCodePepper: String(process.env.EMAIL_CODE_PEPPER || '').trim(),
+ authDevCodes: process.env.AUTH_DEV_CODES === '1',
   privateKeyPath: process.env.LICENSE_PRIVATE_KEY_PATH || '',
   keyPepper: process.env.LICENSE_KEY_PEPPER || '',
   retentionDays: envInt('TELEMETRY_RETENTION_DAYS', 90),
@@ -105,6 +111,19 @@ db.exec(
   'CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);' +
   'CREATE INDEX IF NOT EXISTS idx_orders_telegram ON orders(telegram);'
 )
+db.exec(
+ 'CREATE TABLE IF NOT EXISTS email_codes (' +
+ 'id TEXT PRIMARY KEY, email TEXT NOT NULL, code_hash TEXT NOT NULL, ' +
+ 'attempts INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, ' +
+ 'consumed_at TEXT);' +
+ 'CREATE INDEX IF NOT EXISTS idx_email_codes_email ON email_codes(email, created_at);' +
+ 'CREATE TABLE IF NOT EXISTS device_authorizations (' +
+ 'id TEXT PRIMARY KEY, device_code_hash TEXT NOT NULL UNIQUE, user_code TEXT NOT NULL UNIQUE, ' +
+ 'device_id TEXT, device_label TEXT, status TEXT NOT NULL DEFAULT \'pending\', ' +
+ 'account_id TEXT REFERENCES accounts(id) ON DELETE CASCADE, created_at TEXT NOT NULL, ' +
+ 'expires_at TEXT NOT NULL, approved_at TEXT, consumed_at TEXT);' +
+ 'CREATE INDEX IF NOT EXISTS idx_device_auth_expiry ON device_authorizations(expires_at);'
+)
 
 function ensureColumn(table, column, definition) {
   const columns = db.prepare('PRAGMA table_info(' + table + ')').all()
@@ -115,8 +134,23 @@ function ensureColumn(table, column, definition) {
 ensureColumn('license_keys', 'account_id', 'TEXT REFERENCES accounts(id) ON DELETE SET NULL')
 ensureColumn('license_activations', 'blocked_at', 'TEXT')
 ensureColumn('license_activations', 'blocked_reason', 'TEXT')
+ensureColumn('accounts', 'telemetry_opt_in', 'INTEGER NOT NULL DEFAULT 0')
+ensureColumn('accounts', 'telemetry_updated_at', 'TEXT')
+ensureColumn('accounts', 'trial_started_at', 'TEXT')
+ensureColumn('sessions', 'client_label', 'TEXT')
 db.exec('CREATE INDEX IF NOT EXISTS idx_keys_account ON license_keys(account_id)')
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_keys_order_unique ON license_keys(order_id) WHERE order_id IS NOT NULL')
+
+// Возможности тарифа. Коды стабильны: их читают Android, сайт и будущий
+// Windows-клиент. Лейблы живут на клиентах, чтобы API оставался языконезависимым.
+const FREE_FEATURES = [
+ 'core', 'warp', 'zapret', 'telegram-ws', 'diagnostics-basic', 'games-catalog'
+]
+const PRO_FEATURES = [
+ ...FREE_FEATURES, 'warp-auto', 'diagnostics-export', 'profiles-sync',
+ 'diagnostics-history', 'games-route', 'games-ping', 'multi-device',
+ 'priority-support', 'early-access'
+]
 
 // Публичный каталог — матрица «срок × устройства». Это не 15 отдельных
 // лендингов, а один набор SKU, который админка показывает как сетку.
@@ -143,12 +177,33 @@ for (const [devices, days, price] of PRODUCT_SEED) {
     days,
     devices,
     price,
-    JSON.stringify(['warp-auto', 'diagnostics-export', 'early']),
+    JSON.stringify(PRO_FEATURES),
     nowIso()
   )
 }
 // 60-дневная линейка больше не продаётся, но старые ключи на неё ссылаются.
 db.prepare("UPDATE products SET active = 0 WHERE term_days NOT IN (30, 90, 365, 3650)").run()
+
+// Каталог для вкладки «Игры». Ping — это TCP RTT до публичного сервиса игры,
+// а не до игрового матча. Так мы не притворяемся ExitLag: туннелирование
+// маршрутов появится отдельно и будет честно помечено в интерфейсе.
+const GAME_CATALOG = [
+ { id: 'cs2', name: 'Counter-Strike 2', genre: 'Тактический шутер', probe: { host: 'steamcommunity.com', port: 443 }, accent: '#f3a43b' },
+ { id: 'dota2', name: 'Dota 2', genre: 'MOBA', probe: { host: 'steamcommunity.com', port: 443 }, accent: '#d94a3a' },
+ { id: 'valorant', name: 'VALORANT', genre: 'Тактический шутер', probe: { host: 'valorant.com', port: 443 }, accent: '#ff4655' },
+ { id: 'fortnite', name: 'Fortnite', genre: 'Battle Royale', probe: { host: 'epicgames.com', port: 443 }, accent: '#8b5cf6' },
+ { id: 'apex', name: 'Apex Legends', genre: 'Battle Royale', probe: { host: 'ea.com', port: 443 }, accent: '#e14b4b' },
+ { id: 'minecraft', name: 'Minecraft', genre: 'Песочница', probe: { host: 'mc.hypixel.net', port: 25565 }, accent: '#63b55b' },
+ { id: 'roblox', name: 'Roblox', genre: 'Платформа', probe: { host: 'www.roblox.com', port: 443 }, accent: '#e84a4a' },
+ { id: 'gta', name: 'GTA Online', genre: 'Экшен', probe: { host: 'socialclub.rockstargames.com', port: 443 }, accent: '#f0b429' },
+ { id: 'tarkov', name: 'Escape from Tarkov', genre: 'Хардкорный шутер', probe: { host: 'www.escapefromtarkov.com', port: 443 }, accent: '#9ca3af' },
+ { id: 'warface', name: 'Warface', genre: 'Шутер', probe: { host: 'wf.mail.ru', port: 443 }, accent: '#ef4444' }
+]
+const GAME_ROUTES = [
+ { id: 'eu', label: 'Европа', status: 'planned', note: 'Франкфурт · Амстердам' },
+ { id: 'ru', label: 'Россия', status: 'planned', note: 'Москва · Санкт-Петербург' },
+ { id: 'us', label: 'США', status: 'planned', note: 'Нью-Йорк' }
+]
 
 const q = {
   accountByEmail: db.prepare('SELECT * FROM accounts WHERE email = ?'),
@@ -161,18 +216,49 @@ const q = {
   updatePassword: db.prepare('UPDATE accounts SET password_hash = ?, password_salt = ? WHERE id = ?'),
   deleteAccount: db.prepare('DELETE FROM accounts WHERE id = ?'),
   insertSession: db.prepare(
-    'INSERT INTO sessions (token_hash, account_id, created_at, expires_at, last_seen_at) VALUES (?, ?, ?, ?, ?)'
+    'INSERT INTO sessions (token_hash, account_id, created_at, expires_at, last_seen_at, client_label) VALUES (?, ?, ?, ?, ?, ?)'
   ),
   sessionByHash: db.prepare('SELECT * FROM sessions WHERE token_hash = ?'),
   touchSession: db.prepare('UPDATE sessions SET last_seen_at = ? WHERE token_hash = ?'),
   deleteSession: db.prepare('DELETE FROM sessions WHERE token_hash = ?'),
   deleteOtherSessions: db.prepare('DELETE FROM sessions WHERE account_id = ? AND token_hash != ?'),
   sessionsByAccount: db.prepare(
-    'SELECT token_hash, created_at, expires_at, last_seen_at FROM sessions ' +
+    'SELECT token_hash, created_at, expires_at, last_seen_at, client_label FROM sessions ' +
     'WHERE account_id = ? AND expires_at > ? ORDER BY last_seen_at DESC'
   ),
   deleteSessionForAccount: db.prepare('DELETE FROM sessions WHERE token_hash = ? AND account_id = ?'),
   deleteExpiredSessions: db.prepare('DELETE FROM sessions WHERE expires_at <= ?'),
+ activeLicensesByAccount: db.prepare(
+ "SELECT * FROM license_keys WHERE account_id = ? AND status = 'active' AND revoked_at IS NULL AND expires_at > ? ORDER BY expires_at DESC"
+ ),
+ ordersByEmail: db.prepare('SELECT * FROM orders WHERE email = ? ORDER BY created_at DESC LIMIT 20'),
+ updatePrivacy: db.prepare('UPDATE accounts SET telemetry_opt_in = ?, telemetry_updated_at = ? WHERE id = ?'),
+ startTrial: db.prepare("UPDATE accounts SET plan = 'pro', plan_expires_at = ?, trial_started_at = ? WHERE id = ?"),
+ insertEmailCode: db.prepare(
+ 'INSERT INTO email_codes (id, email, code_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?)'
+ ),
+ latestEmailCode: db.prepare(
+ 'SELECT * FROM email_codes WHERE email = ? AND consumed_at IS NULL ORDER BY created_at DESC LIMIT 1'
+ ),
+ countEmailCodesSince: db.prepare('SELECT COUNT(*) AS c FROM email_codes WHERE email = ? AND created_at >= ?'),
+ incrementEmailCodeAttempts: db.prepare('UPDATE email_codes SET attempts = attempts + 1 WHERE id = ?'),
+ consumeEmailCode: db.prepare('UPDATE email_codes SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL'),
+ deleteExpiredEmailCodes: db.prepare('DELETE FROM email_codes WHERE expires_at <= ? OR consumed_at IS NOT NULL'),
+ insertDeviceAuth: db.prepare(
+ 'INSERT INTO device_authorizations (id, device_code_hash, user_code, device_id, device_label, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+ ),
+ deviceAuthByHash: db.prepare('SELECT * FROM device_authorizations WHERE device_code_hash = ?'),
+ deviceAuthByUserCode: db.prepare('SELECT * FROM device_authorizations WHERE user_code = ? ORDER BY created_at DESC LIMIT 1'),
+ approveDeviceAuth: db.prepare(
+ "UPDATE device_authorizations SET status = 'approved', account_id = ?, approved_at = ? WHERE id = ? AND status = 'pending'"
+ ),
+ consumeDeviceAuth: db.prepare(
+ "UPDATE device_authorizations SET status = 'consumed', consumed_at = ? WHERE id = ? AND status = 'approved'"
+ ),
+ denyDeviceAuth: db.prepare(
+ "UPDATE device_authorizations SET status = 'denied', consumed_at = ? WHERE id = ? AND status = 'pending'"
+ ),
+ deleteExpiredDeviceAuth: db.prepare('DELETE FROM device_authorizations WHERE expires_at <= ?'),
   insertEvent: db.prepare(
     'INSERT INTO telemetry_events (install_id, event, app_version, os, arch, locale, props, consent_version, created_at) ' +
     'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
@@ -566,6 +652,20 @@ function sendAdminFile(res, file, type) {
   res.end(body)
 }
 
+function sendSiteFile(res, file, type) {
+ const body = readFileSync(resolve(SITE_ROOT, file))
+ res.writeHead(200, {
+ 'content-type': type + '; charset=utf-8',
+ 'content-length': body.length,
+ 'cache-control': 'no-cache',
+ 'x-content-type-options': 'nosniff',
+ 'x-frame-options': 'DENY',
+ 'referrer-policy': 'no-referrer',
+ 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+ })
+ res.end(body)
+}
+
 function fail(res, error) {
   if (error instanceof HttpError) {
     return send(res, error.status, { error: { code: error.code, message: error.message } })
@@ -653,23 +753,141 @@ function nowIso() {
   return new Date().toISOString()
 }
 
+function subscriptionFor(row) {
+ const now = Date.now()
+ const licenses = q.activeLicensesByAccount.all(row.id, nowIso())
+ let paidUntil = 0
+ for (const license of licenses) paidUntil = Math.max(paidUntil, Date.parse(license.expires_at) || 0)
+ const trialUntil = row.plan === 'pro' ? Date.parse(row.plan_expires_at || '') || 0 : 0
+ const activeUntil = Math.max(paidUntil, trialUntil)
+ const active = activeUntil > now
+ const source = paidUntil > now ? 'license' : trialUntil > now ? 'trial' : 'free'
+ const features = active
+ ? [...new Set([...PRO_FEATURES, ...licenses.flatMap((license) => {
+ try { return JSON.parse(license.features || '[]') } catch { return [] }
+ })])]
+ : FREE_FEATURES
+ const seats = licenses.length
+ ? Math.max(...licenses.map((license) => Number(license.max_activations) || 1))
+ : 1
+ return {
+ plan: active ? 'pro' : 'free',
+ status: active ? 'active' : trialUntil > 0 || paidUntil > 0 ? 'expired' : 'free',
+ source,
+ expiresAt: active ? new Date(activeUntil).toISOString() : null,
+ seats,
+ features,
+ renewsAutomatically: false,
+ manageUrl: (config.publicSiteUrl || '') + '/account'
+ }
+}
+
 function publicAccount(row) {
+ const subscription = subscriptionFor(row)
   return {
     id: row.id,
     email: row.email,
     name: row.name,
-    plan: row.plan,
-    planExpiresAt: row.plan_expires_at,
+    plan: subscription.plan,
+    planExpiresAt: subscription.expiresAt,
+ subscription,
+ features: subscription.features,
+ telemetryOptIn: Boolean(row.telemetry_opt_in),
+ trialAvailable: !row.trial_started_at && subscription.status === 'free',
     createdAt: row.created_at
   }
 }
 
-async function createSession(accountId) {
+function sanitizeLabel(value, fallback = '') {
+ if (typeof value !== 'string') return fallback
+ return value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 60) || fallback
+}
+
+async function createSession(accountId, clientLabel = '') {
   const token = crypto.randomBytes(32).toString('base64url')
   const now = nowIso()
   const expires = new Date(Date.now() + SESSION_DAYS * 864e5).toISOString()
-  q.insertSession.run(sha256(token), accountId, now, expires, now)
+  q.insertSession.run(sha256(token), accountId, now, expires, now, sanitizeLabel(clientLabel))
   return { token, expiresAt: expires }
+}
+
+function normalizeLoginCode(value) {
+ if (typeof value !== 'string') throw new HttpError(400, 'INVALID_CODE', 'Code is required')
+ const code = value.replace(/\D/g, '')
+ if (code.length !== 6) throw new HttpError(400, 'INVALID_CODE', 'Code must contain 6 digits')
+ return code
+}
+
+function emailCodeHash(email, code) {
+ return sha256(email + ':' + code + ':' + (config.emailCodePepper || config.keyPepper || 'underworld-email'))
+}
+
+function normalizeUserCode(value) {
+ if (typeof value !== 'string') throw new HttpError(400, 'INVALID_USER_CODE', 'Device code is required')
+ const code = value.toUpperCase().replace(/[^A-Z0-9]/g, '')
+ if (code.length !== 8) throw new HttpError(400, 'INVALID_USER_CODE', 'Device code must contain 8 characters')
+ return code
+}
+
+function newUserCode() {
+ const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+ for (let attempt = 0; attempt < 20; attempt += 1) {
+ let code = ''
+ for (let i = 0; i < 8; i += 1) code += alphabet[crypto.randomInt(0, alphabet.length)]
+ if (!q.deviceAuthByUserCode.get(code)) return code
+ }
+ throw new HttpError(503, 'CODE_BUSY', 'Could not allocate a device code')
+}
+
+function userCodeLabel(code) {
+ return code.slice(0, 4) + '-' + code.slice(4)
+}
+
+async function sendLoginEmail(email, code) {
+ if (!config.resendKey) return false
+ const html = '<div style="background:#050607;color:#f4f7f0;padding:32px;font-family:Arial,sans-serif">' +
+ '<div style="max-width:520px;margin:auto;border:1px solid #27302a;border-radius:18px;padding:28px;background:#0b0f0c">' +
+ '<p style="margin:0 0 18px;font-size:12px;letter-spacing:.18em;color:#b7ff3c">UNDERWORLD</p>' +
+ '<h1 style="margin:0 0 12px;font-size:26px">Код входа</h1>' +
+ '<p style="color:#a8b2a9;line-height:1.6">Введите этот код в приложении или личном кабинете. Он действует 10 минут.</p>' +
+ '<p style="font:700 34px/1.2 monospace;letter-spacing:.18em;color:#f4f7f0;margin:24px 0">' + code + '</p>' +
+ '<p style="color:#6f7a72;font-size:12px">Если вы не запрашивали вход — просто удалите письмо.</p>' +
+ '</div></div>'
+ const response = await fetch('https://api.resend.com/emails', {
+ method: 'POST',
+ headers: { authorization: 'Bearer ' + config.resendKey, 'content-type': 'application/json' },
+ body: JSON.stringify({
+ from: config.emailFrom,
+ to: [email],
+ subject: 'Underworld · код входа ' + code,
+ text: 'Код входа Underworld: ' + code + '\nОн действует 10 минут. Если вы не запрашивали вход — удалите письмо.',
+ html
+ }),
+ signal: AbortSignal.timeout(9000)
+ })
+ if (!response.ok) {
+ const detail = await response.text().catch(() => '')
+ throw new HttpError(502, 'EMAIL_FAILED', 'Email delivery failed' + (detail ? ': ' + detail.slice(0, 120) : ''))
+ }
+ return true
+}
+
+function probeTcp(host, port, timeoutMs = 1100) {
+ return new Promise((resolve) => {
+ const started = performance.now()
+ const socket = net.connect({ host, port })
+ let settled = false
+ const finish = (value) => {
+ if (settled) return
+ settled = true
+ socket.destroy()
+ resolve(value)
+ }
+ socket.setTimeout(timeoutMs)
+ socket.once('connect', () => finish(Math.max(1, Math.round(performance.now() - started))))
+ socket.once('timeout', () => finish(null))
+ socket.once('error', () => finish(null))
+ })
 }
 
 async function requireAccount(req) {
@@ -782,7 +1000,53 @@ async function route(req, res) {
   const path = url.pathname.replace(/\/+$/, '') || '/'
   const method = req.method || 'GET'
 
-  if (path === '/api/health' && method === 'GET') {
+  // ---- Игровая диагностика ---------------------------------------------------
+if (path === '/api/games/catalog' && method === 'GET') {
+ return send(res, 200, {
+ games: GAME_CATALOG.map(({ probe, ...game }) => game),
+ routes: GAME_ROUTES,
+ note: 'RTT измеряется от API до публичного сервиса игры. Это диагностика маршрута, а не пинг игрового матча.'
+ })
+}
+
+if (path === '/api/games/ping' && method === 'POST') {
+ rateLimit(req, 'game-ping', 30, 60 * 60000)
+ await requireAccount(req)
+ const body = await readJson(req)
+ const game = GAME_CATALOG.find((item) => item.id === body.gameId)
+ if (!game) throw new HttpError(404, 'GAME_NOT_FOUND', 'Game was not found')
+ const samples = await Promise.all([
+ probeTcp(game.probe.host, game.probe.port),
+ probeTcp(game.probe.host, game.probe.port)
+ ])
+ const valid = samples.filter((value) => typeof value === 'number' && value > 0)
+ if (!valid.length) {
+ return send(res, 200, {
+ gameId: game.id,
+ reachable: false,
+ latencyMs: null,
+ jitterMs: null,
+ samples,
+ target: game.probe.host + ':' + game.probe.port,
+ measuredAt: nowIso()
+ })
+ }
+ const latency = Math.round(valid.reduce((sum, value) => sum + value, 0) / valid.length)
+ const jitter = valid.length > 1 ? Math.abs(valid[0] - valid[1]) : 0
+ return send(res, 200, {
+ gameId: game.id,
+ reachable: true,
+ latencyMs: latency,
+ jitterMs: jitter,
+ samples,
+ target: game.probe.host + ':' + game.probe.port,
+ measuredAt: nowIso()
+ })
+}
+
+// GAMES_EXTENSION
+
+if (path === '/api/health' && method === 'GET') {
     return send(res, 200, { ok: true, service: 'underworld-api', version: VERSION, uptime: Math.round(process.uptime()) })
   }
 
@@ -816,11 +1080,156 @@ async function route(req, res) {
       throw new HttpError(401, 'INVALID_CREDENTIALS', 'Email or password is incorrect')
     }
     q.deleteExpiredSessions.run(nowIso())
-    const session = await createSession(account.id)
+    const session = await createSession(account.id, sanitizeLabel(req.headers['user-agent'], 'Браузер'))
     return send(res, 200, { account: publicAccount(account), ...session })
   }
 
-  if (path === '/api/auth/me' && method === 'GET') {
+  // ---- Вход по коду из письма ------------------------------------------------
+if (path === '/api/auth/email/start' && method === 'POST') {
+ rateLimit(req, 'email-code-start', 6, 15 * 60000)
+ if (!config.resendKey && !config.authDevCodes) {
+ throw new HttpError(503, 'EMAIL_NOT_CONFIGURED', 'Email delivery is not configured')
+ }
+ if (!config.emailCodePepper && !config.authDevCodes) {
+ throw new HttpError(503, 'EMAIL_NOT_CONFIGURED', 'EMAIL_CODE_PEPPER is required')
+ }
+ const body = await readJson(req)
+ const email = normalizeEmail(body.email)
+ const now = nowIso()
+ q.deleteExpiredEmailCodes.run(now)
+ const account = q.accountByEmail.get(email)
+ let devCode = null
+ let delivery = 'email'
+ if (account) {
+ const recent = q.countEmailCodesSince.get(email, new Date(Date.now() - 15 * 60000).toISOString())
+ if (Number(recent.c) >= 3) throw new HttpError(429, 'EMAIL_RATE_LIMIT', 'Too many codes, retry later')
+ const code = String(crypto.randomInt(0, 1e6)).padStart(6, '0')
+ q.insertEmailCode.run(
+ crypto.randomUUID(), email, emailCodeHash(email, code), now,
+ new Date(Date.now() + 10 * 60000).toISOString()
+ )
+ const sent = await sendLoginEmail(email, code)
+ if (!sent) {
+ if (!config.authDevCodes) throw new HttpError(503, 'EMAIL_NOT_CONFIGURED', 'Email delivery is not configured')
+ devCode = code
+ delivery = 'dev'
+ }
+ }
+ return send(res, 200, {
+ ok: true,
+ expiresIn: 600,
+ delivery,
+ ...(devCode ? { devCode } : {})
+ })
+}
+
+if (path === '/api/auth/email/verify' && method === 'POST') {
+ rateLimit(req, 'email-code-verify', 20, 15 * 60000)
+ const body = await readJson(req)
+ const email = normalizeEmail(body.email)
+ const code = normalizeLoginCode(body.code)
+ const row = q.latestEmailCode.get(email)
+ if (!row || Date.parse(row.expires_at) <= Date.now()) {
+ throw new HttpError(400, 'INVALID_CODE', 'Code is invalid or expired')
+ }
+ if (Number(row.attempts) >= 5) throw new HttpError(429, 'CODE_ATTEMPTS', 'Too many attempts, request a new code')
+ const expected = Buffer.from(row.code_hash, 'hex')
+ const actual = Buffer.from(emailCodeHash(email, code), 'hex')
+ if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
+ q.incrementEmailCodeAttempts.run(row.id)
+ throw new HttpError(400, 'INVALID_CODE', 'Code is invalid or expired')
+ }
+ const account = q.accountByEmail.get(email)
+ if (!account) throw new HttpError(400, 'INVALID_CODE', 'Code is invalid or expired')
+ q.consumeEmailCode.run(nowIso(), row.id)
+ q.deleteExpiredSessions.run(nowIso())
+ const session = await createSession(account.id, sanitizeLabel(req.headers['user-agent'], 'Браузер'))
+ return send(res, 200, { account: publicAccount(account), ...session })
+}
+
+// ---- Вход на Android через браузер (device authorization) ------------------
+if (path === '/api/auth/device/start' && method === 'POST') {
+ rateLimit(req, 'device-start', 15, 15 * 60000)
+ const body = await readJson(req).catch(() => ({}))
+ q.deleteExpiredDeviceAuth.run(nowIso())
+ const deviceCode = crypto.randomBytes(32).toString('base64url')
+ const userCode = newUserCode()
+ const now = nowIso()
+ const expires = new Date(Date.now() + 10 * 60000).toISOString()
+ const id = crypto.randomUUID()
+ q.insertDeviceAuth.run(
+ id, sha256(deviceCode), userCode,
+ sanitizeLabel(body.deviceId), sanitizeLabel(body.deviceLabel, 'Android'),
+ now, expires
+ )
+ const site = config.publicSiteUrl || ('http://' + String(req.headers.host || ('localhost:' + config.port)))
+ return send(res, 200, {
+ deviceCode,
+ userCode: userCodeLabel(userCode),
+ verificationUri: site + '/account',
+ verificationUriComplete: site + '/account?device=' + encodeURIComponent(userCodeLabel(userCode)),
+ expiresIn: 600,
+ interval: 3
+ })
+}
+
+if (path === '/api/auth/device/poll' && method === 'POST') {
+ rateLimit(req, 'device-poll', 120, 15 * 60000)
+ const body = await readJson(req)
+ if (typeof body.deviceCode !== 'string' || body.deviceCode.length < 20 || body.deviceCode.length > 200) {
+ throw new HttpError(400, 'INVALID_DEVICE_CODE', 'Device code is invalid')
+ }
+ const row = q.deviceAuthByHash.get(sha256(body.deviceCode))
+ if (!row) throw new HttpError(404, 'DEVICE_NOT_FOUND', 'Device authorization was not found')
+ if (Date.parse(row.expires_at) <= Date.now()) throw new HttpError(410, 'DEVICE_EXPIRED', 'Device authorization expired')
+ if (row.status === 'denied') throw new HttpError(403, 'DEVICE_DENIED', 'Authorization was denied')
+ if (row.status === 'consumed') throw new HttpError(409, 'DEVICE_CONSUMED', 'Authorization was already used')
+ if (row.status === 'approved') {
+ const consumed = q.consumeDeviceAuth.run(nowIso(), row.id)
+ if (!Number(consumed.changes || 0)) throw new HttpError(409, 'DEVICE_CONSUMED', 'Authorization was already used')
+ const account = q.accountById.get(row.account_id)
+ if (!account) throw new HttpError(410, 'DEVICE_EXPIRED', 'Account no longer exists')
+ const session = await createSession(account.id, 'Android · ' + (row.device_label || 'устройство'))
+ return send(res, 200, { status: 'approved', account: publicAccount(account), ...session })
+ }
+ return send(res, 200, { status: 'pending', interval: 3 })
+}
+
+if (path === '/api/auth/device/approve' && method === 'POST') {
+ rateLimit(req, 'device-approve', 20, 15 * 60000)
+ const { account } = await requireAccount(req)
+ const body = await readJson(req)
+ const code = normalizeUserCode(body.userCode)
+ const row = q.deviceAuthByUserCode.get(code)
+ if (!row) throw new HttpError(404, 'DEVICE_NOT_FOUND', 'Device code was not found')
+ if (Date.parse(row.expires_at) <= Date.now()) throw new HttpError(410, 'DEVICE_EXPIRED', 'Device code expired')
+ if (row.status === 'approved' && row.account_id === account.id) {
+ return send(res, 200, { ok: true, userCode: userCodeLabel(row.user_code), deviceLabel: row.device_label })
+ }
+ if (row.status !== 'pending') throw new HttpError(409, 'DEVICE_USED', 'Device code is no longer available')
+ const result = q.approveDeviceAuth.run(account.id, nowIso(), row.id)
+ if (!Number(result.changes || 0)) throw new HttpError(409, 'DEVICE_USED', 'Device code is no longer available')
+ return send(res, 200, { ok: true, userCode: userCodeLabel(row.user_code), deviceLabel: row.device_label })
+}
+
+if (path === '/api/auth/device/deny' && method === 'POST') {
+ rateLimit(req, 'device-deny', 20, 15 * 60000)
+ const { account } = await requireAccount(req)
+ const body = await readJson(req)
+ const code = normalizeUserCode(body.userCode)
+ const row = q.deviceAuthByUserCode.get(code)
+ if (!row) throw new HttpError(404, 'DEVICE_NOT_FOUND', 'Device code was not found')
+ if (row.status === 'approved' && row.account_id === account.id) {
+ throw new HttpError(409, 'DEVICE_ALREADY_APPROVED', 'Device is already approved')
+ }
+ if (row.status !== 'pending') throw new HttpError(409, 'DEVICE_USED', 'Device code is no longer available')
+ q.denyDeviceAuth.run(nowIso(), row.id)
+ return send(res, 200, { ok: true })
+}
+
+// AUTH_EXTENSION
+
+if (path === '/api/auth/me' && method === 'GET') {
     const { account } = await requireAccount(req)
     return send(res, 200, { account: publicAccount(account) })
   }
@@ -901,7 +1310,52 @@ async function route(req, res) {
     return send(res, 200, { ok: true })
   }
 
-  // ---- Личный кабинет лицензий -------------------------------------------------
+  // ---- Обзор подписки и приватность ------------------------------------------
+if (path === '/api/account/overview' && method === 'GET') {
+ const { account, tokenHash } = await requireAccount(req)
+ const licenses = q.keysByAccount.all(account.id).map(accountLicenseView)
+ const sessions = q.sessionsByAccount.all(account.id, nowIso()).map((row) => ({
+ id: row.token_hash,
+ createdAt: row.created_at,
+ lastSeenAt: row.last_seen_at,
+ expiresAt: row.expires_at,
+ label: row.client_label || 'Браузер',
+ current: row.token_hash === tokenHash
+ }))
+ const orders = q.ordersByEmail.all(account.email).map(orderView)
+ return send(res, 200, {
+ account: publicAccount(account),
+ licenses,
+ sessions,
+ orders,
+ serverTime: nowIso()
+ })
+}
+
+if (path === '/api/account/privacy' && method === 'PATCH') {
+ const { account } = await requireAccount(req)
+ const body = await readJson(req)
+ if (typeof body.telemetry !== 'boolean') {
+ throw new HttpError(400, 'INVALID_PRIVACY', 'telemetry must be a boolean')
+ }
+ q.updatePrivacy.run(body.telemetry ? 1 : 0, nowIso(), account.id)
+ return send(res, 200, { account: publicAccount(q.accountById.get(account.id)) })
+}
+
+if (path === '/api/account/trial' && method === 'POST') {
+ rateLimit(req, 'trial-start', 3, 24 * 60 * 60000)
+ const { account } = await requireAccount(req)
+ const current = subscriptionFor(account)
+ if (current.status === 'active') throw new HttpError(409, 'ALREADY_ACTIVE', 'Subscription is already active')
+ if (account.trial_started_at) throw new HttpError(409, 'TRIAL_USED', 'Trial was already used')
+ const expires = new Date(Date.now() + 7 * 864e5).toISOString()
+ q.startTrial.run(expires, nowIso(), account.id)
+ return send(res, 200, { account: publicAccount(q.accountById.get(account.id)) })
+}
+
+// ACCOUNT_EXTENSION
+
+// ---- Личный кабинет лицензий -------------------------------------------------
   if (path === '/api/account/licenses' && method === 'GET') {
     const { account } = await requireAccount(req)
     const rows = q.keysByAccount.all(account.id)
@@ -1353,7 +1807,23 @@ async function route(req, res) {
     })
   }
 
-  if ((path === '/admin' || path === '/admin/') && method === 'GET') {
+  if (path === '/config.js' && method === 'GET') {
+ return sendSiteFile(res, 'config.js', 'text/javascript')
+ }
+if (path === '/assets/favicon.svg' && method === 'GET') {
+ return sendSiteFile(res, 'assets/favicon.svg', 'image/svg+xml')
+ }
+if ((path === '/account' || path === '/account/') && method === 'GET') {
+ return sendSiteFile(res, 'account.html', 'text/html')
+ }
+if (path === '/account.js' && method === 'GET') {
+ return sendSiteFile(res, 'account.js', 'text/javascript')
+ }
+if (path === '/account.css' && method === 'GET') {
+ return sendSiteFile(res, 'account.css', 'text/css')
+ }
+
+if ((path === '/admin' || path === '/admin/') && method === 'GET') {
     return sendAdminFile(res, 'admin.html', 'text/html')
   }
   if (path === '/admin/app.js' && method === 'GET') {

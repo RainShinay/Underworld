@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="ru">
+<head>
+ <meta charset="UTF-8" />
+ <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+ <title>Underworld ID — аккаунт, подписка и устройства</title>
+ <meta name="description" content="Личный кабинет Underworld: подписка Pro, лицензии, устройства и вход по коду из письма." />
+ <meta name="theme-color" content="#050607" />
+ <meta name="robots" content="noindex, nofollow" />
+ <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+ <link rel="stylesheet" href="/account.css" />
+ <script src="/config.js" defer></script>
+ <script src="/account.js" defer></script>
+</head>
+<body>
+ <div class="noise" aria-hidden="true"></div>
+ <header class="top">
+ <a class="brand" href="/" aria-label="Underworld">
+ <span class="brand-mark"><i></i></span>
+ <span class="brand-copy"><b>UNDERWORLD</b><small>IDENTITY / ACCOUNT</small></span>
+ </a>
+ <div class="top-actions">
+ <a class="ghost-link" href="/">На сайт</a>
+ <a class="ghost-link" href="https://t.me/EbbAniYLeim" target="_blank" rel="noreferrer">Поддержка</a>
+ </div>
+ </header>
+
+ <main class="page">
+ <section id="authView" class="auth-layout" aria-labelledby="authTitle">
+ <div class="auth-story">
+ <p class="eyebrow"><span></span> UNDERWORLD ID</p>
+ <h1 id="authTitle">Один вход.<br /><em>Все устройства.</em></h1>
+ <p class="lead">Подписка Pro, ключи, привязки и история платежей — в одном месте. Без пароля тоже можно: пришлём код на почту.</p>
+ <div class="story-points">
+ <div><b>01</b><span>Коды из письма и вход по паролю</span></div>
+ <div><b>02</b><span>Подтверждение входа на Android через браузер</span></div>
+ <div><b>03</b><span>Управление устройствами без переустановки</span></div>
+ </div>
+ <div class="signal-card">
+ <span class="signal-dot"></span>
+ <div><b id="apiStatus">Сервер</b><small id="apiHint">Проверяем API…</small></div>
+ <span class="signal-line"></span>
+ </div>
+ </div>
+
+ <div class="auth-card">
+ <div class="card-head">
+ <span class="kicker">ЛИЧНЫЙ КАБИНЕТ</span>
+ <h2>Вход в Underworld</h2>
+ <p>Выберите удобный способ. Сессия действует 30 дней.</p>
+ </div>
+
+ <div id="deviceNotice" class="device-notice" hidden>
+ <span class="device-icon">↗</span>
+ <div>
+ <b>Подтверждение входа на телефоне</b>
+ <p>Код <code id="deviceNoticeCode">—</code>. Войдите ниже — и мы подтвердим устройство автоматически.</p>
+ </div>
+ </div>
+
+ <div class="auth-tabs" role="tablist" aria-label="Способ входа">
+ <button type="button" class="auth-tab is-active" data-auth-tab="code" role="tab" aria-selected="true">Код из письма</button>
+ <button type="button" class="auth-tab" data-auth-tab="password" role="tab" aria-selected="false">Пароль</button>
+ </div>
+
+ <form id="codeForm" class="auth-form" novalidate>
+ <label class="field">
+ <span>E-mail аккаунта</span>
+ <input id="codeEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" required />
+ </label>
+ <button id="sendCodeBtn" type="button" class="button secondary">Получить код</button>
+ <div id="codeStep" class="code-step" hidden>
+ <label class="field">
+ <span>Код из письма</span>
+ <input id="loginCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" />
+ </label>
+ <button type="submit" class="button primary">Войти по коду</button>
+ <p class="hint">Письмо не пришло? <button id="resendCodeBtn" type="button" class="link-button">Отправить ещё раз</button></p>
+ </div>
+ </form>
+
+ <form id="passwordForm" class="auth-form" hidden novalidate>
+ <label class="field">
+ <span>E-mail аккаунта</span>
+ <input id="loginEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" required />
+ </label>
+ <label class="field">
+ <span>Пароль</span>
+ <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Не менее 10 символов" required />
+ </label>
+ <button type="submit" class="button primary">Войти</button>
+ </form>
+
+ <div id="authError" class="form-message error" role="alert" hidden></div>
+ <div id="authOk" class="form-message ok" role="status" hidden></div>
+
+ <details class="register-block">
+ <summary>Ещё нет аккаунта? Создать</summary>
+ <form id="registerForm" class="auth-form" novalidate>
+ <label class="field">
+ <span>Имя</span>
+ <input id="registerName" type="text" autocomplete="name" maxlength="60" placeholder="Как к вам обращаться" />
+ </label>
+ <label class="field">
+ <span>E-mail</span>
+ <input id="registerEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" required />
+ </label>
+ <label class="field">
+ <span>Пароль</span>
+ <input id="registerPassword" type="password" autocomplete="new-password" placeholder="Не менее 10 символов" required />
+ </label>
+ <label class="checkline">
+ <input id="registerTerms" type="checkbox" />
+ <span>Принимаю <a href="/terms.html" target="_blank">условия</a> и <a href="/privacy.html" target="_blank">политику</a>.</span>
+ </label>
+ <button type="submit" class="button primary">Создать аккаунт</button>
+ </form>
+ </details>
+
+ <p class="card-foot">Никаких паролей в открытом виде. Сессии хранятся в виде хешей.</p>
+ </div>
+ </section>
+
+ <section id="appView" class="app-view" hidden aria-live="polite">
+ <div class="app-head">
+ <div>
+ <p class="eyebrow"><span></span> UNDERWORLD ID</p>
+ <h1>Личный кабинет</h1>
+ <p id="helloLine" class="lead">Загружаем профиль…</p>
+ </div>
+ <div class="app-head-actions">
+ <button id="refreshBtn" type="button" class="button secondary small">Обновить</button>
+ <button id="logoutBtn" type="button" class="button ghost small">Выйти</button>
+ </div>
+ </div>
+
+ <div id="globalError" class="form-message error" role="alert" hidden></div>
+
+ <div class="dash-grid">
+ <article class="plan-card">
+ <div class="plan-top">
+ <span id="planBadge" class="plan-badge">FREE</span>
+ <span id="planSource" class="muted-small">базовый доступ</span>
+ </div>
+ <h2 id="planTitle">Подписка Free</h2>
+ <p id="planDescription">Бесплатная база: WARP, Zapret, Telegram WS и диагностика.</p>
+ <div class="plan-meta">
+ <div><span>Действует до</span><b id="planExpiry">—</b></div>
+ <div><span>Устройств</span><b id="planSeats">1</b></div>
+ </div>
+ <div class="plan-actions">
+ <a id="buyBtn" class="button primary" href="/buy.html">Оформить Pro</a>
+ <button id="trialBtn" type="button" class="button secondary">7 дней Pro</button>
+ <a id="manageBtn" class="button ghost" href="https://t.me/EbbAniYLeim" target="_blank" rel="noreferrer">Поддержка</a>
+ </div>
+ </article>
+
+ <article class="device-approve-card">
+ <span class="kicker">ANDROID</span>
+ <h2>Подтвердить устройство</h2>
+ <p>Введите код, который показывает приложение. Это безопаснее, чем вводить пароль на телефоне.</p>
+ <form id="approveForm" class="inline-form">
+ <input id="approveCode" type="text" inputmode="text" autocomplete="one-time-code" maxlength="9" placeholder="ABCD-EFGH" />
+ <button type="submit" class="button primary small">Подтвердить</button>
+ </form>
+ <div id="approveMessage" class="form-message ok" role="status" hidden></div>
+ </article>
+
+ <article class="features-card">
+ <div class="card-row"><span class="kicker">ПОДПИСКА</span><span id="featureCount" class="muted-small">—</span></div>
+ <h2>Что входит</h2>
+ <ul id="featureList" class="feature-list"></ul>
+ </article>
+
+ <article class="privacy-card">
+ <div class="card-row"><span class="kicker">ПРИВАТНОСТЬ</span><span class="privacy-dot"></span></div>
+ <h2>Анонимная диагностика</h2>
+ <p>Только события приложения без e-mail, ключей, IP и содержимого трафика. Можно выключить в любой момент.</p>
+ <label class="switchline">
+ <input id="telemetryToggle" type="checkbox" />
+ <span class="switch" aria-hidden="true"></span>
+ <span id="telemetryLabel">Выключена</span>
+ </label>
+ </article>
+ </div>
+
+ <div class="lower-grid">
+ <article class="licenses-card">
+ <div class="card-row"><span class="kicker">ЛИЦЕНЗИИ</span><span id="licenseCount" class="muted-small">0</span></div>
+ <h2>Ключи и устройства</h2>
+ <div id="licenseList" class="license-list"></div>
+ <form id="claimForm" class="inline-form claim-form">
+ <input id="claimKey" type="text" autocomplete="off" placeholder="UW2.… или UW1.…" />
+ <button type="submit" class="button secondary small">Привязать ключ</button>
+ </form>
+ <div id="claimMessage" class="form-message" role="status" hidden></div>
+ </article>
+
+ <article class="sessions-card">
+ <div class="card-row"><span class="kicker">СЕССИИ</span><span id="sessionCount" class="muted-small">0</span></div>
+ <h2>Где выполнен вход</h2>
+ <div id="sessionList" class="session-list"></div>
+ <button id="revokeOthersBtn" type="button" class="button ghost small">Завершить остальные</button>
+ </article>
+ </div>
+
+ <article class="orders-card">
+ <div class="card-row"><span class="kicker">ПЛАТЕЖИ</span><span class="muted-small">последние 20</span></div>
+ <h2>История заказов</h2>
+ <div id="orderList" class="order-list"></div>
+ </article>
+
+ <details class="danger-zone">
+ <summary>Удалить аккаунт</summary>
+ <p>Профиль, привязанные ключи и все сессии удалятся без возможности восстановления. Сами лицензии останутся действительными — их можно привязать к новому аккаунту.</p>
+ <form id="deleteForm" class="inline-form">
+ <input id="deletePassword" type="password" autocomplete="current-password" placeholder="Пароль аккаунта" required />
+ <button type="submit" class="button danger small">Удалить навсегда</button>
+ </form>
+ <div id="deleteMessage" class="form-message error" role="alert" hidden></div>
+ </details>
+ </section>
+ </main>
+
+ <footer class="foot">
+ <span>Underworld ID · <span id="year"></span></span>
+ <span>Данные — на вашем аккаунте. Ключи не показываются полностью.</span>
+ </footer>
+ <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

@@ -22,6 +22,15 @@ docker compose up -d --build
 curl -fsS https://<домен>/api/health
 ```
 
+### Вход по коду из письма
+
+`PUBLIC_SITE_URL` должен указывать на публичный HTTPS-сайт: из него строятся
+ссылки подтверждения устройства. Для писем задайте `RESEND_API_KEY`,
+`EMAIL_FROM` (домен подтверждён в Resend) и отдельный `EMAIL_CODE_PEPPER`.
+`AUTH_DEV_CODES=1` — только локально: в продакшене API не должен возвращать
+код в ответе. Без Resend endpoint отвечает `503 EMAIL_NOT_CONFIGURED`, а вход
+по паролю продолжает работать.
+
 `LICENSE_KEY_PEPPER` после первой выдачи не менять. Приватный ключ
 Ed25519 не коммитить. Без него активация вернёт `503 LICENSE_KEY_MISSING`,
 хотя записи ключей выпускать можно — продавать в таком состоянии нельзя.
@@ -54,6 +63,25 @@ grep -F "https://<домен>" out/main/index.js
 ввода endpoint. GitHub Actions дополнительно требует repository variable
 `UNDERWORLD_API_URL` и падает без неё.
 
+## 3a. Android
+
+```powershell
+$env:JAVA_HOME = "D:\uw-android-toolchain\jdk"
+$env:GRADLE_USER_HOME = "D:\uw-android-toolchain\gradle-home"
+.\android\gradlew.bat -p android :app:assembleDebug `
+  -Punderworld.apiUrl=https://<домен> `
+  -Punderworld.siteUrl=https://<домен>
+```
+
+- Debug package — `app.underworld.mobile.debug`, разрешает cleartext для
+  локального API. Release package — `app.underworld.mobile`, HTTPS-only.
+- `SITE_URL` используется для ссылки на кабинет и политику; `API_URL` — для
+  запросов. Если `SITE_URL` не задан, он равен `API_URL`.
+- Release сейчас **unsigned**: `signingConfig` не настроен. Не публиковать
+  `assembleRelease` как готовый APK; сначала добавить keystore в CI/локально.
+- На телефоне проверить: consent, вход через браузер, trial, каталог игр,
+  WARP, выход. Без телефона сборка считается только скомпилированной.
+
 ## 4. Чистая Windows VM
 
 - Установить `.exe` из `dist/`, проверить запрос прав администратора.
@@ -68,7 +96,8 @@ grep -F "https://<домен>" out/main/index.js
 
 1. Загрузить `.exe` и `.7z` в GitHub Releases или на CDN.
 2. Заполнить `site/config.js`: `downloadUrl`, `portableUrl`, `sha256`,
-   `apiUrl`; при необходимости `githubUrl`, `telegramUrl`, `mail`.
+   `apiUrl` (публичный HTTPS API); при необходимости `githubUrl`,
+ `telegramUrl`, `mail`.
 3. Обновить `version`/`size` и проверить, что кнопки больше не показывают
    «скоро».
 4. Скопировать `SHA256SUMS.txt` рядом с файлами.

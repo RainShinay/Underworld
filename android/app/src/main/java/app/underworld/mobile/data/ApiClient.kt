@@ -94,7 +94,45 @@ class ApiClient(
             LicenseResponse.serializer()
         ).license
 
-    suspend fun health(): HealthResponse =
+   suspend fun startDeviceAuth(deviceId: String, deviceLabel: String): DeviceAuthStart =
+ send(
+ post(
+ "/api/auth/device/start",
+ json.encodeToString(DeviceStartRequest(deviceId, deviceLabel)),
+ auth = false
+ ),
+ DeviceAuthStart.serializer()
+ )
+
+suspend fun pollDeviceAuth(deviceCode: String): DeviceAuthPoll =
+ send(
+ post(
+ "/api/auth/device/poll",
+ json.encodeToString(DevicePollRequest(deviceCode)),
+ auth = false
+ ),
+ DeviceAuthPoll.serializer()
+ )
+
+suspend fun updatePrivacy(telemetry: Boolean): Account =
+ send(
+ patch("/api/account/privacy", json.encodeToString(PrivacyRequest(telemetry))),
+ PrivacyResponse.serializer()
+ ).account
+
+suspend fun startTrial(): Account =
+ send(post("/api/account/trial", null, auth = true), PrivacyResponse.serializer()).account
+
+suspend fun games(): GameCatalog =
+ send(get("/api/games/catalog"), GameCatalog.serializer())
+
+suspend fun pingGame(gameId: String): GamePing =
+ send(
+ post("/api/games/ping", json.encodeToString(GamePingRequest(gameId)), auth = true),
+ GamePing.serializer()
+ )
+
+ suspend fun health(): HealthResponse =
         send(get("/api/health", auth = false), HealthResponse.serializer())
 
     private fun enc(value: String): String = java.net.URLEncoder.encode(value, "UTF-8")

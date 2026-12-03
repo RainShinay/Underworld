@@ -10,6 +10,10 @@ data class Account(
     val name: String? = null,
     val plan: String? = null,
     val planExpiresAt: String? = null,
+ val subscription: Subscription? = null,
+ val features: List<String> = emptyList(),
+ val telemetryOptIn: Boolean = false,
+ val trialAvailable: Boolean = false,
     val createdAt: String? = null
 )
 
@@ -18,6 +22,72 @@ data class AuthResponse(
     val token: String? = null,
     val expiresAt: String? = null,
     val account: Account? = null
+)
+
+@Serializable
+data class Subscription(
+ val plan: String = "free",
+ val status: String = "free",
+ val source: String = "free",
+ val expiresAt: String? = null,
+ val seats: Int = 1,
+ val features: List<String> = emptyList(),
+ val renewsAutomatically: Boolean = false,
+ val manageUrl: String? = null
+) {
+ val active: Boolean get() = status == "active"
+}
+
+@Serializable
+data class DeviceAuthStart(
+ val deviceCode: String,
+ val userCode: String,
+ val verificationUri: String? = null,
+ val verificationUriComplete: String? = null,
+ val expiresIn: Int = 600,
+ val interval: Int = 3
+)
+
+@Serializable
+data class DeviceAuthPoll(
+ val status: String? = null,
+ val token: String? = null,
+ val expiresAt: String? = null,
+ val account: Account? = null,
+ val interval: Int? = null
+)
+
+@Serializable
+data class Game(
+ val id: String,
+ val name: String,
+ val genre: String = "",
+ val accent: String? = null
+)
+
+@Serializable
+data class GameRoute(
+ val id: String,
+ val label: String,
+ val status: String = "planned",
+ val note: String? = null
+)
+
+@Serializable
+data class GameCatalog(
+ val games: List<Game> = emptyList(),
+ val routes: List<GameRoute> = emptyList(),
+ val note: String? = null
+)
+
+@Serializable
+data class GamePing(
+ val gameId: String,
+ val reachable: Boolean = false,
+ val latencyMs: Int? = null,
+ val jitterMs: Int? = null,
+ val target: String? = null,
+ val measuredAt: String? = null
 )
 
 @Serializable
@@ -108,3 +178,21 @@ data class ActivateRequest(
 
 @Serializable
 data class BlockRequest(val blocked: Boolean)
+
+@Serializable
+data class DeviceStartRequest(
+ val deviceId: String,
+ val deviceLabel: String
+)
+
+@Serializable
+data class DevicePollRequest(val deviceCode: String)
+
+@Serializable
+data class PrivacyRequest(val telemetry: Boolean)
+
+@Serializable
+data class PrivacyResponse(val account: Account)
+
+@Serializable
+data class GamePingRequest(val gameId: String)

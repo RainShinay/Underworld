@@ -10,6 +10,11 @@ val apiUrl = (project.findProperty("underworld.apiUrl") as String?)
     ?: ""
 val normalizedApiUrl = apiUrl.trim().trimEnd('/')
 val escapedApiUrl = normalizedApiUrl.replace("\\", "\\\\").replace("\"", "\\\"")
+val siteUrl = (project.findProperty("underworld.siteUrl") as String?)
+ ?: System.getenv("UNDERWORLD_SITE_URL")
+ ?: normalizedApiUrl
+val normalizedSiteUrl = siteUrl.trim().trimEnd('/')
+val escapedSiteUrl = normalizedSiteUrl.replace("\\", "\\\\").replace("\"", "\\\"")
 
 android {
     namespace = "app.underworld.mobile"
@@ -23,6 +28,7 @@ android {
         versionName = "0.1.0"
 
         buildConfigField("String", "API_URL", "\"$escapedApiUrl\"")
+ buildConfigField("String", "SITE_URL", "\"$escapedSiteUrl\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
