@@ -101,6 +101,51 @@
         <p>Сайт статический: он не принимает карты и не хранит платёжные данные. Пока автоматический эквайринг не подключён, заказ подтверждает человек. Если что-то пошло не так — напишите продавцу в тот же Telegram-чат, не отправляйте деньги повторно.</p>
       </section>
     </main>
+<dialog class="pay-dialog" id="payDialog" aria-labelledby="payTitle" aria-describedby="payNote">
+ <div class="pay-shell">
+ <div class="pay-head">
+ <div><p class="eyebrow">ОКНО ОПЛАТЫ</p><h2 id="payTitle">Заказ <span id="payOrderId">без номера</span></h2></div>
+ <button class="pay-close" id="payClose" type="button" aria-label="Закрыть окно оплаты">×</button>
+ </div>
+ <div class="pay-product">
+ <div><span>Тариф</span><b id="payProductName">—</b></div>
+ <div><span>К оплате</span><b id="payProductPrice">—</b></div>
+ </div>
+ <fieldset class="pay-methods">
+ <legend>Способ оплаты</legend>
+ <label class="pay-method is-available">
+ <input type="radio" name="payMethod" value="telegram" checked />
+ <span class="pay-method-mark">TG</span>
+ <span class="pay-method-copy"><b>Telegram</b><small>Перевод и выдача ключа вручную в чате</small></span>
+ <span class="pay-method-state">доступно</span>
+ </label>
+ <label class="pay-method is-unavailable" aria-disabled="true">
+ <input type="radio" name="payMethod" value="card" disabled />
+ <span class="pay-method-mark">••</span>
+ <span class="pay-method-copy"><b>Банковская карта</b><small>Автоматический эквайринг ещё не подключён</small></span>
+ <span class="pay-method-state">недоступно</span>
+ </label>
+ <label class="pay-method is-unavailable" aria-disabled="true">
+ <input type="radio" name="payMethod" value="sbp" disabled />
+ <span class="pay-method-mark">СБП</span>
+ <span class="pay-method-copy"><b>СБП</b><small>Платёжная ссылка пока не подключена</small></span>
+ <span class="pay-method-state">недоступно</span>
+ </label>
+ <label class="pay-method is-unavailable" aria-disabled="true">
+ <input type="radio" name="payMethod" value="crypto" disabled />
+ <span class="pay-method-mark">₿</span>
+ <span class="pay-method-copy"><b>Криптовалюта</b><small>Приём и подтверждение платежа не настроены</small></span>
+ <span class="pay-method-state">недоступно</span>
+ </label>
+ </fieldset>
+ <p class="pay-note" id="payNote">Сайт не списывает деньги и не подтверждает оплату автоматически. Откройте Telegram, отправьте продавцу готовое сообщение и дождитесь подтверждения цены и реквизитов.</p>
+ <a class="btn btn-primary btn-block pay-main-action" id="payTelegram" href="#" target="_blank" rel="noreferrer">Открыть Telegram</a>
+ <button class="btn btn-ghost btn-block pay-copy" id="payCopy" type="button">Скопировать детали заказа</button>
+ <p class="pay-fine" id="payFine" role="status" aria-live="polite">После подтверждения оплаты продавец выдаст ключ вручную.</p>
+ </div>
+</dialog>
+
+
 
     <footer class="footer buy-footer">
       <div class="footer-brand"><a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 6 8 23h16Z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16" cy="6" r="2.2" fill="currentColor"/><circle cx="8" cy="23" r="2.2" fill="currentColor"/><circle cx="24" cy="23" r="2.2" fill="currentColor"/></svg><span><b>UNDERWORLD</b><small>NETWORK CONTROL</small></span></a><p>Спокойный контроль над соединением.<br />Сделано для Windows.</p></div>

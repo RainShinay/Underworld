@@ -11,9 +11,11 @@
   const LABELS = { 30: "30 дней", 90: "90 дней", 365: "365 дней", 3650: "10 лет" };
   const TERMS = [30, 90, 365, 3650];
   const state = { term: 365, devices: 1, busy: false };
-  const $ = (selector) => document.querySelector(selector);
-  const $$ = (selector) => Array.from(document.querySelectorAll(selector));
-  const rub = (value) => new Intl.NumberFormat("ru-RU").format(value) + " ₽";
+ const $ = (selector) => document.querySelector(selector);
+ const $$ = (selector) => Array.from(document.querySelectorAll(selector));
+ const payDialog = $("#payDialog");
+ let payMessage = "";
+ const rub = (value) => new Intl.NumberFormat("ru-RU").format(value) + " ₽";
   const deviceWord = (n) => (n === 1 ? "устройство" : n < 5 ? "устройства" : "устройств");
 
   let handle = String(cfg.telegramSupport || cfg.telegramUrl || "").trim();
@@ -78,46 +80,66 @@
     box.hidden = false;
   }
 
-  async function copyText(text) {
-    try {
-      await navigator.clipboard.writeText(text);
-      $("#buyFine").textContent = "Сообщение скопировано.";
-    } catch {
-      const area = document.createElement("textarea");
-      area.value = text;
-      area.style.position = "fixed";
-      area.style.opacity = "0";
-      document.body.appendChild(area);
-      area.select();
-      try { document.execCommand("copy"); $("#buyFine").textContent = "Сообщение скопировано."; }
-      catch { $("#buyFine").textContent = "Не удалось скопировать. Выделите текст вручную."; }
-      area.remove();
-    }
-  }
+  let copyTimer = 0;
+async function copyText(text) {
+ const fine = $("#payFine") || $("#buyFine");
+ const button = $("#payCopy");
+ let ok = false;
+ try {
+ await navigator.clipboard.writeText(text);
+ ok = true;
+ } catch {
+ const area = document.createElement("textarea");
+ area.value = text;
+ area.style.position = "fixed";
+ area.style.opacity = "0";
+ document.body.appendChild(area);
+ area.select();
+ try { ok = document.execCommand("copy"); } catch { ok = false; }
+ area.remove();
+ }
+ if (!fine) return;
+ fine.textContent = ok ? "Детали заказа скопированы." : "Не удалось скопировать. Выделите текст вручную.";
+ if (ok && button) {
+ clearTimeout(copyTimer);
+ button.textContent = "Скопировано";
+ copyTimer = setTimeout(() => { button.textContent = "Скопировать детали заказа"; }, 1800);
+ }
+}
 
-  function showDirect(product, orderId, note) {
-    const message = orderMessage(orderId, product);
-    const url = telegramUrl(message);
-    if (!url) {
-      const mailto = email ? "mailto:" + email + "?subject=" + encodeURIComponent(product.name) + "&body=" + encodeURIComponent(message) : "";
-      setResult(
-        "<b>Telegram продавца ещё не настроен.</b><p>" + (note || "Заявка сформирована, но отправить её некуда.") + " " +
-        (mailto ? '<a href="' + mailto + '">Отправить на e-mail</a>.' : "Укажите контакт в config.js.") + "</p>"
-      );
-      return;
-    }
-    setResult(
-      "<b>" + (orderId ? "Заказ создан: " + orderId : "Заявка сформирована") + "</b>" +
-      "<p>" + (note || "Откройте Telegram и отправьте подготовленное сообщение продавцу.") + "</p>" +
-      '<a class="btn btn-primary btn-block" href="' + url + '" target="_blank" rel="noreferrer">Открыть Telegram</a>' +
-      '<button class="btn btn-ghost btn-block buy-copy" type="button" id="buyCopy">Скопировать сообщение</button>' +
-      "<small>Сообщение не отправляется автоматически: его нужно отправить самому.</small>"
-    );
-    const copy = $("#buyCopy");
-    if (copy) copy.onclick = () => copyText(message);
-  }
+function showDirect(product, orderId, note, urlOverride) {
+ const message = orderMessage(orderId, product);
+ const url = urlOverride || telegramUrl(message);
+ if (!url) {
+ const mailto = email ? "mailto:" + email + "?subject=" + encodeURIComponent(product.name) + "&body=" + encodeURIComponent(message) : "";
+ setResult(
+ "<b>Telegram продавца ещё не настроен.</b><p>" + (note || "Заявка сформирована, но отправить её некуда.") + " " +
+ (mailto ? '<a href="' + mailto + '">Отправить на e-mail</a>.' : "Укажите контакт в config.js.") + "</p>"
+ );
+ return;
+ }
+ payMessage = message;
+ const idNode = $("#payOrderId");
+ const nameNode = $("#payProductName");
+ const priceNode = $("#payProductPrice");
+ const link = $("#payTelegram");
+ const copy = $("#payCopy");
+ if (!payDialog || !idNode || !nameNode || !priceNode || !link) return;
+ idNode.textContent = orderId ? "№ " + orderId : "без номера";
+ nameNode.textContent = product.name;
+ priceNode.textContent = rub(product.price);
+ link.href = url;
+ $("#payFine").textContent = note || "Откройте Telegram и отправьте подготовленное сообщение. Ключ выдаётся после подтверждения оплаты.";
+ if (copy) copy.textContent = "Скопировать детали заказа";
+ if (typeof payDialog.showModal === "function") {
+ if (!payDialog.open) payDialog.showModal();
+ } else if (!payDialog.open) {
+ payDialog.setAttribute("open", "");
+ }
+ payDialog.scrollTop = 0;
+}
 
-  async function submit(event) {
+async function submit(event) {
     event.preventDefault();
     if (state.busy) return;
     if (!$("#buyConsent").checked) {
@@ -162,22 +184,8 @@
           return;
         }
         const orderId = data.order && data.order.id;
-        const message = orderMessage(orderId, product);
-        const url = data.telegramUrl || telegramUrl(message);
-        if (!url) {
-          showDirect(product, orderId, "Заказ создан, но Telegram продавца не настроен на сервере.");
-          return;
-        }
-        setResult(
-          "<b>Заказ создан: " + orderId + "</b>" +
-          "<p>Откройте Telegram и отправьте сообщение. Ключ выдаётся после подтверждения оплаты.</p>" +
-          '<a class="btn btn-primary btn-block" href="' + url + '" target="_blank" rel="noreferrer">Открыть Telegram</a>' +
-          '<button class="btn btn-ghost btn-block buy-copy" type="button" id="buyCopy">Скопировать сообщение</button>' +
-          "<small>Сайт не списывает деньги и не подтверждает оплату автоматически.</small>"
-        );
-        const copy = $("#buyCopy");
-        if (copy) copy.onclick = () => copyText(message);
-      } else {
+ showDirect(product, orderId, "Заказ создан. Откройте Telegram и отправьте сообщение — ключ выдаётся после подтверждения оплаты.", data.telegramUrl || "");
+ } else {
         showDirect(product, "", "Сервер заказов не подключён. Сообщение подготовлено — отправьте его продавцу в Telegram.");
       }
     } finally {
@@ -219,7 +227,15 @@
       mail.href = "mailto:" + email;
       mail.textContent = email;
     }
-    const nav = $("#nav");
+    if (payDialog) {
+ const closePay = () => { if (payDialog.open) payDialog.close(); };
+ const payClose = $("#payClose");
+ if (payClose) payClose.onclick = closePay;
+ payDialog.addEventListener("click", (event) => { if (event.target === payDialog) closePay(); });
+ const payCopy = $("#payCopy");
+ if (payCopy) payCopy.onclick = () => copyText(payMessage);
+ }
+ const nav = $("#nav");
     const onScroll = () => nav.classList.toggle("scrolled", window.scrollY > 12);
     addEventListener("scroll", onScroll, { passive: true });
     onScroll();
