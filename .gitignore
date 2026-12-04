@@ -68,3 +68,7 @@ server/data/
 # Alternate build output
 dist-build/
 dist-release/
+# Scratch UI probes
+.tmp-*
+# Versioned packaging output
+dist-v*/

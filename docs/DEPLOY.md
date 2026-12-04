@@ -9,6 +9,7 @@
 |---|---|---|
 | Сайт | <https://underworld-nu.vercel.app/> | production, Vercel |
 | API | <https://underworld-api.vercel.app> | production, Vercel |
+| Поддержка | <https://underworld-nu.vercel.app/support> | production, Vercel; контакты из `config.js`, пока бот не запущен |
 | Проверка API | <https://underworld-api.vercel.app/api/health> | `200 {"ok":true}` |
 | Установщик | [Underworld_x64.exe](https://github.com/RainShinay/Underworld-Releases/releases/download/v1.0.1/Underworld_x64.exe) | 87 358 062 Б, SHA-256 `5cf147e3…fa653` |
 | Portable | [Underworld_x64-portable.7z](https://github.com/RainShinay/Underworld-Releases/releases/download/v1.0.1/Underworld_x64-portable.7z) | 79 502 969 Б, SHA-256 `5f25f1d8…32eaa` |
@@ -68,6 +69,11 @@ npm run announce -- --version 1.0.1 --notes "Коротко: что измени
   трогается. Пустые значения выключают кнопки, а не показывают фальшивый успех.
 - После смены версии обновить `config.js`, `sitemap.xml` и release notes,
   затем пересчитать SHA-256.
+- `/support` — публичная страница поддержки (`support.html`, `support.js`).
+  `telegramBot`, `telegramSupport`, `telegramChannel` и `mail` берутся из
+  `config.js`; пустые/невалидные значения отключают кнопку или скрывают канал.
+  После запуска бота указать его username без `@`, передеплоить и проверить
+  ссылки «Бот поддержки», «Канал обновлений» и `mailto:.
 
 ### 4. Релиз Windows
 

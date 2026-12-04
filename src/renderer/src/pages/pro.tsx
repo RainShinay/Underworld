@@ -18,7 +18,7 @@ import { licenseActivate, licenseDeactivate, licenseStatus, openExternal } from 
 import { useLocale, useT } from '@renderer/i18n'
 import type { TKey } from '@renderer/i18n'
 
-const FEATURE_KEYS = ['pro.feature.auto', 'pro.feature.export', 'pro.feature.early'] as const
+const FEATURE_KEYS = ['pro.feature.auto', 'pro.feature.games', 'pro.feature.export', 'pro.feature.early'] as const
 
 function errorKey(error: unknown): TKey {
   const msg = String(error)

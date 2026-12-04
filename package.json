@@ -1,6 +1,6 @@
 {
   "name": "underworld",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Underworld — network control toolkit for Windows",
   "main": "./out/main/index.js",
   "author": "Underworld",
@@ -16,7 +16,9 @@
     "hash:release": "node scripts/sha256sums.mjs",
     "dev": "electron-vite dev",
     "postinstall": "electron-builder install-app-deps",
-    "build:win": "electron-vite build && electron-builder --publish never --win"
+    "build:win": "electron-vite build && electron-builder --publish never --win",
+    "test:games": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/game-favorites.test.mjs",
+    "test": "npm run test:license && npm run test:games && npm run test:server"
   },
   "dependencies": {
     "@electron-toolkit/preload": "^3.0.2",
