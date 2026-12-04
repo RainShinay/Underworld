@@ -55,7 +55,7 @@ SHA-256 на сайте должен совпасть с выводом. Есл�
 ```bash
 npm run announce -- --version 1.0.1 --notes "Коротко: что изменилось" \
   --download https://github.com/RainShinay/Underworld-Releases/releases/download/v1.0.1/Underworld_x64.exe \
-  --site https://underworld-nu.vercel.app --sha256 <64 hex> --dry-run
+  --site https://underworld-nu.vercel.app --sha256 5cf147e3de006ccdb510e7b652b8c072a939ab883b7eb126b0b931c2157fa653 --dry-run
 ```
 
 5. Убрать `--dry-run` только после проверки текста.
