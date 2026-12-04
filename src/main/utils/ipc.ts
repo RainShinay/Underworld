@@ -113,7 +113,11 @@ import {
   setCloudEndpoint,
  listCloudGames,
  pingCloudGame,
- getCloudOverview
+ getCloudOverview,
+  listCloudDiagnostics,
+  uploadCloudDiagnostics,
+  deleteCloudDiagnosticsRun,
+  clearCloudDiagnostics
 } from '../core/cloud'
 import { getTelemetryStatus, setTelemetryConsent, track, initTelemetry } from '../core/telemetry'
 import { checkAppUpdate, getAppUpdateState, installAppUpdate } from '../core/app-updater'
@@ -306,6 +310,10 @@ ipcMain.handle('games:ping', h((gameId) => pingCloudGame(String(gameId ?? ''))))
   ipcMain.handle('cloud:overview', h(() => getCloudOverview()))
   ipcMain.handle('cloud:revokeSession', h((id) => revokeCloudSession(id as string)))
   ipcMain.handle('cloud:revokeOtherSessions', h(() => revokeOtherCloudSessions()))
+  ipcMain.handle('cloud:diagnostics', h(() => listCloudDiagnostics()))
+  ipcMain.handle('cloud:diagnosticsUpload', h((consent) => uploadCloudDiagnostics(consent)))
+  ipcMain.handle('cloud:diagnosticsDelete', h((id) => deleteCloudDiagnosticsRun(id as string)))
+  ipcMain.handle('cloud:diagnosticsClear', h(() => clearCloudDiagnostics()))
   ipcMain.handle('cloud:licenses', h(() => listCloudLicenses()))
   ipcMain.handle('cloud:claimLicense', h((key) => claimCloudLicense(key as string)))
   ipcMain.handle('cloud:updateDevice', h((licenseId, deviceId, action) => updateCloudDevice(

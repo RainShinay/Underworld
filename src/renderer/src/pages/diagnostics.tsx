@@ -23,6 +23,7 @@ import {
   Loader2,
   Trash2
 } from 'lucide-react'
+import CloudDiagnostics from '@renderer/components/cloud-diagnostics'
 import CollapsibleSection from '@renderer/components/collapsible-section'
 import { GameRoutes } from '@renderer/components/game-routes'
 import { NetTools } from '@renderer/components/net-tools'
@@ -363,6 +364,8 @@ const DiagnosticsPage: React.FC = () => {
           )}
         </section>
       )}
+
+      <CloudDiagnostics />
 
       {!report && (
         <div className="uw-panel page-panel-pad flex items-center gap-3 diag-hint">

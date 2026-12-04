@@ -342,6 +342,29 @@ interface CloudGamePing {
  measuredAt: string
 }
 
+interface CloudDiagnosticsRun {
+  id: string
+  appVersion: string
+  createdAt: string
+  tookMs: number | null
+  total: number
+  counts: { ok: number; warn: number; fail: number }
+  issues: string[]
+  receivedAt: string
+}
+
+interface CloudDiagnosticsHistory {
+  runs: CloudDiagnosticsRun[]
+  retentionDays: number
+  limit: number
+}
+
+interface CloudDiagnosticsUploadResult extends CloudDiagnosticsHistory {
+  accepted: number
+  skippedStale: number
+  skippedInvalid: number
+}
+
 interface TelemetryStatus {
   enabled: boolean
   available: boolean

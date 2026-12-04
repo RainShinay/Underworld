@@ -171,6 +171,22 @@ create table if not exists underworld.device_authorizations (
 );
 create index if not exists uw_device_auth_expiry on underworld.device_authorizations(expires_at);
 
+create table if not exists underworld.diagnostics_runs (
+  account_id text not null references underworld.accounts(id) on delete cascade,
+  id text not null,
+  app_version text not null,
+  created_at text not null,
+  took_ms integer,
+  total integer not null,
+  ok_count integer not null,
+  warn_count integer not null,
+  fail_count integer not null,
+  issues text not null default '[]',
+  received_at text not null,
+  primary key(account_id, id)
+);
+create index if not exists uw_diagnostics_runs_account on underworld.diagnostics_runs(account_id, created_at);
+
 -- API role only. The schema is not listed in Supabase PostgREST.
 revoke all on schema underworld from anon, authenticated;
 revoke all on all tables in schema underworld from anon, authenticated;

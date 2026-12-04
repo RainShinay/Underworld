@@ -513,6 +513,71 @@ check(
 const trialAgain = await req('/api/account/trial', { method: 'POST', headers: subAuth })
 check('trial cannot be repeated', trialAgain.status === 409, trialAgain)
 
+
+// ---- Облачная история диагностики (метаданные, Pro) ------------------------
+function diagRun(overrides = {}) {
+  const base = {
+    id: 'diag-' + crypto.randomUUID(),
+    appVersion: '1.2.0',
+    createdAt: new Date(Date.now() - 180000).toISOString(),
+    tookMs: 1234,
+    total: 9,
+    counts: { ok: 6, warn: 2, fail: 1 },
+    issues: ['DNS 8.8.8.8 → google.com', 'Zapret (winws)']
+  }
+  return { ...base, ...overrides, counts: { ...base.counts, ...(overrides.counts || {}) } }
+}
+const diagUnauth = await req('/api/account/diagnostics')
+check('diagnostics history requires auth', diagUnauth.status === 401, diagUnauth)
+const diagConsent = await req('/api/account/diagnostics', {
+  method: 'POST', headers: subAuth, body: { consent: false, runs: [diagRun()] }
+})
+check('diagnostics history requires consent', diagConsent.status === 400 && diagConsent.json.error?.code === 'DIAGNOSTICS_CONSENT_REQUIRED', diagConsent)
+const diagLeak = await req('/api/account/diagnostics', {
+  method: 'POST', headers: subAuth,
+  body: { consent: true, runs: [{ ...diagRun(), detail: 'C:\\Users\\test\\.ssh\\id_ed25519+TOP-SECRET' }] }
+})
+check('diagnostics history rejects unknown fields', diagLeak.status === 400 && diagLeak.json.error?.code === 'INVALID_DIAGNOSTICS_RUN', diagLeak)
+const diagBadSum = await req('/api/account/diagnostics', {
+  method: 'POST', headers: subAuth,
+  body: { consent: true, runs: [diagRun({ total: 5, counts: { ok: 2, warn: 1, fail: 1 } })] }
+})
+check('diagnostics history validates counters', diagBadSum.status === 400 && diagBadSum.json.error?.code === 'INVALID_DIAGNOSTICS_COUNTS', diagBadSum)
+const diagBadId = await req('/api/account/diagnostics', {
+  method: 'POST', headers: subAuth, body: { consent: true, runs: [diagRun({ id: '../../../secret' })] }
+})
+check('diagnostics history validates ids', diagBadId.status === 400 && diagBadId.json.error?.code === 'INVALID_DIAGNOSTICS_ID', diagBadId)
+const diagFirst = diagRun()
+const diagUpload = await req('/api/account/diagnostics', {
+  method: 'POST', headers: subAuth, body: { consent: true, runs: [diagFirst] }
+})
+check('diagnostics history upload', diagUpload.status === 200 && diagUpload.json.accepted === 1, diagUpload)
+check('diagnostics history is metadata-only',
+  diagUpload.json.runs?.length === 1 &&
+  Object.keys(diagUpload.json.runs[0]).sort().join(',') === 'appVersion,counts,createdAt,id,issues,receivedAt,tookMs,total' &&
+  diagUpload.json.retentionDays === 180 && diagUpload.json.limit === 100 &&
+  !JSON.stringify(diagUpload.json).includes('TOP-SECRET') && !JSON.stringify(diagUpload.json).includes('.ssh'),
+  diagUpload
+)
+const diagDup = await req('/api/account/diagnostics', {
+  method: 'POST', headers: subAuth, body: { consent: true, runs: [diagFirst] }
+})
+check('diagnostics history upload is idempotent', diagDup.status === 200 && diagDup.json.accepted === 0 && diagDup.json.runs?.length === 1, diagDup)
+const diagSecond = diagRun({
+  createdAt: new Date(Date.now() - 30000).toISOString(), total: 4, counts: { ok: 2, warn: 1, fail: 1 }, issues: ['Telegram WebSocket']
+})
+const diagUpload2 = await req('/api/account/diagnostics', {
+  method: 'POST', headers: subAuth, body: { consent: true, runs: [diagSecond] }
+})
+const diagList = await req('/api/account/diagnostics', { headers: subAuth })
+check('diagnostics history newest first',
+  diagUpload2.status === 200 && diagUpload2.json.accepted === 1 &&
+  diagList.status === 200 && diagList.json.runs.length === 2 && diagList.json.runs[0].id === diagSecond.id &&
+  diagList.json.runs[0].issues.includes('Telegram WebSocket') &&
+  typeof diagList.json.runs[0].receivedAt === 'string',
+  { diagUpload2, diagList }
+)
+
 const raceEmail = 'race+' + Date.now() + '@example.com'
 const raceReg = await req('/api/auth/register', {
   method: 'POST', body: { email: raceEmail, password, name: 'Race Tester', acceptTerms: true }
@@ -546,6 +611,38 @@ check(
   raceOwnedA !== raceOwnedB && raceLoser.status === 409,
   { raceOwnedA, raceOwnedB, raceStatuses }
 )
+
+
+const diagFree = await req('/api/account/diagnostics', { headers: raceAuth })
+check('diagnostics history is gated by Pro', diagFree.status === 403 && diagFree.json.error?.code === 'PRO_REQUIRED', diagFree)
+const raceTrial = await req('/api/account/trial', { method: 'POST', headers: raceAuth })
+check('race account trial for diagnostics', raceTrial.status === 200 && raceTrial.json.account.plan === 'pro', raceTrial)
+const raceDiag = diagRun({ createdAt: new Date().toISOString() })
+const raceDiagUpload = await req('/api/account/diagnostics', {
+  method: 'POST', headers: raceAuth, body: { consent: true, runs: [raceDiag] }
+})
+check('race diagnostics upload', raceDiagUpload.status === 200 && raceDiagUpload.json.accepted === 1, raceDiagUpload)
+const crossDelete = await req('/api/account/diagnostics/' + diagSecond.id, { method: 'DELETE', headers: raceAuth })
+const raceDiagList = await req('/api/account/diagnostics', { headers: raceAuth })
+const subAfterCross = await req('/api/account/diagnostics', { headers: subAuth })
+check('diagnostics history is account-scoped',
+  crossDelete.status === 200 && crossDelete.json.removed === 0 &&
+  raceDiagList.json.runs?.length === 1 && raceDiagList.json.runs[0].id === raceDiag.id &&
+  subAfterCross.json.runs?.length === 2,
+  { crossDelete, raceDiagList, subAfterCross }
+)
+const diagDelete = await req('/api/account/diagnostics/' + diagSecond.id, { method: 'DELETE', headers: subAuth })
+const diagAfterDelete = await req('/api/account/diagnostics', { headers: subAuth })
+check('diagnostics history single delete',
+  diagDelete.status === 200 && diagDelete.json.removed === 1 &&
+  diagAfterDelete.json.runs?.length === 1 && diagAfterDelete.json.runs[0].id === diagFirst.id,
+  { diagDelete, diagAfterDelete }
+)
+const diagClear = await req('/api/account/diagnostics', { method: 'DELETE', headers: subAuth })
+const diagEmpty = await req('/api/account/diagnostics', { headers: subAuth })
+check('diagnostics history clear', diagClear.status === 200 && diagClear.json.removed === 1 && diagEmpty.json.runs?.length === 0, { diagClear, diagEmpty })
+const raceDiagClear = await req('/api/account/diagnostics', { method: 'DELETE', headers: raceAuth })
+check('race diagnostics cleanup', raceDiagClear.status === 200 && raceDiagClear.json.removed === 1, raceDiagClear)
 
 const portal = await fetch(base + '/account')
 const portalHtml = await portal.text()

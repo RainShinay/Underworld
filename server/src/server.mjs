@@ -62,6 +62,7 @@ const config = {
  privateKey: process.env.LICENSE_PRIVATE_KEY || '',
   keyPepper: process.env.LICENSE_KEY_PEPPER || '',
   retentionDays: envInt('TELEMETRY_RETENTION_DAYS', 90),
+  diagnosticsRetentionDays: Math.min(365, envInt('DIAGNOSTICS_RETENTION_DAYS', 180)),
   licenseRetentionDays: envInt('LICENSE_RETENTION_DAYS', 365),
   auditRetentionDays: envInt('ADMIN_AUDIT_RETENTION_DAYS', 730),
   trustProxy: process.env.TRUST_PROXY === '1'
@@ -140,7 +141,14 @@ await db.exec(
  'device_id TEXT, device_label TEXT, status TEXT NOT NULL DEFAULT \'pending\', ' +
  'account_id TEXT REFERENCES accounts(id) ON DELETE CASCADE, created_at TEXT NOT NULL, ' +
  'expires_at TEXT NOT NULL, approved_at TEXT, consumed_at TEXT);' +
- 'CREATE INDEX IF NOT EXISTS idx_device_auth_expiry ON device_authorizations(expires_at);'
+ 'CREATE INDEX IF NOT EXISTS idx_device_auth_expiry ON device_authorizations(expires_at);' +
+  'CREATE TABLE IF NOT EXISTS diagnostics_runs (' +
+  'account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, id TEXT NOT NULL, ' +
+  'app_version TEXT NOT NULL, created_at TEXT NOT NULL, took_ms INTEGER, total INTEGER NOT NULL, ' +
+  'ok_count INTEGER NOT NULL, warn_count INTEGER NOT NULL, fail_count INTEGER NOT NULL, ' +
+  'issues TEXT NOT NULL DEFAULT \'[]\', received_at TEXT NOT NULL, ' +
+  'PRIMARY KEY(account_id, id));' +
+  'CREATE INDEX IF NOT EXISTS idx_diagnostics_runs_account ON diagnostics_runs(account_id, created_at);'
 )
 }
 
@@ -316,6 +324,20 @@ const q = {
   insertEvent: db.prepare(
     'INSERT INTO telemetry_events (install_id, event, app_version, os, arch, locale, props, consent_version, created_at) ' +
     'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  ),
+  insertDiagnosticsRun: db.prepare(
+    'INSERT INTO diagnostics_runs (account_id, id, app_version, created_at, took_ms, total, ok_count, warn_count, fail_count, issues, received_at) ' +
+    'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(account_id, id) DO NOTHING'
+  ),
+  diagnosticsRunsByAccount: db.prepare(
+    'SELECT * FROM diagnostics_runs WHERE account_id = ? ORDER BY created_at DESC, received_at DESC LIMIT 100'
+  ),
+  deleteDiagnosticsRun: db.prepare('DELETE FROM diagnostics_runs WHERE account_id = ? AND id = ?'),
+  deleteAllDiagnosticsRuns: db.prepare('DELETE FROM diagnostics_runs WHERE account_id = ?'),
+  deleteOldDiagnosticsRuns: db.prepare('DELETE FROM diagnostics_runs WHERE account_id = ? AND created_at < ?'),
+  trimDiagnosticsRuns: db.prepare(
+    'DELETE FROM diagnostics_runs WHERE account_id = ? AND id NOT IN (' +
+    'SELECT id FROM diagnostics_runs WHERE account_id = ? ORDER BY created_at DESC, received_at DESC LIMIT 100)'
   ),
   accountCount: db.prepare('SELECT COUNT(*) AS c FROM accounts'),
   newAccounts: db.prepare('SELECT COUNT(*) AS c FROM accounts WHERE created_at >= ?'),
@@ -1081,6 +1103,143 @@ function validateTelemetry(body) {
   return { installId: body.installId, events }
 }
 
+function isRecord(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+const DIAGNOSTICS_BATCH_LIMIT = 20
+const DIAGNOSTICS_ISSUE_LIMIT = 12
+const DIAGNOSTICS_ISSUE_MAX = 160
+const DIAGNOSTICS_MAX_TOTAL = 1000
+const DIAGNOSTICS_MAX_TOOK_MS = 5 * 60 * 1000
+const DIAGNOSTICS_ID_RE = /^[A-Za-z0-9-]{8,64}$/
+const DIAGNOSTICS_ISO_RE = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/
+const DIAGNOSTICS_VERSION_RE = /^[A-Za-z0-9._+ -]{1,40}$/
+const DIAGNOSTICS_ISSUE_RE = /^[\p{L}\p{N} ._+:/()\-→]{1,160}$/u
+
+function diagnosticsInt(value, field, min, max) {
+  if (!Number.isInteger(value) || value < min || value > max) {
+    throw new HttpError(400, 'INVALID_DIAGNOSTICS_RUN', field + ' is invalid')
+  }
+  return value
+}
+
+function rejectUnknownKeys(value, allowed, code, message) {
+  for (const key of Object.keys(value)) {
+    if (!allowed.includes(key)) throw new HttpError(400, code, message)
+  }
+}
+
+function normalizeDiagnosticsIssue(value) {
+  if (typeof value !== 'string') throw new HttpError(400, 'INVALID_DIAGNOSTICS_ISSUE', 'Issue labels must be strings')
+  const label = value.trim().replace(/\s+/g, ' ')
+  if (label.length < 1 || label.length > DIAGNOSTICS_ISSUE_MAX || !DIAGNOSTICS_ISSUE_RE.test(label)) {
+    throw new HttpError(400, 'INVALID_DIAGNOSTICS_ISSUE', 'Issue label is invalid')
+  }
+  return label
+}
+
+function validateDiagnosticsUpload(body) {
+  rejectUnknownKeys(body, ['consent', 'runs'], 'INVALID_DIAGNOSTICS_UPLOAD', 'Body contains unknown fields')
+  if (body.consent !== true) {
+    throw new HttpError(400, 'DIAGNOSTICS_CONSENT_REQUIRED', 'Explicit diagnostics-history consent is required')
+  }
+  if (!Array.isArray(body.runs) || body.runs.length < 1 || body.runs.length > DIAGNOSTICS_BATCH_LIMIT) {
+    throw new HttpError(400, 'INVALID_DIAGNOSTICS_RUNS', 'runs must contain 1-' + DIAGNOSTICS_BATCH_LIMIT + ' items')
+  }
+  const runs = []
+  const seen = new Set()
+  let stale = 0
+  for (const raw of body.runs) {
+    if (!isRecord(raw)) throw new HttpError(400, 'INVALID_DIAGNOSTICS_RUN', 'Each run must be an object')
+    rejectUnknownKeys(raw, ['id', 'appVersion', 'createdAt', 'tookMs', 'total', 'counts', 'issues'], 'INVALID_DIAGNOSTICS_RUN', 'Run contains unknown fields')
+    if (typeof raw.id !== 'string' || !DIAGNOSTICS_ID_RE.test(raw.id)) {
+      throw new HttpError(400, 'INVALID_DIAGNOSTICS_ID', 'Run id is invalid')
+    }
+    if (seen.has(raw.id)) throw new HttpError(400, 'DUPLICATE_DIAGNOSTICS_ID', 'Duplicate run id')
+    seen.add(raw.id)
+    if (typeof raw.createdAt !== 'string' || !DIAGNOSTICS_ISO_RE.test(raw.createdAt)) {
+      throw new HttpError(400, 'INVALID_DIAGNOSTICS_RUN', 'createdAt must be an ISO timestamp')
+    }
+    const createdAtMs = Date.parse(raw.createdAt)
+    if (!Number.isFinite(createdAtMs) || createdAtMs > Date.now() + 5 * 60000) {
+      throw new HttpError(400, 'INVALID_DIAGNOSTICS_RUN', 'createdAt is invalid')
+    }
+    if (Date.now() - createdAtMs > config.diagnosticsRetentionDays * 864e5) {
+      stale += 1
+      continue
+    }
+    const appVersion = typeof raw.appVersion === 'string' && DIAGNOSTICS_VERSION_RE.test(raw.appVersion.trim())
+      ? raw.appVersion.trim()
+      : 'unknown'
+    const tookMs = raw.tookMs === undefined || raw.tookMs === null
+      ? null
+      : diagnosticsInt(raw.tookMs, 'tookMs', 0, DIAGNOSTICS_MAX_TOOK_MS)
+    const total = diagnosticsInt(raw.total, 'total', 0, DIAGNOSTICS_MAX_TOTAL)
+    if (!isRecord(raw.counts)) throw new HttpError(400, 'INVALID_DIAGNOSTICS_COUNTS', 'counts must be an object')
+    rejectUnknownKeys(raw.counts, ['ok', 'warn', 'fail'], 'INVALID_DIAGNOSTICS_COUNTS', 'counts contains unknown fields')
+    const ok = diagnosticsInt(raw.counts.ok, 'counts.ok', 0, DIAGNOSTICS_MAX_TOTAL)
+    const warn = diagnosticsInt(raw.counts.warn, 'counts.warn', 0, DIAGNOSTICS_MAX_TOTAL)
+    const fail = diagnosticsInt(raw.counts.fail, 'counts.fail', 0, DIAGNOSTICS_MAX_TOTAL)
+    if (ok + warn + fail !== total) throw new HttpError(400, 'INVALID_DIAGNOSTICS_COUNTS', 'counts must add up to total')
+    if (raw.issues !== undefined && !Array.isArray(raw.issues)) {
+      throw new HttpError(400, 'INVALID_DIAGNOSTICS_ISSUE', 'issues must be an array')
+    }
+    const rawIssues = raw.issues || []
+    if (rawIssues.length > DIAGNOSTICS_ISSUE_LIMIT) throw new HttpError(400, 'TOO_MANY_DIAGNOSTICS_ISSUES', 'issues has too many items')
+    const issues = []
+    for (const value of rawIssues) {
+      const label = normalizeDiagnosticsIssue(value)
+      if (!issues.includes(label)) issues.push(label)
+    }
+    runs.push({
+      id: raw.id,
+      appVersion,
+      createdAt: new Date(createdAtMs).toISOString(),
+      tookMs,
+      total,
+      ok,
+      warn,
+      fail,
+      issues: JSON.stringify(issues)
+    })
+  }
+  if (!runs.length) throw new HttpError(400, 'DIAGNOSTICS_EMPTY', 'No runs are inside the retention window')
+  return { runs, stale }
+}
+
+function diagnosticsCutoff() {
+  return new Date(Date.now() - config.diagnosticsRetentionDays * 864e5).toISOString()
+}
+
+function diagnosticsIssues(value) {
+  try {
+    const parsed = JSON.parse(String(value || '[]'))
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter((item) => typeof item === 'string').map((item) => item.slice(0, DIAGNOSTICS_ISSUE_MAX)).slice(0, DIAGNOSTICS_ISSUE_LIMIT)
+  } catch {
+    return []
+  }
+}
+
+function diagnosticsRunView(row) {
+  return {
+    id: row.id,
+    appVersion: row.app_version,
+    createdAt: row.created_at,
+    tookMs: typeof row.took_ms === 'number' ? row.took_ms : null,
+    total: Number(row.total) || 0,
+    counts: { ok: Number(row.ok_count) || 0, warn: Number(row.warn_count) || 0, fail: Number(row.fail_count) || 0 },
+    issues: diagnosticsIssues(row.issues),
+    receivedAt: row.received_at
+  }
+}
+
+async function accountDiagnosticsRuns(accountId) {
+  await q.deleteOldDiagnosticsRuns.run(accountId, diagnosticsCutoff())
+  return (await q.diagnosticsRunsByAccount.all(accountId)).map(diagnosticsRunView)
+}
+
 async function route(req, res) {
   const url = new URL(req.url || '/', 'http://localhost')
   const path = url.pathname.replace(/\/+$/, '') || '/'
@@ -1426,6 +1585,57 @@ if (path === '/api/account/privacy' && method === 'PATCH') {
  }
  await q.updatePrivacy.run(body.telemetry ? 1 : 0, nowIso(), account.id)
  return send(res, 200, { account: await publicAccount(await q.accountById.get(account.id)) })
+}
+
+if (path === '/api/account/diagnostics' && method === 'GET') {
+  await rateLimit(req, 'diagnostics-list', 90, 60 * 60000)
+  const { account } = await requireFeature(req, 'diagnostics-history')
+  return send(res, 200, {
+    runs: await accountDiagnosticsRuns(account.id),
+    retentionDays: config.diagnosticsRetentionDays,
+    limit: 100
+  })
+}
+
+if (path === '/api/account/diagnostics' && method === 'POST') {
+  await rateLimit(req, 'diagnostics-upload', 20, 15 * 60000)
+  const { account } = await requireFeature(req, 'diagnostics-history')
+  const body = await readJson(req)
+  const { runs, stale } = validateDiagnosticsUpload(body)
+  let accepted = 0
+  const receivedAt = nowIso()
+  await db.transaction(async () => {
+    for (const run of runs) {
+      const result = await q.insertDiagnosticsRun.run(
+        account.id, run.id, run.appVersion, run.createdAt, run.tookMs, run.total,
+        run.ok, run.warn, run.fail, run.issues, receivedAt
+      )
+      accepted += Number(result?.changes || 0)
+    }
+    await q.trimDiagnosticsRuns.run(account.id, account.id)
+  })
+  return send(res, 200, {
+    accepted,
+    skippedStale: stale,
+    runs: await accountDiagnosticsRuns(account.id),
+    retentionDays: config.diagnosticsRetentionDays,
+    limit: 100
+  })
+}
+
+if (path === '/api/account/diagnostics' && method === 'DELETE') {
+  await rateLimit(req, 'diagnostics-clear', 10, 15 * 60000)
+  const { account } = await requireFeature(req, 'diagnostics-history')
+  const result = await q.deleteAllDiagnosticsRuns.run(account.id)
+  return send(res, 200, { removed: Number(result?.changes || 0) })
+}
+
+const accountDiagnosticsMatch = /^\/api\/account\/diagnostics\/([A-Za-z0-9-]{8,64})$/.exec(path)
+if (accountDiagnosticsMatch && method === 'DELETE') {
+  await rateLimit(req, 'diagnostics-delete', 30, 15 * 60000)
+  const { account } = await requireFeature(req, 'diagnostics-history')
+  const result = await q.deleteDiagnosticsRun.run(account.id, accountDiagnosticsMatch[1])
+  return send(res, 200, { removed: Number(result?.changes || 0) })
 }
 
 if (path === '/api/account/trial' && method === 'POST') {

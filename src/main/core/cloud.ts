@@ -4,6 +4,15 @@ import { join } from 'path'
 import { getAppConfig, patchAppConfig } from '../config'
 import { DEFAULT_API_URL } from './api-config'
 import { appLog } from '../utils/app-logger'
+import { listDiagnosticsHistory } from './diagnostics-history'
+import {
+  buildCloudDiagnosticsUpload,
+  parseCloudDiagnosticsHistory,
+  parseCloudDiagnosticsRemoved,
+  parseCloudDiagnosticsUpload,
+  type CloudDiagnosticsHistoryData,
+  type CloudDiagnosticsUploadData
+} from './cloud-diagnostics'
 
 /**
  * Аккаунты Underworld Cloud.
@@ -353,6 +362,53 @@ export async function updateCloudDevice(
   }
   if (!data.license) throw new Error('CLOUD_BAD_RESPONSE')
   return data.license as CloudLicense
+}
+
+
+/**
+ * Облачная история диагностики — только метаданные.
+ *
+ * Main сам читает локальную историю и сам собирает payload: renderer не может
+ * подложить произвольный отчёт, путь или секрет. Отправка возможна лишь после
+ * явного согласия и только при активном Pro (проверяет сервер).
+ */
+export async function listCloudDiagnostics(): Promise<CloudDiagnosticsHistoryData> {
+  const data = await request('/api/account/diagnostics')
+  const parsed = parseCloudDiagnosticsHistory(data)
+  if (!parsed) throw new Error('CLOUD_BAD_RESPONSE')
+  return parsed
+}
+
+export async function uploadCloudDiagnostics(consent: unknown): Promise<CloudDiagnosticsUploadData & { skippedInvalid: number }> {
+  if (consent !== true) throw new Error('DIAGNOSTICS_CONSENT_REQUIRED')
+  const entries = await listDiagnosticsHistory()
+  const { runs, skipped } = buildCloudDiagnosticsUpload(entries)
+  if (!runs.length) {
+    throw new Error(skipped > 0 ? 'DIAGNOSTICS_HISTORY_INVALID' : 'DIAGNOSTICS_HISTORY_EMPTY')
+  }
+  const data = await request('/api/account/diagnostics', {
+    method: 'POST',
+    body: { consent: true, runs }
+  })
+  const parsed = parseCloudDiagnosticsUpload(data)
+  if (!parsed) throw new Error('CLOUD_BAD_RESPONSE')
+  return { ...parsed, skippedInvalid: skipped }
+}
+
+export async function deleteCloudDiagnosticsRun(id: string): Promise<number> {
+  const clean = String(id || '').trim()
+  if (!/^[A-Za-z0-9-]{8,64}$/.test(clean)) throw new Error('CLOUD_BAD_RESPONSE')
+  const data = await request('/api/account/diagnostics/' + clean, { method: 'DELETE' })
+  const removed = parseCloudDiagnosticsRemoved(data)
+  if (removed === null) throw new Error('CLOUD_BAD_RESPONSE')
+  return removed
+}
+
+export async function clearCloudDiagnostics(): Promise<number> {
+  const data = await request('/api/account/diagnostics', { method: 'DELETE' })
+  const removed = parseCloudDiagnosticsRemoved(data)
+  if (removed === null) throw new Error('CLOUD_BAD_RESPONSE')
+  return removed
 }
 
 /** Публичный каталог игр: работает без входа и без Pro. */

@@ -135,6 +135,11 @@ export const cloudSetEndpoint = (endpoint: string): Promise<CloudStatus> => invo
 export const cloudChangePassword = (currentPassword: string, newPassword: string): Promise<void> =>
   invoke('cloud:changePassword', currentPassword, newPassword)
 export const cloudOverview = (): Promise<CloudAccountOverview> => invoke('cloud:overview')
+export const cloudDiagnostics = (): Promise<CloudDiagnosticsHistory> => invoke('cloud:diagnostics')
+export const cloudDiagnosticsUpload = (consent: boolean): Promise<CloudDiagnosticsUploadResult> =>
+  invoke('cloud:diagnosticsUpload', consent)
+export const cloudDiagnosticsDelete = (id: string): Promise<number> => invoke('cloud:diagnosticsDelete', id)
+export const cloudDiagnosticsClear = (): Promise<number> => invoke('cloud:diagnosticsClear')
 export const cloudSessions = (): Promise<CloudSession[]> => invoke('cloud:sessions')
 export const cloudRevokeSession = (id: string): Promise<void> => invoke('cloud:revokeSession', id)
 export const cloudRevokeOtherSessions = (): Promise<number> => invoke('cloud:revokeOtherSessions')

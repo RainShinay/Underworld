@@ -153,6 +153,15 @@ const ensureSchema = async () => {
  'bucket TEXT NOT NULL, window_start BIGINT NOT NULL, count INTEGER NOT NULL, ' +
  'PRIMARY KEY (bucket, window_start))')
  await query('CREATE INDEX IF NOT EXISTS uw_rate_limits_window ON rate_limits(window_start)')
+  // Новые таблицы добавляем и в уже существующие БД: ensureSchema срабатывает
+  // только при первичном развёртывании и не обновляет живой Supabase.
+  await query('CREATE TABLE IF NOT EXISTS diagnostics_runs (' +
+    'account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, id TEXT NOT NULL, ' +
+    'app_version TEXT NOT NULL, created_at TEXT NOT NULL, took_ms INTEGER, total INTEGER NOT NULL, ' +
+    'ok_count INTEGER NOT NULL, warn_count INTEGER NOT NULL, fail_count INTEGER NOT NULL, ' +
+    'issues TEXT NOT NULL DEFAULT \'[]\', received_at TEXT NOT NULL, ' +
+    'PRIMARY KEY(account_id, id))')
+  await query('CREATE INDEX IF NOT EXISTS idx_diagnostics_runs_account ON diagnostics_runs(account_id, created_at)')
   return storage
 }
 
