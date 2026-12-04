@@ -63,6 +63,7 @@ const config = {
   keyPepper: process.env.LICENSE_KEY_PEPPER || '',
   retentionDays: envInt('TELEMETRY_RETENTION_DAYS', 90),
   diagnosticsRetentionDays: Math.min(365, envInt('DIAGNOSTICS_RETENTION_DAYS', 180)),
+  profileBackupRetentionDays: Math.min(365, envInt('PROFILE_BACKUP_RETENTION_DAYS', 90)),
   licenseRetentionDays: envInt('LICENSE_RETENTION_DAYS', 365),
   auditRetentionDays: envInt('ADMIN_AUDIT_RETENTION_DAYS', 730),
   trustProxy: process.env.TRUST_PROXY === '1'
@@ -148,7 +149,13 @@ await db.exec(
   'ok_count INTEGER NOT NULL, warn_count INTEGER NOT NULL, fail_count INTEGER NOT NULL, ' +
   'issues TEXT NOT NULL DEFAULT \'[]\', received_at TEXT NOT NULL, ' +
   'PRIMARY KEY(account_id, id));' +
-  'CREATE INDEX IF NOT EXISTS idx_diagnostics_runs_account ON diagnostics_runs(account_id, created_at);'
+  'CREATE INDEX IF NOT EXISTS idx_diagnostics_runs_account ON diagnostics_runs(account_id, created_at);' +
+  'CREATE TABLE IF NOT EXISTS profile_backups (' +
+  'account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, id TEXT NOT NULL, ' +
+  'app_version TEXT NOT NULL, created_at TEXT NOT NULL, bytes INTEGER NOT NULL, ' +
+  'envelope TEXT NOT NULL, received_at TEXT NOT NULL, ' +
+  'PRIMARY KEY(account_id, id));' +
+  'CREATE INDEX IF NOT EXISTS idx_profile_backups_account ON profile_backups(account_id, created_at);'
 )
 }
 
@@ -332,6 +339,22 @@ const q = {
   diagnosticsRunsByAccount: db.prepare(
     'SELECT * FROM diagnostics_runs WHERE account_id = ? ORDER BY created_at DESC, received_at DESC LIMIT 100'
   ),
+  insertProfileBackup: db.prepare(
+    'INSERT INTO profile_backups (account_id, id, app_version, created_at, bytes, envelope, received_at) ' +
+    'VALUES (?, ?, ?, ?, ?, ?, ?)'
+  ),
+  profileBackupsByAccount: db.prepare(
+    'SELECT id, app_version, created_at, bytes, received_at FROM profile_backups WHERE account_id = ? ' +
+    'ORDER BY created_at DESC, received_at DESC LIMIT 5'
+  ),
+  profileBackupById: db.prepare(
+    'SELECT id, app_version, created_at, bytes, received_at, envelope FROM profile_backups WHERE account_id = ? AND id = ?'
+  ),
+  countProfileBackups: db.prepare('SELECT COUNT(*) AS c FROM profile_backups WHERE account_id = ?'),
+  lockProfileBackupOwner: db.prepare('SELECT id FROM accounts WHERE id = ? FOR UPDATE'),
+  deleteProfileBackup: db.prepare('DELETE FROM profile_backups WHERE account_id = ? AND id = ?'),
+  deleteAllProfileBackups: db.prepare('DELETE FROM profile_backups WHERE account_id = ?'),
+  deleteOldProfileBackups: db.prepare('DELETE FROM profile_backups WHERE account_id = ? AND created_at < ?'),
   deleteDiagnosticsRun: db.prepare('DELETE FROM diagnostics_runs WHERE account_id = ? AND id = ?'),
   deleteAllDiagnosticsRuns: db.prepare('DELETE FROM diagnostics_runs WHERE account_id = ?'),
   deleteOldDiagnosticsRuns: db.prepare('DELETE FROM diagnostics_runs WHERE account_id = ? AND created_at < ?'),
@@ -780,7 +803,7 @@ function applyCors(req, res) {
   return false
 }
 
-async function readJson(req) {
+async function readJson(req, maxBytes = MAX_BODY) {
   const type = String(req.headers['content-type'] || '')
   if (!type.includes('application/json')) {
     throw new HttpError(415, 'JSON_REQUIRED', 'Content-Type must be application/json')
@@ -790,7 +813,7 @@ async function readJson(req) {
     const chunks = []
     req.on('data', (chunk) => {
       size += chunk.length
-      if (size > MAX_BODY) {
+      if (size > maxBytes) {
         reject(new HttpError(413, 'BODY_TOO_LARGE', 'Request body is too large'))
         req.destroy()
         return
@@ -1116,6 +1139,11 @@ const DIAGNOSTICS_ID_RE = /^[A-Za-z0-9-]{8,64}$/
 const DIAGNOSTICS_ISO_RE = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/
 const DIAGNOSTICS_VERSION_RE = /^[A-Za-z0-9._+ -]{1,40}$/
 const DIAGNOSTICS_ISSUE_RE = /^[\p{L}\p{N} ._+:/()\-→]{1,160}$/u
+const CLOUD_PROFILE_BACKUP_LIMIT = 5
+const CLOUD_PROFILE_BACKUP_MAX_BYTES = 768 * 1024
+const CLOUD_PROFILE_BACKUP_MAX_PAYLOAD_BYTES = 512 * 1024
+const CLOUD_PROFILE_BACKUP_FORMAT = 'underworld-backup'
+const CLOUD_PROFILE_BACKUP_PATH_RE = /^\/api\/account\/profile-backups\/([A-Za-z0-9-]{8,64})$/
 
 function diagnosticsInt(value, field, min, max) {
   if (!Number.isInteger(value) || value < min || value > max) {
@@ -1238,6 +1266,102 @@ function diagnosticsRunView(row) {
 async function accountDiagnosticsRuns(accountId) {
   await q.deleteOldDiagnosticsRuns.run(accountId, diagnosticsCutoff())
   return (await q.diagnosticsRunsByAccount.all(accountId)).map(diagnosticsRunView)
+}
+
+function profileBackupInvalid(message) {
+  return new HttpError(400, 'INVALID_PROFILE_BACKUP', message)
+}
+
+function profileBackupBase64(value, field, expectedBytes) {
+  if (typeof value !== 'string' || value.length === 0 || value.length > CLOUD_PROFILE_BACKUP_MAX_BYTES) {
+    throw profileBackupInvalid(field + ' must be base64 text')
+  }
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(value)) throw profileBackupInvalid(field + ' must be base64 text')
+  const buffer = Buffer.from(value, 'base64')
+  if (buffer.toString('base64') !== value) throw profileBackupInvalid(field + ' must be canonical base64')
+  if (expectedBytes !== undefined && buffer.length !== expectedBytes) {
+    throw profileBackupInvalid(field + ' has an invalid length')
+  }
+  return buffer
+}
+
+function validateCloudProfileBackupEnvelope(value) {
+  if (typeof value !== 'string') throw profileBackupInvalid('envelope must be a string')
+  const bytes = Buffer.byteLength(value, 'utf8')
+  if (bytes < 1 || bytes > CLOUD_PROFILE_BACKUP_MAX_BYTES) {
+    throw new HttpError(413, 'PROFILE_BACKUP_TOO_LARGE', 'Encrypted backup is too large')
+  }
+  let parsed
+  try {
+    parsed = JSON.parse(value)
+  } catch {
+    throw profileBackupInvalid('envelope must be valid JSON')
+  }
+  if (!isRecord(parsed)) throw profileBackupInvalid('envelope must be an object')
+  rejectUnknownKeys(
+    parsed,
+    ['format', 'version', 'createdAt', 'appVersion', 'kdf', 'cipher', 'payload'],
+    'INVALID_PROFILE_BACKUP',
+    'Envelope contains unknown fields'
+  )
+  if (parsed.format !== CLOUD_PROFILE_BACKUP_FORMAT || parsed.version !== 1) {
+    throw profileBackupInvalid('unsupported envelope format')
+  }
+  if (typeof parsed.createdAt !== 'string' || !DIAGNOSTICS_ISO_RE.test(parsed.createdAt)) {
+    throw profileBackupInvalid('createdAt must be an ISO timestamp')
+  }
+  const createdAtMs = Date.parse(parsed.createdAt)
+  if (!Number.isFinite(createdAtMs) || createdAtMs > Date.now() + 5 * 60000) {
+    throw profileBackupInvalid('createdAt is invalid')
+  }
+  if (Date.now() - createdAtMs > config.profileBackupRetentionDays * 864e5) {
+    throw new HttpError(400, 'PROFILE_BACKUP_EXPIRED', 'Encrypted backup is outside the retention window')
+  }
+  const appVersion = typeof parsed.appVersion === 'string' ? parsed.appVersion.trim() : ''
+  if (!appVersion || !DIAGNOSTICS_VERSION_RE.test(appVersion)) {
+    throw profileBackupInvalid('appVersion is invalid')
+  }
+  if (!isRecord(parsed.kdf)) throw profileBackupInvalid('kdf must be an object')
+  rejectUnknownKeys(parsed.kdf, ['name', 'N', 'r', 'p', 'salt'], 'INVALID_PROFILE_BACKUP', 'kdf contains unknown fields')
+  if (parsed.kdf.name !== 'scrypt' || parsed.kdf.N !== 32768 || parsed.kdf.r !== 8 || parsed.kdf.p !== 1) {
+    throw profileBackupInvalid('unsupported kdf parameters')
+  }
+  profileBackupBase64(parsed.kdf.salt, 'kdf.salt', 16)
+  if (!isRecord(parsed.cipher)) throw profileBackupInvalid('cipher must be an object')
+  rejectUnknownKeys(parsed.cipher, ['name', 'iv', 'tag'], 'INVALID_PROFILE_BACKUP', 'cipher contains unknown fields')
+  if (parsed.cipher.name !== 'aes-256-gcm') throw profileBackupInvalid('unsupported cipher')
+  profileBackupBase64(parsed.cipher.iv, 'cipher.iv', 12)
+  profileBackupBase64(parsed.cipher.tag, 'cipher.tag', 16)
+  const payload = profileBackupBase64(parsed.payload, 'payload')
+  if (payload.length < 1) throw profileBackupInvalid('payload is empty')
+  if (payload.length > CLOUD_PROFILE_BACKUP_MAX_PAYLOAD_BYTES) {
+    throw new HttpError(413, 'PROFILE_BACKUP_TOO_LARGE', 'Encrypted payload is too large')
+  }
+  return {
+    raw: value,
+    bytes,
+    createdAt: new Date(createdAtMs).toISOString(),
+    appVersion: appVersion.slice(0, 40)
+  }
+}
+
+function cloudProfileBackupCutoff() {
+  return new Date(Date.now() - config.profileBackupRetentionDays * 864e5).toISOString()
+}
+
+function cloudProfileBackupView(row) {
+  return {
+    id: row.id,
+    appVersion: row.app_version,
+    createdAt: row.created_at,
+    bytes: Number(row.bytes) || 0,
+    receivedAt: row.received_at
+  }
+}
+
+async function accountCloudProfileBackups(accountId) {
+  await q.deleteOldProfileBackups.run(accountId, cloudProfileBackupCutoff())
+  return (await q.profileBackupsByAccount.all(accountId)).map(cloudProfileBackupView)
 }
 
 async function route(req, res) {
@@ -1635,6 +1759,87 @@ if (accountDiagnosticsMatch && method === 'DELETE') {
   await rateLimit(req, 'diagnostics-delete', 30, 15 * 60000)
   const { account } = await requireFeature(req, 'diagnostics-history')
   const result = await q.deleteDiagnosticsRun.run(account.id, accountDiagnosticsMatch[1])
+  return send(res, 200, { removed: Number(result?.changes || 0) })
+}
+
+// ---- Облачный зашифрованный бэкап профилей (Pro) --------------------------
+// Сервер хранит только непрозрачный конверт AES-256-GCM. Пароль и расшифрованные
+// данные сюда не попадают; список отдаёт исключительно метаданные.
+if (path === '/api/account/profile-backups' && method === 'GET') {
+  await rateLimit(req, 'profile-backup-list', 90, 60 * 60000)
+  const { account } = await requireFeature(req, 'profiles-sync')
+  return send(res, 200, {
+    backups: await accountCloudProfileBackups(account.id),
+    retentionDays: config.profileBackupRetentionDays,
+    limit: CLOUD_PROFILE_BACKUP_LIMIT,
+    maxBytes: CLOUD_PROFILE_BACKUP_MAX_BYTES
+  })
+}
+
+if (path === '/api/account/profile-backups' && method === 'POST') {
+  await rateLimit(req, 'profile-backup-upload', 10, 15 * 60000)
+  const { account } = await requireFeature(req, 'profiles-sync')
+  const body = await readJson(req, CLOUD_PROFILE_BACKUP_MAX_BYTES + 16 * 1024)
+  rejectUnknownKeys(body, ['consent', 'envelope'], 'INVALID_PROFILE_BACKUP_UPLOAD', 'Body contains unknown fields')
+  if (body.consent !== true) {
+    throw new HttpError(400, 'PROFILE_BACKUP_CONSENT_REQUIRED', 'Explicit encrypted-backup consent is required')
+  }
+  const envelope = validateCloudProfileBackupEnvelope(body.envelope)
+  const id = crypto.randomUUID()
+  const receivedAt = nowIso()
+  await db.transaction(async () => {
+    // На PostgreSQL два устройства могли одновременно увидеть четыре копии и
+    // обе вставить пятую. Блокировка строки аккаунта сериализует загрузки.
+    if (db.kind === 'postgres') await q.lockProfileBackupOwner.get(account.id)
+    await q.deleteOldProfileBackups.run(account.id, cloudProfileBackupCutoff())
+    const count = Number((await q.countProfileBackups.get(account.id))?.c || 0)
+    if (count >= CLOUD_PROFILE_BACKUP_LIMIT) {
+      throw new HttpError(409, 'PROFILE_BACKUP_LIMIT_REACHED', 'Cloud backup limit is reached')
+    }
+    await q.insertProfileBackup.run(
+      account.id, id, envelope.appVersion, envelope.createdAt, envelope.bytes, envelope.raw, receivedAt
+    )
+  })
+  return send(res, 200, {
+    backup: {
+      id,
+      appVersion: envelope.appVersion,
+      createdAt: envelope.createdAt,
+      bytes: envelope.bytes,
+      receivedAt
+    },
+    backups: await accountCloudProfileBackups(account.id),
+    retentionDays: config.profileBackupRetentionDays,
+    limit: CLOUD_PROFILE_BACKUP_LIMIT,
+    maxBytes: CLOUD_PROFILE_BACKUP_MAX_BYTES
+  })
+}
+
+if (path === '/api/account/profile-backups' && method === 'DELETE') {
+  await rateLimit(req, 'profile-backup-clear', 10, 15 * 60000)
+  const { account } = await requireFeature(req, 'profiles-sync')
+  const result = await q.deleteAllProfileBackups.run(account.id)
+  return send(res, 200, { removed: Number(result?.changes || 0) })
+}
+
+const cloudProfileBackupMatch = CLOUD_PROFILE_BACKUP_PATH_RE.exec(path)
+if (cloudProfileBackupMatch && method === 'GET') {
+  await rateLimit(req, 'profile-backup-download', 30, 15 * 60000)
+  const { account } = await requireFeature(req, 'profiles-sync')
+  const row = await q.profileBackupById.get(account.id, cloudProfileBackupMatch[1])
+  if (!row || row.created_at < cloudProfileBackupCutoff()) {
+    if (row) await q.deleteProfileBackup.run(account.id, row.id)
+    throw new HttpError(404, 'PROFILE_BACKUP_NOT_FOUND', 'Encrypted backup was not found')
+  }
+  return send(res, 200, {
+    backup: { ...cloudProfileBackupView(row), envelope: row.envelope }
+  })
+}
+
+if (cloudProfileBackupMatch && method === 'DELETE') {
+  await rateLimit(req, 'profile-backup-delete', 30, 15 * 60000)
+  const { account } = await requireFeature(req, 'profiles-sync')
+  const result = await q.deleteProfileBackup.run(account.id, cloudProfileBackupMatch[1])
   return send(res, 200, { removed: Number(result?.changes || 0) })
 }
 

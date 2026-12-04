@@ -162,6 +162,12 @@ const ensureSchema = async () => {
     'issues TEXT NOT NULL DEFAULT \'[]\', received_at TEXT NOT NULL, ' +
     'PRIMARY KEY(account_id, id))')
   await query('CREATE INDEX IF NOT EXISTS idx_diagnostics_runs_account ON diagnostics_runs(account_id, created_at)')
+  await query('CREATE TABLE IF NOT EXISTS profile_backups (' +
+    'account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, id TEXT NOT NULL, ' +
+    'app_version TEXT NOT NULL, created_at TEXT NOT NULL, bytes INTEGER NOT NULL, ' +
+    'envelope TEXT NOT NULL, received_at TEXT NOT NULL, ' +
+    'PRIMARY KEY(account_id, id))')
+  await query('CREATE INDEX IF NOT EXISTS idx_profile_backups_account ON profile_backups(account_id, created_at)')
   return storage
 }
 

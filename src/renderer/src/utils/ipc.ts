@@ -138,6 +138,15 @@ export const cloudOverview = (): Promise<CloudAccountOverview> => invoke('cloud:
 export const cloudDiagnostics = (): Promise<CloudDiagnosticsHistory> => invoke('cloud:diagnostics')
 export const cloudDiagnosticsUpload = (consent: boolean): Promise<CloudDiagnosticsUploadResult> =>
   invoke('cloud:diagnosticsUpload', consent)
+export const cloudProfileBackups = (): Promise<CloudProfileBackupHistory> => invoke('cloud:profileBackups')
+export const cloudProfileBackupsUpload = (consent: boolean, password: string): Promise<CloudProfileBackupUploadResult> =>
+  invoke('cloud:profileBackupsUpload', consent, password)
+export const cloudProfileBackupsDownload = (id: string): Promise<{ path: string; bytes: number } | null> =>
+  invoke('cloud:profileBackupsDownload', id)
+export const cloudProfileBackupsInspect = (id: string, password: string): Promise<ProfileBackupPreview> =>
+  invoke('cloud:profileBackupsInspect', id, password)
+export const cloudProfileBackupsDelete = (id: string): Promise<number> => invoke('cloud:profileBackupsDelete', id)
+export const cloudProfileBackupsClear = (): Promise<number> => invoke('cloud:profileBackupsClear')
 export const cloudDiagnosticsDelete = (id: string): Promise<number> => invoke('cloud:diagnosticsDelete', id)
 export const cloudDiagnosticsClear = (): Promise<number> => invoke('cloud:diagnosticsClear')
 export const cloudSessions = (): Promise<CloudSession[]> => invoke('cloud:sessions')

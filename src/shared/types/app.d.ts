@@ -365,6 +365,30 @@ interface CloudDiagnosticsUploadResult extends CloudDiagnosticsHistory {
   skippedInvalid: number
 }
 
+interface CloudProfileBackupMeta {
+  id: string
+  appVersion: string
+  createdAt: string
+  bytes: number
+  receivedAt: string
+}
+
+interface CloudProfileBackupHistory {
+  backups: CloudProfileBackupMeta[]
+  retentionDays: number
+  limit: number
+  maxBytes: number
+}
+
+interface CloudProfileBackupUploadResult extends CloudProfileBackupHistory {
+  backup: CloudProfileBackupMeta
+}
+
+interface CloudProfileBackupDownload extends CloudProfileBackupMeta {
+  /** Непрозрачный конверт AES-256-GCM; расшифровывается только локально. */
+  envelope: string
+}
+
 interface TelemetryStatus {
   enabled: boolean
   available: boolean

@@ -21,7 +21,8 @@
     "test:backup": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/profile-backup.test.mjs",
     "test:import": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/config-import.test.mjs",
     "test:clouddiag": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/cloud-diagnostics.test.mjs",
-    "test": "npm run test:license && npm run test:games && npm run test:backup && npm run test:import && npm run test:clouddiag && npm run test:server"
+    "test:cloudbackup": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/cloud-profile-backup.test.mjs",
+    "test": "npm run test:license && npm run test:games && npm run test:backup && npm run test:import && npm run test:clouddiag && npm run test:cloudbackup && npm run test:server"
   },
   "dependencies": {
     "@electron-toolkit/preload": "^3.0.2",

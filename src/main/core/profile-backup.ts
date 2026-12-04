@@ -14,9 +14,11 @@ import {
   assertProfileBackupPassword,
   decodeProfileBackup,
   encodeProfileBackup,
+  profileBackupEnvelopeInfo,
   profileBackupStats,
   validateProfileBackupPayload
 } from './profile-backup-format'
+import { CLOUD_PROFILE_BACKUP_MAX_BYTES } from '../../shared/cloud-profile-backup'
 import type { ProfileBackupPayload, ProfileBackupStats } from './profile-backup-format'
 import { readSubStore, writeSubStore } from './subscriptions'
 
@@ -27,6 +29,8 @@ interface PendingRestore {
   at: number
   fileName: string
   payload: ProfileBackupPayload
+  /** Cloud previews are authorized by the account's Pro plan on the server. */
+  cloud?: boolean
 }
 
 export interface ProfileBackupCreateResult extends ProfileBackupStats {
@@ -106,6 +110,38 @@ function makePreview(token: string, fileName: string, payload: ProfileBackupPayl
   }
 }
 
+interface EncryptedProfileBackup {
+  raw: string
+  bytes: number
+  createdAt: string
+  appVersion: string
+  stats: ProfileBackupStats
+}
+
+async function encryptCurrentProfile(passphrase: string): Promise<EncryptedProfileBackup> {
+  const config = await getAppConfig()
+  const store = readSubStore()
+  const payload = validateProfileBackupPayload({
+    version: 1,
+    createdAt: new Date().toISOString(),
+    appVersion: app.getVersion(),
+    config,
+    store
+  })
+  const raw = await encodeProfileBackup(payload, passphrase)
+  const bytes = Buffer.byteLength(raw, 'utf8')
+  if (bytes > MAX_PROFILE_BACKUP_BYTES) {
+    throw new ProfileBackupError('BACKUP_TOO_LARGE')
+  }
+  return {
+    raw,
+    bytes,
+    createdAt: payload.createdAt,
+    appVersion: payload.appVersion,
+    stats: profileBackupStats(payload)
+  }
+}
+
 /**
  * Сохраняет зашифрованную копию профилей, подписок и настроек.
  *
@@ -125,28 +161,89 @@ export async function createProfileBackup(password: unknown): Promise<ProfileBac
     const result = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options)
     if (result.canceled || !result.filePath) return null
 
-    const config = await getAppConfig()
-    const store = readSubStore()
-    const payload = validateProfileBackupPayload({
-      version: 1,
-      createdAt: new Date().toISOString(),
-      appVersion: app.getVersion(),
-      config,
-      store
-    })
-    const raw = await encodeProfileBackup(payload, passphrase)
-    if (Buffer.byteLength(raw, 'utf8') > MAX_PROFILE_BACKUP_BYTES) {
-      throw new ProfileBackupError('BACKUP_TOO_LARGE')
-    }
-    await writePrivateFile(result.filePath, raw)
-    const stats = profileBackupStats(payload)
-    appLog('info', 'Шифрованный бэкап профилей создан: ' + basename(result.filePath) + ' (' + stats.accounts + ' аккаунтов, ' + stats.subscriptions + ' подписок)')
+    const built = await encryptCurrentProfile(passphrase)
+    await writePrivateFile(result.filePath, built.raw)
+    appLog('info', 'Шифрованный бэкап профилей создан: ' + basename(result.filePath) + ' (' + built.stats.accounts + ' аккаунтов, ' + built.stats.subscriptions + ' подписок)')
     return {
       path: result.filePath,
-      bytes: Buffer.byteLength(raw, 'utf8'),
-      createdAt: payload.createdAt,
-      ...stats
+      bytes: built.bytes,
+      createdAt: built.createdAt,
+      ...built.stats
     }
+  })
+}
+
+export interface ProfileBackupCloudBuild extends ProfileBackupStats {
+  raw: string
+  bytes: number
+  createdAt: string
+  appVersion: string
+}
+
+/**
+ * Собирает шифрованный конверт для отправки в облако. Пароль используется
+ * только локально; наружу уходит непрозрачный JSON и ничего больше.
+ */
+export async function buildProfileBackupForCloud(password: unknown): Promise<ProfileBackupCloudBuild> {
+  return withBackupLock('create', async () => {
+    const passphrase = assertProfileBackupPassword(password)
+    const built = await encryptCurrentProfile(passphrase)
+    if (built.bytes > CLOUD_PROFILE_BACKUP_MAX_BYTES) {
+      throw new ProfileBackupError('BACKUP_TOO_LARGE')
+    }
+    appLog('info', 'Создан шифрованный конверт для облачного бэкапа: ' + built.stats.accounts + ' аккаунтов, ' + built.stats.subscriptions + ' подписок')
+    return {
+      raw: built.raw,
+      bytes: built.bytes,
+      createdAt: built.createdAt,
+      appVersion: built.appVersion,
+      ...built.stats
+    }
+  })
+}
+
+/**
+ * Скачивает конверт, проверяет пароль и готовит предпросмотр. Замена настроек
+ * по-прежнему требует отдельного applyProfileBackup с одноразовым токеном.
+ */
+export async function stageCloudProfileBackup(rawValue: unknown, password: unknown): Promise<ProfileBackupPreview> {
+  return withBackupLock('inspect', async () => {
+    const passphrase = assertProfileBackupPassword(password)
+    if (typeof rawValue !== 'string' || rawValue.length === 0) {
+      throw new ProfileBackupError('BACKUP_INVALID')
+    }
+    const bytes = Buffer.byteLength(rawValue, 'utf8')
+    if (bytes > CLOUD_PROFILE_BACKUP_MAX_BYTES) throw new ProfileBackupError('BACKUP_TOO_LARGE')
+    const payload = await decodeProfileBackup(rawValue, passphrase)
+    const fileName = 'underworld-cloud-' + payload.createdAt.slice(0, 10) + PROFILE_BACKUP_EXTENSION
+    const token = randomUUID()
+    prunePending()
+    pending.set(token, { at: Date.now(), fileName, payload, cloud: true })
+    appLog('info', 'Облачный бэкап профилей проверен: ' + payload.createdAt)
+    return makePreview(token, fileName, payload)
+  })
+}
+
+/** Сохраняет облачный конверт на диск без расшифровки: пароль не нужен. */
+export async function saveCloudProfileBackup(rawValue: unknown): Promise<{ path: string; bytes: number } | null> {
+  return withBackupLock('create', async () => {
+    if (typeof rawValue !== 'string' || rawValue.length === 0) {
+      throw new ProfileBackupError('BACKUP_INVALID')
+    }
+    const bytes = Buffer.byteLength(rawValue, 'utf8')
+    if (bytes > CLOUD_PROFILE_BACKUP_MAX_BYTES) throw new ProfileBackupError('BACKUP_TOO_LARGE')
+    profileBackupEnvelopeInfo(rawValue)
+    const win = parentWindow()
+    const options = {
+      title: mt('dialog.backupCreate'),
+      defaultPath: nextFileName(),
+      filters: [{ name: mt('dialog.backupFilter'), extensions: [PROFILE_BACKUP_EXTENSION.slice(1)] }]
+    }
+    const result = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options)
+    if (result.canceled || !result.filePath) return null
+    await writePrivateFile(result.filePath, rawValue)
+    appLog('info', 'Облачный бэкап сохранён на диск: ' + basename(result.filePath))
+    return { path: result.filePath, bytes }
   })
 }
 
@@ -189,15 +286,17 @@ export async function inspectProfileBackup(password: unknown): Promise<ProfileBa
  */
 export async function applyProfileBackup(token: unknown): Promise<ProfileBackupApplyResult> {
   return withBackupLock('apply', async () => {
-    await requirePro('profiles-sync')
     if (typeof token !== 'string' || token.length === 0 || token.length > 64) {
       throw new ProfileBackupError('BACKUP_INVALID')
     }
     const entry = pending.get(token)
-    pending.delete(token)
     if (!entry || Date.now() - entry.at > PENDING_TTL_MS) {
       throw new ProfileBackupError('BACKUP_INVALID')
     }
+    // Локальные файлы требуют ключ Pro. Облачные копии уже проверены
+    // сервером на плане аккаунта; повторная локальная проверка ломала вход.
+    if (!entry.cloud) await requirePro('profiles-sync')
+    pending.delete(token)
 
     let previousConfig: AppConfig
     let previousStore: SubStore

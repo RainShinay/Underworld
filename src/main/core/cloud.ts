@@ -13,6 +13,19 @@ import {
   type CloudDiagnosticsHistoryData,
   type CloudDiagnosticsUploadData
 } from '../../shared/cloud-diagnostics'
+import {
+  parseCloudProfileBackupDownload,
+  parseCloudProfileBackupHistory,
+  parseCloudProfileBackupRemoved,
+  parseCloudProfileBackupUpload,
+  type CloudProfileBackupHistoryData,
+  type CloudProfileBackupUploadData
+} from '../../shared/cloud-profile-backup'
+import {
+  buildProfileBackupForCloud,
+  saveCloudProfileBackup,
+  stageCloudProfileBackup as stageCloudProfileBackupLocal
+} from './profile-backup'
 
 /**
  * Аккаунты Underworld Cloud.
@@ -407,6 +420,73 @@ export async function deleteCloudDiagnosticsRun(id: string): Promise<number> {
 export async function clearCloudDiagnostics(): Promise<number> {
   const data = await request('/api/account/diagnostics', { method: 'DELETE' })
   const removed = parseCloudDiagnosticsRemoved(data)
+  if (removed === null) throw new Error('CLOUD_BAD_RESPONSE')
+  return removed
+}
+
+// ---- Облачный зашифрованный бэкап профилей (Pro) --------------------------
+// На сервер уходит только конверт из buildProfileBackupForCloud. Пароль
+// остаётся в main-процессе и не попадает ни в запрос, ни в журнал.
+export async function listCloudProfileBackups(): Promise<CloudProfileBackupHistoryData> {
+  const data = await request('/api/account/profile-backups')
+  const parsed = parseCloudProfileBackupHistory(data)
+  if (!parsed) throw new Error('CLOUD_BAD_RESPONSE')
+  return parsed
+}
+
+export async function uploadCloudProfileBackup(consent: unknown, password: unknown): Promise<CloudProfileBackupUploadData> {
+  if (consent !== true) throw new Error('PROFILE_BACKUP_CONSENT_REQUIRED')
+  let built: Awaited<ReturnType<typeof buildProfileBackupForCloud>>
+  try {
+    built = await buildProfileBackupForCloud(password)
+  } catch (error) {
+    const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : 'UNKNOWN'
+    const stack = error instanceof Error && error.stack ? ' ' + error.stack.split('\n').slice(0, 4).join(' | ') : ''
+    appLog('error', 'Не удалось собрать облачный бэкап профилей: ' + code + stack)
+    throw error
+  }
+  const data = await request('/api/account/profile-backups', {
+    method: 'POST',
+    body: { consent: true, envelope: built.raw }
+  })
+  const parsed = parseCloudProfileBackupUpload(data)
+  if (!parsed) throw new Error('CLOUD_BAD_RESPONSE')
+  return parsed
+}
+
+async function fetchCloudProfileBackup(id: string): Promise<import('../../shared/cloud-profile-backup').CloudProfileBackupDownloadData> {
+  const clean = String(id || '').trim()
+  if (!/^[A-Za-z0-9-]{8,64}$/.test(clean)) throw new Error('CLOUD_BAD_RESPONSE')
+  const data = await request('/api/account/profile-backups/' + clean)
+  const parsed = parseCloudProfileBackupDownload(data)
+  if (!parsed) throw new Error('CLOUD_BAD_RESPONSE')
+  return parsed
+}
+
+/** Скачивает конверт в выбранный файл; пароль для этого не нужен. */
+export async function downloadCloudProfileBackup(id: string): Promise<{ path: string; bytes: number } | null> {
+  const backup = await fetchCloudProfileBackup(id)
+  return saveCloudProfileBackup(backup.envelope)
+}
+
+/** Проверяет скачанный конверт паролем и открывает предпросмотр восстановления. */
+export async function inspectCloudProfileBackup(id: string, password: unknown): Promise<import('./profile-backup').ProfileBackupPreview> {
+  const backup = await fetchCloudProfileBackup(id)
+  return stageCloudProfileBackupLocal(backup.envelope, password)
+}
+
+export async function deleteCloudProfileBackup(id: string): Promise<number> {
+  const clean = String(id || '').trim()
+  if (!/^[A-Za-z0-9-]{8,64}$/.test(clean)) throw new Error('CLOUD_BAD_RESPONSE')
+  const data = await request('/api/account/profile-backups/' + clean, { method: 'DELETE' })
+  const removed = parseCloudProfileBackupRemoved(data)
+  if (removed === null) throw new Error('CLOUD_BAD_RESPONSE')
+  return removed
+}
+
+export async function clearCloudProfileBackups(): Promise<number> {
+  const data = await request('/api/account/profile-backups', { method: 'DELETE' })
+  const removed = parseCloudProfileBackupRemoved(data)
   if (removed === null) throw new Error('CLOUD_BAD_RESPONSE')
   return removed
 }

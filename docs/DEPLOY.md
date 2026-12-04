@@ -10,6 +10,7 @@
 | Сайт | <https://underworld-nu.vercel.app/> | production, Vercel |
 | API | <https://underworld-api.vercel.app> | production, Vercel |
 | Облачная диагностика (API) | <https://underworld-api.vercel.app/api/account/diagnostics> | production; без входа `401`, Pro + явное согласие, только метаданные; сравнение проверок — на клиенте |
+| Облачные копии профилей (API) | <https://underworld-api.vercel.app/api/account/profile-backups> | production с 2026-12-05; без входа `401`, Pro-аккаунт, только шифртекст, до 5 копий по 768 КиБ, 90 дней |
 | Поддержка | <https://underworld-nu.vercel.app/support> | production, Vercel; контакты из `config.js`, пока бот не запущен |
 | Проверка API | <https://underworld-api.vercel.app/api/health> | `200 {"ok":true}` |
 | Установщик | [Underworld_x64.exe](https://github.com/RainShinay/Underworld-Releases/releases/download/v1.1.0/Underworld_x64.exe) | 87 361 729 Б, SHA-256 `fd558a21…cb9ed` |
@@ -20,9 +21,11 @@
 В исходниках сейчас 1.2.0, но в таблице выше — **последний опубликованный и
 проверенный** выпуск 1.1.0. Ссылки, размеры и SHA-256 на 1.2.0 меняются только
 после фактической загрузки обоих файлов и проверки хешей; нельзя обещать
-несуществующий установщик. Серверный API с облачной историей уже задеплоен и
-проверен (`401` без входа, health/каталог `200`); в опубликованном клиенте
-1.1.0 карточки нет — она в локальной сборке 1.2.0.
+несуществующий установщик. Серверный API с облачной историей и облачными
+копиями профилей задеплоен и проверен 2026-12-05: health — `200`, GET/DELETE
+`/api/account/profile-backups` без входа — `401`, миграция `profile_backups`
+выполняется при старте. В опубликованном клиенте 1.1.0 этих карточек нет — они
+в локальной сборке 1.2.0. Реальная Pro-загрузка на production не выполнялась.
 
 Проверка контрольной суммы после скачивания:
 
@@ -95,12 +98,15 @@ pnpm build:win
 ```
 
 Артефакты — в `dist-release`. До публикации проверить:
-- `pnpm test` и оба typecheck зелёные, `config-import.test.mjs` — 11/11,
-  `cloud-diagnostics.test.mjs` — 11/11;
+- `pnpm test` и оба typecheck зелёные, `profile-backup.test.mjs` — 11/11,
+  `config-import.test.mjs` — 11/11, `cloud-diagnostics.test.mjs` — 11/11,
+  `cloud-profile-backup.test.mjs` — 7/7, API — 133 проверки;
 - `config:export` не содержит `license`, `licenseDeviceId`, `tgws.secret`,
   `warp.key`; импорт показывает предпросмотр, сохраняет лицензию, создаёт
   снимок `before-import` и применяется только по одноразовому токену;
 - шифрованный бэкап профилей восстанавливается под паролем на чистом профиле;
+- облачная копия загружается только после согласия, содержит только конверт,
+  не принимает пароль/открытые данные, не превышает 5 копий и 90 дней;
 - сравнение облачных проверок строится на метаданных, не отправляет полный
   отчёт и корректно отклоняет одинаковые/битые прогоны;
 - `latest.yml` содержит новую версию и имя файла;

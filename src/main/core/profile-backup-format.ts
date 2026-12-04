@@ -338,17 +338,26 @@ function cleanConfig(value: unknown): AppConfig {
 }
 
 export function validateProfileBackupPayload(value: unknown): ProfileBackupPayload {
-  if (!isRecord(value)) invalid()
-  assertSafeObject(value)
-  if (value.version !== PROFILE_BACKUP_VERSION) invalid()
-  const createdAt = readDate(value.createdAt)
-  const appVersion = readString(value.appVersion, MAX_APP_VERSION, 'appVersion')
+  // Runtime-конфиг содержит необязательные поля со значением undefined, а в
+  // JSON их нет. Сначала приводим вход к JSON-виду: так сборка локального
+  // бэкапа не падает на здоровом состоянии, а undefined не попадает в файл.
+  let normalized: unknown
+  try {
+    normalized = JSON.parse(JSON.stringify(value))
+  } catch {
+    invalid()
+  }
+  if (!isRecord(normalized)) invalid()
+  assertSafeObject(normalized)
+  if (normalized.version !== PROFILE_BACKUP_VERSION) invalid()
+  const createdAt = readDate(normalized.createdAt)
+  const appVersion = readString(normalized.appVersion, MAX_APP_VERSION, 'appVersion')
   return {
     version: 1,
     createdAt,
     appVersion,
-    config: cleanConfig(value.config),
-    store: cleanStore(value.store)
+    config: cleanConfig(normalized.config),
+    store: cleanStore(normalized.store)
   }
 }
 

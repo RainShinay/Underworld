@@ -615,6 +615,8 @@ check(
 
 const diagFree = await req('/api/account/diagnostics', { headers: raceAuth })
 check('diagnostics history is gated by Pro', diagFree.status === 403 && diagFree.json.error?.code === 'PRO_REQUIRED', diagFree)
+const cloudBackupFree = await req('/api/account/profile-backups', { headers: raceAuth })
+check('cloud profile backups are gated by Pro', cloudBackupFree.status === 403 && cloudBackupFree.json.error?.code === 'PRO_REQUIRED', cloudBackupFree)
 const raceTrial = await req('/api/account/trial', { method: 'POST', headers: raceAuth })
 check('race account trial for diagnostics', raceTrial.status === 200 && raceTrial.json.account.plan === 'pro', raceTrial)
 const raceDiag = diagRun({ createdAt: new Date().toISOString() })
@@ -643,6 +645,112 @@ const diagEmpty = await req('/api/account/diagnostics', { headers: subAuth })
 check('diagnostics history clear', diagClear.status === 200 && diagClear.json.removed === 1 && diagEmpty.json.runs?.length === 0, { diagClear, diagEmpty })
 const raceDiagClear = await req('/api/account/diagnostics', { method: 'DELETE', headers: raceAuth })
 check('race diagnostics cleanup', raceDiagClear.status === 200 && raceDiagClear.json.removed === 1, raceDiagClear)
+
+// ---- Облачный зашифрованный бэкап профилей (Pro) --------------------------
+function cloudBackupEnvelope(offsetMs = 0) {
+  return JSON.stringify({
+    format: 'underworld-backup',
+    version: 1,
+    createdAt: new Date(Date.now() + offsetMs).toISOString(),
+    appVersion: '1.2.0',
+    kdf: {
+      name: 'scrypt',
+      N: 32768,
+      r: 8,
+      p: 1,
+      salt: crypto.randomBytes(16).toString('base64')
+    },
+    cipher: {
+      name: 'aes-256-gcm',
+      iv: crypto.randomBytes(12).toString('base64'),
+      tag: crypto.randomBytes(16).toString('base64')
+    },
+    payload: crypto.randomBytes(64).toString('base64')
+  })
+}
+const bkpUnauth = await req('/api/account/profile-backups')
+check('cloud backups require auth', bkpUnauth.status === 401, bkpUnauth)
+const bkpConsent = await req('/api/account/profile-backups', {
+  method: 'POST', headers: subAuth, body: { consent: false, envelope: cloudBackupEnvelope() }
+})
+check('cloud backups require explicit consent',
+  bkpConsent.status === 400 && bkpConsent.json.error?.code === 'PROFILE_BACKUP_CONSENT_REQUIRED', bkpConsent)
+const bkpInvalid = await req('/api/account/profile-backups', {
+  method: 'POST', headers: subAuth, body: { consent: true, envelope: '{"format":"nope"}' }
+})
+check('cloud backups validate the envelope',
+  bkpInvalid.status === 400 && bkpInvalid.json.error?.code === 'INVALID_PROFILE_BACKUP', bkpInvalid)
+
+const bkpExpired = await req('/api/account/profile-backups', {
+  method: 'POST', headers: subAuth,
+  body: { consent: true, envelope: cloudBackupEnvelope(-91 * 864e5) }
+})
+check('cloud backup rejects an expired envelope',
+  bkpExpired.status === 400 && bkpExpired.json.error?.code === 'PROFILE_BACKUP_EXPIRED', bkpExpired)
+const bkpUploads = []
+const bkpEnvelopes = []
+for (let i = 0; i < 5; i += 1) {
+  const envelope = cloudBackupEnvelope(-60000 - i * 1000)
+  bkpEnvelopes.push(envelope)
+  bkpUploads.push(await req('/api/account/profile-backups', {
+    method: 'POST', headers: subAuth, body: { consent: true, envelope }
+  }))
+}
+const bkpFirst = bkpUploads[0]
+check('cloud backup upload',
+  bkpFirst.status === 200 && bkpFirst.json.backup?.id &&
+  bkpFirst.json.backup.appVersion === '1.2.0' &&
+  bkpFirst.json.backup.bytes === Buffer.byteLength(bkpEnvelopes[0], 'utf8') &&
+  bkpFirst.json.backups?.length === 1 && bkpFirst.json.limit === 5 &&
+  bkpFirst.json.retentionDays === 90 && bkpFirst.json.maxBytes === 786432,
+  bkpFirst)
+const bkpMetaKeys = bkpFirst.json.backup ? Object.keys(bkpFirst.json.backup).sort().join(',') : ''
+check('cloud backup upload response is metadata-only',
+  bkpMetaKeys === 'appVersion,bytes,createdAt,id,receivedAt' &&
+  !JSON.stringify(bkpFirst.json.backup).includes('payload') &&
+  !JSON.stringify(bkpFirst.json.backup).includes('salt'),
+  bkpMetaKeys)
+const bkpLimit = await req('/api/account/profile-backups', {
+  method: 'POST', headers: subAuth, body: { consent: true, envelope: cloudBackupEnvelope() }
+})
+check('cloud backup limit is enforced',
+  bkpLimit.status === 409 && bkpLimit.json.error?.code === 'PROFILE_BACKUP_LIMIT_REACHED', bkpLimit)
+const bkpList = await req('/api/account/profile-backups', { headers: subAuth })
+check('cloud backup list is metadata-only',
+  bkpList.status === 200 && bkpList.json.backups?.length === 5 &&
+  bkpList.json.backups.every((item) =>
+    Object.keys(item).sort().join(',') === 'appVersion,bytes,createdAt,id,receivedAt') &&
+  !JSON.stringify(bkpList.json).includes('"envelope"') &&
+  !JSON.stringify(bkpList.json).includes('"payload"'),
+  bkpList)
+const bkpFirstId = bkpFirst.json.backup.id
+const bkpDownload = await req('/api/account/profile-backups/' + bkpFirstId, { headers: subAuth })
+check('cloud backup download returns the opaque envelope',
+  bkpDownload.status === 200 && bkpDownload.json.backup?.envelope === bkpEnvelopes[0] &&
+  bkpDownload.json.backup.id === bkpFirstId,
+  bkpDownload)
+const bkpCrossDownload = await req('/api/account/profile-backups/' + bkpFirstId, { headers: raceAuth })
+check('cloud backups are account-scoped on download',
+  bkpCrossDownload.status === 404 && bkpCrossDownload.json.error?.code === 'PROFILE_BACKUP_NOT_FOUND', bkpCrossDownload)
+const bkpCrossDelete = await req('/api/account/profile-backups/' + bkpFirstId, { method: 'DELETE', headers: raceAuth })
+const bkpStillThere = await req('/api/account/profile-backups', { headers: subAuth })
+check('cloud backups are account-scoped on delete',
+  bkpCrossDelete.status === 200 && bkpCrossDelete.json.removed === 0 &&
+  bkpStillThere.json.backups?.length === 5,
+  { bkpCrossDelete, bkpStillThere })
+const bkpDelete = await req('/api/account/profile-backups/' + bkpFirstId, { method: 'DELETE', headers: subAuth })
+const bkpGone = await req('/api/account/profile-backups/' + bkpFirstId, { headers: subAuth })
+check('cloud backup delete removes only one copy',
+  bkpDelete.status === 200 && bkpDelete.json.removed === 1 &&
+  bkpGone.status === 404,
+  { bkpDelete, bkpGone })
+const bkpClear = await req('/api/account/profile-backups', { method: 'DELETE', headers: subAuth })
+const bkpEmpty = await req('/api/account/profile-backups', { headers: subAuth })
+check('cloud backup clear removes the rest',
+  bkpClear.status === 200 && bkpClear.json.removed === 4 &&
+  bkpEmpty.status === 200 && bkpEmpty.json.backups?.length === 0,
+  { bkpClear, bkpEmpty })
+
 
 const portal = await fetch(base + '/account')
 const portalHtml = await portal.text()

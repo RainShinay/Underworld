@@ -262,3 +262,18 @@ test('drops unknown top-level and nested fields on restore', () => {
   assert.equal(clean.store.accounts[0].active, true)
   assert.equal(clean.store.templates[0].builtin, true)
 })
+
+test('accepts runtime config with undefined optional fields and drops them', async () => {
+  const payload = fixture()
+  payload.config.optionalPreview = undefined
+  payload.config.background = { ...payload.config.background, image: undefined }
+  payload.store.accounts[0].note = undefined
+  payload.store.accounts[0].subscriptions[0].error = undefined
+  const clean = validateProfileBackupPayload(payload)
+  assert.equal('optionalPreview' in clean.config, false)
+  assert.equal('image' in clean.config.background, false)
+  assert.equal('note' in clean.store.accounts[0], false)
+  assert.equal('error' in clean.store.accounts[0].subscriptions[0], false)
+  const raw = await encodeProfileBackup(clean, PASSWORD)
+  assert.deepEqual(validateProfileBackupPayload(await decodeProfileBackup(raw, PASSWORD)), clean)
+})

@@ -117,7 +117,13 @@ import {
   listCloudDiagnostics,
   uploadCloudDiagnostics,
   deleteCloudDiagnosticsRun,
-  clearCloudDiagnostics
+  clearCloudDiagnostics,
+  listCloudProfileBackups,
+  uploadCloudProfileBackup,
+  downloadCloudProfileBackup,
+  inspectCloudProfileBackup,
+  deleteCloudProfileBackup,
+  clearCloudProfileBackups
 } from '../core/cloud'
 import { getTelemetryStatus, setTelemetryConsent, track, initTelemetry } from '../core/telemetry'
 import { checkAppUpdate, getAppUpdateState, installAppUpdate } from '../core/app-updater'
@@ -314,6 +320,12 @@ ipcMain.handle('games:ping', h((gameId) => pingCloudGame(String(gameId ?? ''))))
   ipcMain.handle('cloud:diagnosticsUpload', h((consent) => uploadCloudDiagnostics(consent)))
   ipcMain.handle('cloud:diagnosticsDelete', h((id) => deleteCloudDiagnosticsRun(id as string)))
   ipcMain.handle('cloud:diagnosticsClear', h(() => clearCloudDiagnostics()))
+  ipcMain.handle('cloud:profileBackups', h(() => listCloudProfileBackups()))
+  ipcMain.handle('cloud:profileBackupsUpload', h((consent, password) => uploadCloudProfileBackup(consent, password)))
+  ipcMain.handle('cloud:profileBackupsDownload', h((id) => downloadCloudProfileBackup(id as string)))
+  ipcMain.handle('cloud:profileBackupsInspect', h((id, password) => inspectCloudProfileBackup(id as string, password)))
+  ipcMain.handle('cloud:profileBackupsDelete', h((id) => deleteCloudProfileBackup(id as string)))
+  ipcMain.handle('cloud:profileBackupsClear', h(() => clearCloudProfileBackups()))
   ipcMain.handle('cloud:licenses', h(() => listCloudLicenses()))
   ipcMain.handle('cloud:claimLicense', h((key) => claimCloudLicense(key as string)))
   ipcMain.handle('cloud:updateDevice', h((licenseId, deviceId, action) => updateCloudDevice(

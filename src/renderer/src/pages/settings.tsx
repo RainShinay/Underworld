@@ -21,6 +21,7 @@ import {
 import PageHeader from '@renderer/components/page-header'
 import UiSelect from '@renderer/components/ui-select'
 import ColorWheelPicker from '@renderer/components/color-wheel-picker'
+import CloudProfileBackup from '@renderer/components/cloud-profile-backup'
 import { LOCALES, localeTag, useI18n, type TKey } from '@renderer/i18n'
 import {
   THEME_PRESETS,
@@ -1372,6 +1373,7 @@ const SettingsPage: React.FC = () => {
               </p>
             </section>
           )}
+          <CloudProfileBackup />
         </div>
       )
       if (item === 'snapshots') return (
