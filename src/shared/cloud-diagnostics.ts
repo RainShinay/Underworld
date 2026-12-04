@@ -1,11 +1,9 @@
-import type { DiagnosticsHistoryMeta } from './diagnostics-history'
-
 /**
- * Метаданные облачной истории диагностики.
+ * Чистые типы и парсеры облачной истории диагностики.
  *
- * Модуль намеренно не знает о полном отчёте: на сервер уходят только дата,
- * версия, счётчики и короткие названия проблем. Пути, конфиг, ключи и
- * секреты не могут попасть в payload даже при повреждённой локальной записи.
+ * Модуль общий для main и renderer: на сервер уходят только дата, версия,
+ * счётчики и короткие названия проблем. Пути, конфиг, ключи и секреты не
+ * могут попасть в payload даже при повреждённой локальной записи.
  */
 const BATCH_LIMIT = 20
 const RUN_LIMIT = 100
@@ -18,6 +16,16 @@ const ID_RE = /^[A-Za-z0-9-]{8,64}$/
 const ISO_RE = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/
 const VERSION_RE = /^[A-Za-z0-9._+ -]{1,40}$/
 const ISSUE_RE = /^[\p{L}\p{N} ._+:/()\-→]{1,160}$/u
+
+export interface CloudDiagnosticsUploadInput {
+  id: string
+  appVersion: string
+  createdAt: string
+  tookMs: number | null
+  total: number
+  counts: { ok: number; warn: number; fail: number }
+  issues: string[]
+}
 
 export interface CloudDiagnosticsUploadRun {
   id: string
@@ -99,7 +107,7 @@ function readVersion(value: unknown): string {
 }
 
 /** Готовит только разрешённые сервером поля для явной отправки. */
-export function buildCloudDiagnosticsUpload(entries: readonly DiagnosticsHistoryMeta[]): {
+export function buildCloudDiagnosticsUpload(entries: readonly CloudDiagnosticsUploadInput[]): {
   runs: CloudDiagnosticsUploadRun[]
   skipped: number
 } {
@@ -213,3 +221,34 @@ export function parseCloudDiagnosticsRemoved(value: unknown): number | null {
   return asInteger(value.removed, 0, RUN_LIMIT)
 }
 
+export interface CloudDiagnosticsComparison {
+  before: CloudDiagnosticsRunData
+  after: CloudDiagnosticsRunData
+  delta: { total: number; ok: number; warn: number; fail: number; tookMs: number | null }
+  issues: { added: string[]; removed: string[] }
+}
+
+/**
+ * Сравнивает две облачные проверки по уже валидированным метаданным.
+ * Полный отчёт не нужен и не запрашивается: видно только счётчики,
+ * длительность и добавленные/исчезнувшие названия проблем.
+ */
+export function compareCloudDiagnosticsRuns(beforeValue: unknown, afterValue: unknown): CloudDiagnosticsComparison | null {
+  const before = normalizeRun(beforeValue)
+  const after = normalizeRun(afterValue)
+  if (!before || !after || before.id === after.id) return null
+  const removed = before.issues.filter((issue) => !after.issues.includes(issue))
+  const added = after.issues.filter((issue) => !before.issues.includes(issue))
+  return {
+    before,
+    after,
+    delta: {
+      total: after.total - before.total,
+      ok: after.counts.ok - before.counts.ok,
+      warn: after.counts.warn - before.counts.warn,
+      fail: after.counts.fail - before.counts.fail,
+      tookMs: before.tookMs !== null && after.tookMs !== null ? after.tookMs - before.tookMs : null
+    },
+    issues: { added, removed }
+  }
+}

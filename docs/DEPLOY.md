@@ -9,7 +9,7 @@
 |---|---|---|
 | Сайт | <https://underworld-nu.vercel.app/> | production, Vercel |
 | API | <https://underworld-api.vercel.app> | production, Vercel |
-| Облачная диагностика (API) | <https://underworld-api.vercel.app/api/account/diagnostics> | production; без входа `401`, Pro + явное согласие, только метаданные |
+| Облачная диагностика (API) | <https://underworld-api.vercel.app/api/account/diagnostics> | production; без входа `401`, Pro + явное согласие, только метаданные; сравнение проверок — на клиенте |
 | Поддержка | <https://underworld-nu.vercel.app/support> | production, Vercel; контакты из `config.js`, пока бот не запущен |
 | Проверка API | <https://underworld-api.vercel.app/api/health> | `200 {"ok":true}` |
 | Установщик | [Underworld_x64.exe](https://github.com/RainShinay/Underworld-Releases/releases/download/v1.1.0/Underworld_x64.exe) | 87 361 729 Б, SHA-256 `fd558a21…cb9ed` |
@@ -95,11 +95,14 @@ pnpm build:win
 ```
 
 Артефакты — в `dist-release`. До публикации проверить:
-- `pnpm test` и оба typecheck зелёные, `config-import.test.mjs` — 11/11;
+- `pnpm test` и оба typecheck зелёные, `config-import.test.mjs` — 11/11,
+  `cloud-diagnostics.test.mjs` — 11/11;
 - `config:export` не содержит `license`, `licenseDeviceId`, `tgws.secret`,
   `warp.key`; импорт показывает предпросмотр, сохраняет лицензию, создаёт
   снимок `before-import` и применяется только по одноразовому токену;
 - шифрованный бэкап профилей восстанавливается под паролем на чистом профиле;
+- сравнение облачных проверок строится на метаданных, не отправляет полный
+  отчёт и корректно отклоняет одинаковые/битые прогоны;
 - `latest.yml` содержит новую версию и имя файла;
 - встроенный `app-update.yml` смотрит на `RainShinay/Underworld-Releases`;
 - SHA-256 в release notes и на сайте совпадает с фактическим файлом;

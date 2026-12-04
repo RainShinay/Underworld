@@ -12,7 +12,7 @@ import {
   parseCloudDiagnosticsUpload,
   type CloudDiagnosticsHistoryData,
   type CloudDiagnosticsUploadData
-} from './cloud-diagnostics'
+} from '../../shared/cloud-diagnostics'
 
 /**
  * Аккаунты Underworld Cloud.

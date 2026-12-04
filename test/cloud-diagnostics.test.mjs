@@ -3,10 +3,11 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import {
   buildCloudDiagnosticsUpload,
+  compareCloudDiagnosticsRuns,
   parseCloudDiagnosticsHistory,
   parseCloudDiagnosticsRemoved,
   parseCloudDiagnosticsUpload
-} from '../src/main/core/cloud-diagnostics.ts'
+} from '../src/shared/cloud-diagnostics.ts'
 
 function meta(overrides = {}) {
   return {
@@ -132,6 +133,44 @@ test('cloud diagnostics: upload and removed envelopes validate counters', () => 
   assert.equal(parseCloudDiagnosticsRemoved({ removed: 0 }), 0)
   assert.equal(parseCloudDiagnosticsRemoved({ removed: -1 }), null)
   assert.equal(parseCloudDiagnosticsRemoved({ removed: '1' }), null)
+})
+
+test('cloud diagnostics: comparison computes deltas and issue changes without mutation', () => {
+  const before = apiRun({
+    id: 'diag-11111111',
+    total: 4,
+    tookMs: 1200,
+    counts: { ok: 2, warn: 1, fail: 1 },
+    issues: ['A', 'B', 'C']
+  })
+  const after = apiRun({
+    id: 'diag-22222222',
+    total: 5,
+    tookMs: 800,
+    counts: { ok: 3, warn: 1, fail: 1 },
+    issues: ['B', 'C', 'D']
+  })
+  const comparison = compareCloudDiagnosticsRuns(before, after)
+  assert.ok(comparison)
+  assert.deepEqual(comparison.delta, { total: 1, ok: 1, warn: 0, fail: 0, tookMs: -400 })
+  assert.deepEqual(comparison.issues, { added: ['D'], removed: ['A'] })
+  assert.equal(comparison.before.id, 'diag-11111111')
+  assert.equal(comparison.after.id, 'diag-22222222')
+  assert.notEqual(comparison.before, before)
+  assert.deepEqual(before.issues, ['A', 'B', 'C'])
+  assert.deepEqual(after.issues, ['B', 'C', 'D'])
+})
+
+test('cloud diagnostics: comparison rejects same, malformed and one-sided duration runs', () => {
+  const before = apiRun({ id: 'diag-11111111', issues: [] })
+  assert.equal(compareCloudDiagnosticsRuns(before, { ...before }), null)
+  assert.equal(compareCloudDiagnosticsRuns(before, apiRun({ total: 4, counts: { ok: 2, warn: 1, fail: 0 } })), null)
+  const noTook = compareCloudDiagnosticsRuns(before, apiRun({ id: 'diag-22222222', tookMs: null }))
+  assert.ok(noTook)
+  assert.equal(noTook.delta.tookMs, null)
+  const same = compareCloudDiagnosticsRuns(before, apiRun({ id: 'diag-22222222', issues: [] }))
+  assert.ok(same)
+  assert.deepEqual(same.issues, { added: [], removed: [] })
 })
 
 test('cloud diagnostics: IPC handlers use h without event args', async () => {
