@@ -11,8 +11,8 @@
 | API | <https://underworld-api.vercel.app> | production, Vercel |
 | Поддержка | <https://underworld-nu.vercel.app/support> | production, Vercel; контакты из `config.js`, пока бот не запущен |
 | Проверка API | <https://underworld-api.vercel.app/api/health> | `200 {"ok":true}` |
-| Установщик | [Underworld_x64.exe](https://github.com/RainShinay/Underworld-Releases/releases/download/v1.0.1/Underworld_x64.exe) | 87 358 062 Б, SHA-256 `5cf147e3…fa653` |
-| Portable | [Underworld_x64-portable.7z](https://github.com/RainShinay/Underworld-Releases/releases/download/v1.0.1/Underworld_x64-portable.7z) | 79 502 969 Б, SHA-256 `5f25f1d8…32eaa` |
+| Установщик | [Underworld_x64.exe](https://github.com/RainShinay/Underworld-Releases/releases/download/v1.1.0/Underworld_x64.exe) | 87 361 729 Б, SHA-256 `fd558a21…cb9ed` |
+| Portable | [Underworld_x64-portable.7z](https://github.com/RainShinay/Underworld-Releases/releases/download/v1.1.0/Underworld_x64-portable.7z) | 79 506 359 Б, SHA-256 `f22f4757…1b9` |
 | Бинарники | <https://github.com/RainShinay/Underworld-Releases> | единственный публичный репозиторий |
 | Исходники | приватные `Underworld`, `Underworld-site`, `Underworld-TG` | публично не видны |
 
@@ -54,9 +54,9 @@ SHA-256 на сайте должен совпасть с выводом. Есл�
 4. Проверить будущий пост без отправки:
 
 ```bash
-npm run announce -- --version 1.0.1 --notes "Коротко: что изменилось" \
-  --download https://github.com/RainShinay/Underworld-Releases/releases/download/v1.0.1/Underworld_x64.exe \
-  --site https://underworld-nu.vercel.app --sha256 5cf147e3de006ccdb510e7b652b8c072a939ab883b7eb126b0b931c2157fa653 --dry-run
+npm run announce -- --version 1.1.0 --notes "Коротко: что изменилось" \
+  --download https://github.com/RainShinay/Underworld-Releases/releases/download/v1.1.0/Underworld_x64.exe \
+  --site https://underworld-nu.vercel.app --sha256 fd558a21f3e33170dadd34a968d4d2fef561305e7f28401ab166080a779cb9ed --dry-run
 ```
 
 5. Убрать `--dry-run` только после проверки текста.

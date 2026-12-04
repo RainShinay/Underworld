@@ -55,8 +55,10 @@
   админом канала `TELEGRAM_UPDATES_CHANNEL`.
 - **Проверено.** `npm run check` — 0; `npm test` в `Underworld-TG` — 17/17,
   включая экранирование, права админа, cooldown, отсутствие админ-чата и
-  ограничение длины. Публичный сайт и API доступны; release `v1.0.1` и
-  контрольная сумма на сайте совпадают.
+  ограничение длины. Публичный сайт и API доступны; release `v1.1.0` опубликован
+  в `Underworld-Releases` (87 361 729 Б, SHA-256 `fd558a21…cb9ed`), установщик
+  скачан заново с публичного URL и хеш совпал с сайтом. `/support` отдаёт 200;
+  живого бота/канала пока нет, контакты ведут в Telegram продавца.
 - **Репозитории.** Приватные remote созданы и заполнены: `RainShinay/Underworld`
   (`master` + `dev`), `RainShinay/Underworld-site` (`dev`),
   `RainShinay/Underworld-TG` (`dev`). Публичен только
