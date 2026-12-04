@@ -16,6 +16,11 @@
 | Бинарники | <https://github.com/RainShinay/Underworld-Releases> | единственный публичный репозиторий |
 | Исходники | приватные `Underworld`, `Underworld-site`, `Underworld-TG` | публично не видны |
 
+В исходниках сейчас 1.2.0, но в таблице выше — **последний опубликованный и
+проверенный** выпуск 1.1.0. Ссылки, размеры и SHA-256 на 1.2.0 меняются только
+после фактической загрузки обоих файлов и проверки хешей; нельзя обещать
+несуществующий установщик.
+
 Проверка контрольной суммы после скачивания:
 
 ```powershell
@@ -51,7 +56,8 @@ SHA-256 на сайте должен совпасть с выводом. Есл�
    `TELEGRAM_UPDATES_CHANNEL=@<канал>`;
    `UNDERWORLD_SITE_URL=https://underworld-nu.vercel.app`.
 3. Перезапустить бота — появится кнопка «Обновления Underworld» и `/updates`.
-4. Проверить будущий пост без отправки:
+4. Проверить будущий пост без отправки. Пример ниже — для уже опубликованного
+   1.1.0; для 1.2.0 подставить новые URL и фактический SHA-256:
 
 ```bash
 npm run announce -- --version 1.1.0 --notes "Коротко: что изменилось" \
@@ -67,8 +73,8 @@ npm run announce -- --version 1.1.0 --notes "Коротко: что измени
   затем деплой Vercel.
 - `apiUrl` и `telegramBot`/support-ссылки меняются в `config.js`, код не
   трогается. Пустые значения выключают кнопки, а не показывают фальшивый успех.
-- После смены версии обновить `config.js`, `sitemap.xml` и release notes,
-  затем пересчитать SHA-256.
+- После смены версии и **фактической загрузки** обновить `config.js`,
+  `sitemap.xml`, README/DEPLOY и release notes, затем пересчитать SHA-256.
 - `/support` — публичная страница поддержки (`support.html`, `support.js`).
   `telegramBot`, `telegramSupport`, `telegramChannel` и `mail` берутся из
   `config.js`; пустые/невалидные значения отключают кнопку или скрывают канал.
@@ -80,11 +86,17 @@ npm run announce -- --version 1.1.0 --notes "Коротко: что измени
 ```powershell
 cd D:\Underworld
 $env:USERPROFILE='C:\Users\Pusha'; $env:HOMEDRIVE='C:'; $env:HOMEPATH='\Users\Pusha'
+pnpm test
 pnpm typecheck
 pnpm build:win
 ```
 
-Артефакты — в `dist-release`. Проверить:
+Артефакты — в `dist-release`. До публикации проверить:
+- `pnpm test` и оба typecheck зелёные, `config-import.test.mjs` — 11/11;
+- `config:export` не содержит `license`, `licenseDeviceId`, `tgws.secret`,
+  `warp.key`; импорт показывает предпросмотр, сохраняет лицензию, создаёт
+  снимок `before-import` и применяется только по одноразовому токену;
+- шифрованный бэкап профилей восстанавливается под паролем на чистом профиле;
 - `latest.yml` содержит новую версию и имя файла;
 - встроенный `app-update.yml` смотрит на `RainShinay/Underworld-Releases`;
 - SHA-256 в release notes и на сайте совпадает с фактическим файлом;

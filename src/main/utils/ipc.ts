@@ -55,13 +55,20 @@ import {
   clearDiagnosticsHistory
 } from '../core/diagnostics-history'
 import { checkPort, traceRoute, dnsLookup, getExitInfo, listInterfaces, speedTest } from '../core/net-tools'
-import { exportConfig, importConfig, exportLogs } from '../core/export-import'
+import { exportConfig, exportLogs } from '../core/export-import'
+import { applyConfigImport, cancelConfigImport, inspectConfigImport } from '../core/config-import'
 import {
   createConfigSnapshot,
   listConfigSnapshots,
   deleteConfigSnapshot,
   restoreConfigSnapshot
 } from '../core/config-snapshots'
+import {
+  applyProfileBackup,
+  cancelProfileBackup,
+  createProfileBackup,
+  inspectProfileBackup
+} from '../core/profile-backup'
 import { setBaseUiScale } from './ui-scale'
 import { setAutoLaunch, getAutoLaunchEnabled } from '../core/autolaunch'
 import { notify } from '../core/notifications'
@@ -291,11 +298,11 @@ ipcMain.handle('shell:openExternal', h((url) => openTrustedExternal(url)))
   ipcMain.handle('cloud:logout', h(() => logoutCloudAccount()))
   ipcMain.handle('cloud:updateProfile', h((name) => updateCloudAccount(name as string)))
   ipcMain.handle('cloud:delete', h((password) => deleteCloudAccount(password as string)))
-  ipcMain.handle('cloud:setEndpoint', h((endpoint) => setCloudEndpoint(endpoint as string)))
+  ipcMain.handle('cloud:setEndpoint', h((endpoint) => setCloudEndpoint(endpoint as string)))
 ipcMain.handle('games:catalog', h(() => listCloudGames()))
 ipcMain.handle('games:ping', h((gameId) => pingCloudGame(String(gameId ?? ''))))
   ipcMain.handle('cloud:changePassword', h((currentPassword, newPassword) => changeCloudPassword(currentPassword as string, newPassword as string)))
-  ipcMain.handle('cloud:sessions', h(() => listCloudSessions()))
+  ipcMain.handle('cloud:sessions', h(() => listCloudSessions()))
   ipcMain.handle('cloud:overview', h(() => getCloudOverview()))
   ipcMain.handle('cloud:revokeSession', h((id) => revokeCloudSession(id as string)))
   ipcMain.handle('cloud:revokeOtherSessions', h(() => revokeOtherCloudSessions()))
@@ -318,6 +325,13 @@ ipcMain.handle('games:ping', h((gameId) => pingCloudGame(String(gameId ?? ''))))
   ipcMain.handle('diagnostics:history', h(() => listDiagnosticsHistory()))
   ipcMain.handle('diagnostics:historyGet', h((id) => getDiagnosticsHistoryReport(String(id ?? ''))))
   ipcMain.handle('diagnostics:historyClear', h(() => clearDiagnosticsHistory()))
+
+  // ---- Encrypted profile backup (Pro) -------------------------------------------
+  ipcMain.handle('backup:create', h((password) => createProfileBackup(password)))
+  ipcMain.handle('backup:inspect', h((password) => inspectProfileBackup(password)))
+  ipcMain.handle('backup:apply', h((token) => applyProfileBackup(token)))
+  ipcMain.handle('backup:cancel', h((token) => cancelProfileBackup(token)))
+
   // ---- Network tools (бесплатные, без Pro) ---------------------------------------
   ipcMain.handle('net:checkPort', h((host, port) => checkPort(String(host ?? ''), Number(port))))
   ipcMain.handle('net:trace', h((host) => traceRoute(String(host ?? ''))))
@@ -328,7 +342,9 @@ ipcMain.handle('games:ping', h((gameId) => pingCloudGame(String(gameId ?? ''))))
 
   // ---- Export / Import -----------------------------------------------------------
   ipcMain.handle('config:export', h(() => exportConfig()))
-  ipcMain.handle('config:import', h(() => importConfig()))
+  ipcMain.handle('config:importInspect', h(() => inspectConfigImport()))
+  ipcMain.handle('config:importApply', h((token: unknown) => applyConfigImport(token)))
+  ipcMain.handle('config:importCancel', h((token: unknown) => cancelConfigImport(token)))
   ipcMain.handle('logs:export', h(() => exportLogs()))
 
   // ---- Config snapshots (local restore points) -----------------------------------

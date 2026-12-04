@@ -182,6 +182,60 @@ interface DiagnosticsHistoryMeta {
   issues: string[]
 }
 
+interface ProfileBackupStats {
+  accounts: number
+  subscriptions: number
+  templates: number
+  nodes: number
+  hasLicense: boolean
+}
+
+interface ProfileBackupCreateResult extends ProfileBackupStats {
+  path: string
+  bytes: number
+  createdAt: string
+}
+
+interface ProfileBackupPreview extends ProfileBackupStats {
+  token: string
+  fileName: string
+  createdAt: string
+  appVersion: string
+  expiresAt: string
+}
+
+interface ProfileBackupApplyResult extends ProfileBackupStats {
+  restored: true
+  needsRelaunch: true
+}
+
+interface ConfigImportChange {
+  path: string
+  kind: 'added' | 'removed' | 'changed'
+  type: 'string' | 'number' | 'boolean' | 'array' | 'object' | 'null'
+}
+
+interface ConfigImportPreview {
+  token: string
+  fileName: string
+  createdAt: string
+  expiresAt: string
+  version?: number
+  exportedAt?: string
+  changes: ConfigImportChange[]
+  changeCount: number
+  truncated: boolean
+  ignoredKeys: string[]
+  sections: string[]
+  hasLicense: boolean
+}
+
+interface ConfigImportApplyResult {
+  restored: true
+  needsRelaunch: true
+  changeCount: number
+}
+
 interface CloudAccount {
   id: string
   email: string

@@ -236,6 +236,16 @@ export const diagnosticsHistory = (): Promise<DiagnosticsHistoryMeta[]> => invok
 export const diagnosticsHistoryGet = (id: string): Promise<DiagnosticsReport | null> => invoke('diagnostics:historyGet', id)
 export const diagnosticsHistoryClear = (): Promise<number> => invoke('diagnostics:historyClear')
 
+// ---- Encrypted profile backup (Pro)
+export const profileBackupCreate = (password: string): Promise<ProfileBackupCreateResult | null> =>
+  invoke('backup:create', password)
+export const profileBackupInspect = (password: string): Promise<ProfileBackupPreview | null> =>
+  invoke('backup:inspect', password)
+export const profileBackupApply = (token: string): Promise<ProfileBackupApplyResult> =>
+  invoke('backup:apply', token)
+export const profileBackupCancel = (token: string): Promise<boolean> =>
+  invoke('backup:cancel', token)
+
 // ---- Network tools (бесплатно)
 export interface PortCheckResult { ok: boolean; host: string; port: number; ip?: string; latencyMs?: number; error?: string }
 export interface TraceHop { n: number; ip?: string; latencyMs?: number; raw: string }
@@ -254,7 +264,12 @@ export const netSpeedTest = (): Promise<SpeedResult> => invoke('net:speed')
 
 // ---- Export / Import
 export const exportConfig = (): Promise<string | null> => invoke('config:export')
-export const importConfig = (): Promise<boolean> => invoke('config:import')
+export const inspectConfigImport = (): Promise<ConfigImportPreview | null> =>
+  invoke('config:importInspect')
+export const applyConfigImport = (token: string): Promise<ConfigImportApplyResult> =>
+  invoke('config:importApply', token)
+export const cancelConfigImport = (token: string): Promise<boolean> =>
+  invoke('config:importCancel', token)
 export const exportLogs = (): Promise<string | null> => invoke('logs:export')
 
 // ---- Config snapshots (local restore points)
