@@ -67,3 +67,4 @@ server/data/
 
 # Alternate build output
 dist-build/
+dist-release/

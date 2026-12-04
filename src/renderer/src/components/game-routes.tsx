@@ -11,7 +11,7 @@ import { gamesCatalog, gamesPing } from '@renderer/utils/ipc'
  * Выбор маршрутов пока не реализован, поэтому статусы «planned» честно
  * подписаны как планы, а не выдаются за работающее ускорение.
  */
-export function GameRoutes({ onOpenSubscriptions }: { onOpenSubscriptions: () => void }): React.ReactElement {
+export function GameRoutes({ onOpenSubscriptions, onOpenAccount }: { onOpenSubscriptions: () => void; onOpenAccount: () => void }): React.ReactElement {
  const t = useT()
  const [catalog, setCatalog] = useState<CloudGameCatalog | null>(null)
  const [loading, setLoading] = useState(true)
@@ -145,7 +145,9 @@ export function GameRoutes({ onOpenSubscriptions }: { onOpenSubscriptions: () =>
  <div className="game-gate">
  <Lock size={15} />
  <span>{gateText}</span>
- <button type="button" className="btn-ghost game-gate-btn" onClick={onOpenSubscriptions}>{t('games.proBadge')}</button>
+ <button type="button" className="btn-ghost game-gate-btn" onClick={pingGate === 'login' ? onOpenAccount : onOpenSubscriptions}>
+  {pingGate === 'login' ? t('games.loginAction') : t('games.proBadge')}
+  </button>
  </div>
  )}
 

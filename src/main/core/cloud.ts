@@ -3,6 +3,7 @@ import { readFile, writeFile, unlink } from 'fs/promises'
 import { join } from 'path'
 import { getAppConfig, patchAppConfig } from '../config'
 import { DEFAULT_API_URL } from './api-config'
+import { appLog } from '../utils/app-logger'
 
 /**
  * Аккаунты Underworld Cloud.
@@ -132,6 +133,8 @@ async function request(
     })
   } catch (error) {
     const name = error instanceof Error ? error.name : ''
+    const cause = error instanceof Error && error.cause ? ' / ' + String(error.cause) : ''
+    appLog('warn', '[cloud] ' + (options.method || 'GET') + ' ' + path + ' failed: ' + name + cause)
     throw new Error(name === 'TimeoutError' ? 'CLOUD_TIMEOUT' : 'CLOUD_NETWORK')
   }
 
@@ -143,7 +146,14 @@ async function request(
   }
   if (!response.ok) {
     const payload = data.error as { code?: string } | undefined
-    throw new Error(payload?.code || 'CLOUD_HTTP_' + response.status)
+    const code = payload?.code || 'CLOUD_HTTP_' + response.status
+    // Просроченная сессия не должна залипать: чистим токен и просим вход,
+    // иначе каждый запрос будет повторять INVALID_SESSION.
+    if ((code === 'INVALID_SESSION' || code === 'AUTH_REQUIRED') && options.auth !== false) {
+      await clearToken()
+      throw new Error('AUTH_REQUIRED')
+    }
+    throw new Error(code)
   }
   return data
 }

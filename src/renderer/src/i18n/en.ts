@@ -346,6 +346,7 @@ export const en: Record<TKey, string> = {
  "games.note": "RTT is measured from the API to a public game service, not to a live match.",
  "games.error": "Could not update game diagnostics: {error}",
  "games.loginRequired": "Sign in to your Underworld account to measure RTT.",
+  "games.loginAction": "Sign in",
  "games.proRequired": "RTT measurement requires an active Pro subscription.",
  "games.measuredAt": "Measured {date}",
  "games.select": "Select a game",

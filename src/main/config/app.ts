@@ -8,6 +8,7 @@ import { randomBytes } from 'crypto'
 import { readFileSync, existsSync } from 'fs'
 import { isThemePreset } from '../../shared/theme-presets'
 import { refreshMediaAllowlist } from '../core/media-protocol'
+import { DEFAULT_API_URL } from '../core/api-config'
 
 let appConfig: AppConfig | undefined
 let writePromise: Promise<void> = Promise.resolve()
@@ -62,6 +63,16 @@ export async function getAppConfig(force = false): Promise<AppConfig> {
     : ''
 
   appConfig = deepMerge(defaultConfig, appConfig) as AppConfig
+
+  // Старые сборки писали в конфиг нерабочий api.underworld.com. Это не выбор
+  // пользователя, а устаревший дефолт: возвращаем актуальный адрес API.
+  try {
+    const legacyApi = new URL(String(appConfig.cloudApiUrl || '').trim()).hostname
+    if (legacyApi === 'api.underworld.com') {
+      appConfig = { ...appConfig, cloudApiUrl: DEFAULT_API_URL }
+      await safeWriteConfig(stringifyYaml(appConfig))
+    }
+  } catch { /* пустой или уже корректный адрес */ }
 
   if ((appConfig.appTheme as string) !== 'light' && (appConfig.appTheme as string) !== 'dark') {
     appConfig = { ...appConfig, appTheme: 'dark' }

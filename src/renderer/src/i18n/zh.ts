@@ -338,6 +338,7 @@ export const zh: Record<TKey, string> = {
  "games.note": "RTT 从 API 到公共服务测量，并非游戏对局延迟。",
  "games.error": "游戏诊断更新失败：{error}",
  "games.loginRequired": "登录 Underworld 账号后可测量 RTT。",
+  "games.loginAction": "登录",
  "games.proRequired": "RTT 测量需要有效的 Pro 订阅。",
  "games.measuredAt": "测量时间 {date}",
  "games.select": "选择游戏",

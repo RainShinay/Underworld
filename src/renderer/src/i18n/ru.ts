@@ -355,6 +355,7 @@ export const ru = {
  "games.note": "RTT измеряется от API до публичного сервиса игры, а не до игрового матча.",
  "games.error": "Не удалось обновить игровую диагностику: {error}",
  "games.loginRequired": "Войдите в аккаунт Underworld, чтобы замерить RTT.",
+  "games.loginAction": "Войти",
  "games.proRequired": "Замер RTT доступен с активной подпиской Pro.",
  "games.measuredAt": "Замерено {date}",
  "games.select": "Выберите игру",

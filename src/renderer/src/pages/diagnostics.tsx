@@ -427,7 +427,7 @@ const DiagnosticsPage: React.FC = () => {
       )}
 
       <NetTools />
-      <GameRoutes onOpenSubscriptions={() => navigate('/subscriptions')} />
+      <GameRoutes onOpenSubscriptions={() => navigate('/subscriptions')} onOpenAccount={() => navigate('/account')} />
     </main>
   )
 }
