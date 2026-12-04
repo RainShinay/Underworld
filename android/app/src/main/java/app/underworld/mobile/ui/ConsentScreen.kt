@@ -150,7 +150,7 @@ fun ConsentScreen(
  color = MaterialTheme.colorScheme.onSurfaceVariant
  )
  TextButton(onClick = {
- uri.openUri(BuildConfig.SITE_URL.ifBlank { "https://underworld.app" }.trimEnd('/') + "/privacy")
+ uri.openUri(BuildConfig.SITE_URL.ifBlank { "https://underworld-nu.vercel.app" }.trimEnd('/') + "/privacy")
  }) {
  Text(
  text = "политика конфиденциальности",

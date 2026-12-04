@@ -173,7 +173,7 @@ function openTrustedExternal(raw: unknown): Promise<void> {
  } catch {
  throw new Error(mt('app.externalBlocked'))
  }
- const allowedHosts = new Set(['underworld.app', 't.me', 'github.com', 'www.github.com'])
+ const allowedHosts = new Set(['underworld.app', 'underworld-nu.vercel.app', 't.me', 'github.com', 'www.github.com'])
  if (url.protocol !== 'https:' || !allowedHosts.has(url.hostname)) {
  throw new Error(mt('app.externalBlocked'))
  }

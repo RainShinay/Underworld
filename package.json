@@ -4,7 +4,7 @@
   "description": "Underworld — network control toolkit for Windows",
   "main": "./out/main/index.js",
   "author": "Underworld",
-  "homepage": "https://underworld.app",
+  "homepage": "https://underworld-nu.vercel.app",
   "scripts": {
     "format": "prettier --write .",
     "lint": "eslint . --ext .js,.jsx,.cjs,.mjs,.ts,.tsx,.cts,.mts --fix",

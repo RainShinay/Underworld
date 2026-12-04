@@ -11,7 +11,7 @@ import { telemetryEvent, telemetrySet, telemetryStatus } from '@renderer/utils/i
  * Отключить статистику можно в любой момент в Аккаунте.
  */
 export const TELEMETRY_CONSENT_VERSION = '2026-11-29'
-export const PRIVACY_URL = 'https://underworld.app/privacy.html'
+export const PRIVACY_URL = 'https://underworld-nu.vercel.app/privacy.html'
 
 interface PrivacyConsentState {
   open: boolean

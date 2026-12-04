@@ -73,7 +73,7 @@ Pro не отключает бесплатные функции. Он добав
 
 ### Как купить
 
-1. Выберите срок (30/90/365/3650 дней) и количество устройств (1–5) в [конфигураторе](https://underworld.app/buy.html).
+1. Выберите срок (30/90/365/3650 дней) и количество устройств (1–5) в [конфигураторе](https://underworld-nu.vercel.app/buy.html).
 2. Кнопка покупки открывает Telegram-бота: он оформляет заказ и показывает цену.
 3. Оплатите Stars или дождитесь ручного подтверждения — бот сам не подтверждает переводы.
 4. API выпускает ключ `UW-…`, бот присылает его в личный чат. Активируйте ключ в приложении или привяжите к аккаунту.
@@ -86,7 +86,7 @@ Pro не отключает бесплатные функции. Он добав
 
 **WARP — не анонимность и не обход блокировок.** В России он может не работать у провайдера; приложение покажет ошибку, а не зелёный статус. Zapret, Telegram-прокси и hosts на Android не реализованы. Игровые маршруты находятся в разработке: каталог показывает задержку, но не обещает ускорение. Release пока unsigned и не предназначен для распространения.
 
-Личный кабинет доступен в приложении и в браузере: [underworld.app/account.html](https://underworld.app/account.html) — вход по коду из письма, trial, лицензии, устройства, сессии и удаление аккаунта. API умеет работать с SQLite (по умолчанию) и Supabase Postgres; схема, настройка и ограничения — в [`server/supabase/README.md`](server/supabase/README.md).
+Личный кабинет доступен в приложении и в браузере: [underworld.app/account.html](https://underworld-nu.vercel.app/account.html) — вход по коду из письма, trial, лицензии, устройства, сессии и удаление аккаунта. API умеет работать с SQLite (по умолчанию) и Supabase Postgres; схема, настройка и ограничения — в [`server/supabase/README.md`](server/supabase/README.md).
 
 ## Быстрый старт
 
@@ -132,14 +132,14 @@ pnpm build:win
 - [REPOS](docs/REPOS.md) — три репозитория, роли и порядок выноса.
 - [Telegram bot](https://github.com/RainShinay/Underworld-TG) — продажи Pro через Stars и ручное подтверждение (DEV ONLY).
 - [Supabase + Vercel](server/supabase/README.md) — адаптер API, схема, тесты и деплой.
-- [CHANGELOG](CHANGELOG.md) — что вошло в 1.0.0.
+- [CHANGELOG](CHANGELOG.md) — что вошло в 1.0.1.
 - [SECURITY](SECURITY.md) — как сообщить об уязвимости.
 
 ## Приватность
 
 Без явного согласия аналитика не отправляется: при первом запуске Android можно выбрать «Только необходимое», а в кабинете выбор меняется в любой момент. При включении отправляются только версия, ОС, язык, названия экранов и обезличенные коды ошибок — без ключей, конфигов, e-mail, доменов и трафика. Сырые события хранятся до 90 дней.
 
-Подробнее: [политика конфиденциальности](https://underworld.app/privacy).
+Подробнее: [политика конфиденциальности](https://underworld-nu.vercel.app/privacy).
 
 ## Лицензия
 
@@ -150,5 +150,5 @@ Underworld не является VPN-провайдером и не гарант
 ---
 
 <div align="center">
-  <sub>Покупка и поддержка — через Telegram-бота, вход на <a href="https://underworld.app/buy.html">underworld.app/buy.html</a></sub>
+  <sub>Скачать: <a href="https://github.com/RainShinay/Underworld-Releases/releases/latest">GitHub Releases</a> · Покупка и поддержка — через Telegram-бота, вход на <a href="https://underworld-nu.vercel.app/buy.html">underworld-nu.vercel.app/buy.html</a></sub>
 </div>

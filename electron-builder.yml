@@ -66,6 +66,6 @@ npmRebuild: true
 publish:
   provider: github
   owner: RainShinay
-  repo: Underworld
+  repo: Underworld-Releases
   # Релиз создаётся тегом v*; latest.yml electron-builder кладёт рядом с установщиком.
   releaseType: release

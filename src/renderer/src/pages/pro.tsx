@@ -181,7 +181,7 @@ const ProPage: React.FC = () => {
  <p className="pro-copy">{t('pro.renewCopy')}</p>
  <button
  className={expiring ? 'btn-primary' : 'btn-ghost'}
- onClick={() => void openExternal('https://underworld.app/buy.html')}
+ onClick={() => void openExternal('https://underworld-nu.vercel.app/buy.html')}
  >
  {t('pro.renewCta')}
  <ExternalLink size={14} />
@@ -243,7 +243,7 @@ const ProPage: React.FC = () => {
               <button
                 type="button"
                 className="pro-contact"
-                onClick={() => void openExternal('https://underworld.app/buy.html')}
+                onClick={() => void openExternal('https://underworld-nu.vercel.app/buy.html')}
               >
                 <ExternalLink size={13} />
                 {t('pro.contact')}

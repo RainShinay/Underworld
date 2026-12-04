@@ -530,7 +530,7 @@
   canonical и перекрёстными ссылками. `site/sitemap.xml` — 8 URL; `robots.txt`
   разрешает обход и указывает sitemap.
 - Canonical и `og:url` на лендинге, privacy и terms статические
-  (`https://underworld.app/...`), а `app.js` строит canonical из текущего
+  (`https://underworld-nu.vercel.app/...`), а `app.js` строит canonical из текущего
   pathname и обновляет `og:url`; при смене домена нужно заменить
   `siteUrl` и статические меты.
 - `docs/SUBSCRIPTION.md` — продуктовый меморандум: текущие Pro-функции

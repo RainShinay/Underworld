@@ -48,8 +48,8 @@ import { useLocale, useT } from '@renderer/i18n'
 import type { TKey } from '@renderer/i18n'
 
 const CONSENT_VERSION = '2026-11-29'
-const PRIVACY_URL = 'https://underworld.app/privacy.html'
-const TERMS_URL = 'https://underworld.app/terms.html'
+const PRIVACY_URL = 'https://underworld-nu.vercel.app/privacy.html'
+const TERMS_URL = 'https://underworld-nu.vercel.app/terms.html'
 
 function authErrorKey(error: unknown): TKey {
   const code = String(error)
@@ -509,7 +509,7 @@ const AccountPage: React.FC = () => {
                     </div>
                   </div>
                   <p className="account-fine">{t('account.proLicenseNote')}</p>
- <button className="btn-ghost mt-2" onClick={() => void openExternal('https://underworld.app/buy.html')}>
+ <button className="btn-ghost mt-2" onClick={() => void openExternal('https://underworld-nu.vercel.app/buy.html')}>
  <RefreshCw size={14} />
  {t('account.proRenew')}
  </button>
