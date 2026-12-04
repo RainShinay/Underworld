@@ -3,6 +3,7 @@ import path from 'path'
 import { tgwsRuntimeDir } from '../utils/dirs'
 import { getAppConfig, patchAppConfig } from '../config'
 import { clearUpdateCache, loadUpdateCache, saveUpdateCache } from '../utils/update-cache'
+import { downloadTrustedAsset } from '../utils/trusted-download'
 import { stopTgws, getTgwsStatus } from './tgws'
 
 const REPO = 'Flowseal/tg-ws-proxy'
@@ -135,9 +136,7 @@ export async function installTgwsUpdate(
 
   if (wasRunning) await stopTgws()
 
-  const res = await fetch(url)
-  if (!res.ok) throw new Error(`Download failed: ${res.status}`)
-  const buf = Buffer.from(await res.arrayBuffer())
+ const buf = await downloadTrustedAsset(url, 96 * 1024 * 1024)
 
   const destDir = tgwsRuntimeDir()
   if (!existsSync(destDir)) mkdirSync(destDir, { recursive: true })

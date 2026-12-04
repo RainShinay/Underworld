@@ -16,7 +16,9 @@ export default defineConfig({
     }
   },
   preload: {
-    plugins: [externalizeDepsPlugin()]
+    // Песочница preload не умеет require() npm-пакеты: @electron-toolkit/preload
+ // должен попасть в бандл, иначе окно останется без window.electron.
+ plugins: []
   },
   renderer: {
     build: {

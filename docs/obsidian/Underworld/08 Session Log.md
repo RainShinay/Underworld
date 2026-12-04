@@ -4,6 +4,20 @@ tags: [underworld, log]
 
 # Журнал сессий
 
+## 2026-12-04 — аудит безопасности, Pro-гейт и игровые маршруты
+
+- Сервер: `requireFeature()` — проверка тарифа на API, а не в UI. `/api/games/ping` теперь отдаёт `PRO_REQUIRED` бесплатному аккаунту (регрессия в `server.test.mjs`).
+- Лимиты запросов стали durable и атомарными: таблица `underworld.rate_limits`, `INSERT … ON CONFLICT … RETURNING`; старая схема (in-memory) обходилась рестартами и несколькими инстансами, а падение storage давало 500.
+- Исправлен биндинг параметров лимитера (`db.get(sql, [bucket, window])`): вариадический вызов ронял `/api/auth/*` в 500.
+- Гонка claim лицензии закрыта атомарно (`changes` + `409 LICENSE_ALREADY_CLAIMED`), аудит пишется только победителю.
+- `deepMerge` игнорирует `__proto__`/`constructor`/`prototype` — конфиг из YAML/JSON не может загрязнить прототип.
+- Скачивание апдейтов компонентов: только HTTPS и хосты GitHub (`trusted-download.ts`), редиректы валидируются, размер ограничен (TG WS 128 МБ, Zapret 96 МБ, WARP 96 МБ), общий лимит распаковки 512 МБ, защита от `..`.
+- `shell:openExternal` — белый список `https:` + `underworld.app`, `t.me`, `github.com`; учётные данные в URL запрещены.
+- CSP приложения сузили: `img-src 'self' data:`, `media-src 'self' uw-media:`, `object-src/base-uri/form-action/frame-src 'none'`. Фон рисуется только через `uw-media:`.
+- Регрессии API: чужой Origin не отражается в CORS, чужой preflight без allow-origin, `415` на non-JSON, path traversal `/assets/…` и `/admin/…` → 404.
+- Новое: раздел «Игровые маршруты» в Диагностике — публичный каталог (10 игр) + RTT-замер через API. Замер закрыт Pro и на сервере, и в UI; выбор маршрутов помечен «в планах», без выдуманного ускорения.
+- Проверки: `typecheck` 0, `test:server` — все проверки PASS, `build:win` собрал NSIS 83 МБ и portable 7z 76 МБ; запуск распакованной сборки: старт, трей, watchdog, проверка компонентов и апдейтера без ошибок (апдейтер получает 404, релизов на GitHub нет).
+- Не сделано: push в `origin` (нет валидных учётных данных), публикация релиза, домен `underworld.app` не отвечает — ссылки на скачивание в `site/config.js` пусты.
 ## 2026-11-29
 
 - UI v2: сайдбар, автоскрытие, неон (`line/duo/pulse/off`), плотные кнопки, фон с полиэдром.

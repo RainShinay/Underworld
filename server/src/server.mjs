@@ -54,7 +54,9 @@ const config = {
  emailFrom: String(process.env.EMAIL_FROM || 'Underworld <no-reply@underworld.app>').trim(),
  resendKey: String(process.env.RESEND_API_KEY || '').trim(),
  emailCodePepper: String(process.env.EMAIL_CODE_PEPPER || '').trim(),
- authDevCodes: process.env.AUTH_DEV_CODES === '1',
+ // Одноразовые коды в ответе API допустимы только локально: на Vercel и в
+ // production-сборке флаг игнорируется, даже если переменную забыли убрать.
+ authDevCodes: process.env.AUTH_DEV_CODES === '1' && process.env.NODE_ENV !== 'production' && process.env.VERCEL !== '1',
   privateKeyPath: process.env.LICENSE_PRIVATE_KEY_PATH || '',
  // Vercel: PEM передаём через секретную переменную, без файла в бандле.
  privateKey: process.env.LICENSE_PRIVATE_KEY || '',
@@ -114,6 +116,10 @@ await db.exec(
   'id INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT NOT NULL, action TEXT NOT NULL, target TEXT, ' +
   'detail TEXT, ip_hash TEXT, created_at TEXT NOT NULL);' +
   'CREATE INDEX IF NOT EXISTS idx_audit_created ON admin_audit(created_at);' +
+ 'CREATE TABLE IF NOT EXISTS rate_limits (' +
+ 'bucket TEXT NOT NULL, window_start INTEGER NOT NULL, count INTEGER NOT NULL, ' +
+ 'PRIMARY KEY (bucket, window_start));' +
+ 'CREATE INDEX IF NOT EXISTS idx_rate_limits_window ON rate_limits(window_start);' +
   'CREATE TABLE IF NOT EXISTS orders (' +
   'id TEXT PRIMARY KEY, product_id TEXT REFERENCES products(id), telegram TEXT, email TEXT, ' +
   'amount_rub INTEGER NOT NULL, status TEXT NOT NULL, note TEXT, admin_note TEXT, ' +
@@ -212,8 +218,41 @@ const GAME_CATALOG = [
  { id: 'roblox', name: 'Roblox', genre: 'Платформа', probe: { host: 'www.roblox.com', port: 443 }, accent: '#e84a4a' },
  { id: 'gta', name: 'GTA Online', genre: 'Экшен', probe: { host: 'socialclub.rockstargames.com', port: 443 }, accent: '#f0b429' },
  { id: 'tarkov', name: 'Escape from Tarkov', genre: 'Хардкорный шутер', probe: { host: 'www.escapefromtarkov.com', port: 443 }, accent: '#9ca3af' },
- { id: 'warface', name: 'Warface', genre: 'Шутер', probe: { host: 'wf.mail.ru', port: 443 }, accent: '#ef4444' }
+ { id: 'warface', name: 'Warface', genre: 'Шутер', probe: { host: 'wf.mail.ru', port: 443 }, accent: '#ef4444' },
+ { id: 'lol', name: 'League of Legends', genre: 'MOBA', probe: { host: 'www.leagueoflegends.com', port: 443 }, accent: '#0bc6e3' },
+ { id: 'pubg', name: 'PUBG: BATTLEGROUNDS', genre: 'Battle Royale', probe: { host: 'www.pubg.com', port: 443 }, accent: '#f2a900' },
+ { id: 'overwatch', name: 'Overwatch 2', genre: 'Шутер', probe: { host: 'overwatch.blizzard.com', port: 443 }, accent: '#f99e1a' },
+ { id: 'cod', name: 'Call of Duty', genre: 'Шутер', probe: { host: 'www.callofduty.com', port: 443 }, accent: '#b8b8b8' },
+ { id: 'r6', name: 'Rainbow Six Siege', genre: 'Тактический шутер', probe: { host: 'www.ubisoft.com', port: 443 }, accent: '#6f8fa8' },
+ { id: 'rust', name: 'Rust', genre: 'Выживание', probe: { host: 'rust.facepunch.com', port: 443 }, accent: '#cd412b' },
+ { id: 'wot', name: 'World of Tanks', genre: 'Танковый шутер', probe: { host: 'worldoftanks.com', port: 443 }, accent: '#c9a227' },
+ { id: 'destiny2', name: 'Destiny 2', genre: 'Шутер', probe: { host: 'www.bungie.net', port: 443 }, accent: '#66b0e8' },
+ { id: 'rocketleague', name: 'Rocket League', genre: 'Спорт', probe: { host: 'www.rocketleague.com', port: 443 }, accent: '#4a90e2' },
+ { id: 'dbd', name: 'Dead by Daylight', genre: 'Хоррор', probe: { host: 'deadbydaylight.com', port: 443 }, accent: '#b03a2e' },
+ { id: 'helldivers2', name: 'Helldivers 2', genre: 'Кооперативный шутер', probe: { host: 'www.arrowheadgamestudios.com', port: 443 }, accent: '#e5c07b' },
+ { id: 'diablo4', name: 'Diablo IV', genre: 'Action RPG', probe: { host: 'diablo4.blizzard.com', port: 443 }, accent: '#8b1e1e' },
+ { id: 'wow', name: 'World of Warcraft', genre: 'MMORPG', probe: { host: 'worldofwarcraft.blizzard.com', port: 443 }, accent: '#f0b429' },
+ { id: 'ffxiv', name: 'Final Fantasy XIV', genre: 'MMORPG', probe: { host: 'www.finalfantasyxiv.com', port: 443 }, accent: '#b48cff' },
+ { id: 'poe2', name: 'Path of Exile 2', genre: 'Action RPG', probe: { host: 'www.pathofexile.com', port: 443 }, accent: '#af7c4f' },
+ { id: 'arenabreakout', name: 'Arena Breakout', genre: 'Extraction-шутер', probe: { host: 'www.arenabreakout.com', port: 443 }, accent: '#d4af37' },
+ { id: 'crossfire', name: 'CrossFire', genre: 'Шутер', probe: { host: 'crossfire.z8games.com', port: 443 }, accent: '#e74c3c' },
+ { id: 'mobilelegends', name: 'Mobile Legends', genre: 'MOBA', probe: { host: 'www.mobilelegends.com', port: 443 }, accent: '#2f80ed' },
+ { id: 'freefire', name: 'Free Fire', genre: 'Battle Royale', probe: { host: 'ff.garena.com', port: 443 }, accent: '#ff6b00' },
+ { id: 'genshin', name: 'Genshin Impact', genre: 'Action RPG', probe: { host: 'genshin.hoyoverse.com', port: 443 }, accent: '#c9b37e' },
+ { id: 'honkai', name: 'Honkai: Star Rail', genre: 'RPG', probe: { host: 'hsr.hoyoverse.com', port: 443 }, accent: '#9ad7f5' },
+ { id: 'eafc', name: 'EA Sports FC', genre: 'Спорт', probe: { host: 'www.ea.com', port: 443 }, accent: '#2f7d32' },
+ { id: 'bf', name: 'Battlefield', genre: 'Шутер', probe: { host: 'www.battlefield.com', port: 443 }, accent: '#6b7a8f' },
+ { id: 'halo', name: 'Halo Infinite', genre: 'Шутер', probe: { host: 'www.halowaypoint.com', port: 443 }, accent: '#6c8cd5' },
+ { id: 'splitgate2', name: 'Splitgate 2', genre: 'Шутер', probe: { host: 'www.splitgate.com', port: 443 }, accent: '#00c2a8' },
+ { id: 'tf2', name: 'Team Fortress 2', genre: 'Шутер', probe: { host: 'www.teamfortress.com', port: 443 }, accent: '#d9822b' },
+ { id: 'amongus', name: 'Among Us', genre: 'Социальная', probe: { host: 'www.innersloth.com', port: 443 }, accent: '#e5484d' },
+ { id: 'terraria', name: 'Terraria', genre: 'Песочница', probe: { host: 'terraria.org', port: 443 }, accent: '#55a630' },
+ { id: 'stardew', name: 'Stardew Valley', genre: 'Симулятор', probe: { host: 'www.stardewvalley.net', port: 443 }, accent: '#f2c14e' },
+ { id: 'warframe', name: 'Warframe', genre: 'Шутер', probe: { host: 'www.warframe.com', port: 443 }, accent: '#d0d0d0' },
+ { id: 'warzone', name: 'Call of Duty: Warzone', genre: 'Battle Royale', probe: { host: 'www.callofduty.com', port: 443 }, accent: '#5a9e6f' },
+ { id: 'steam', name: 'Steam', genre: 'Платформа', probe: { host: 'store.steampowered.com', port: 443 }, accent: '#66c0f4' }
 ]
+
 const GAME_ROUTES = [
  { id: 'eu', label: 'Европа', status: 'planned', note: 'Франкфурт · Амстердам' },
  { id: 'ru', label: 'Россия', status: 'planned', note: 'Москва · Санкт-Петербург' },
@@ -881,6 +920,7 @@ async function sendLoginEmail(email, code) {
  '<p style="font:700 34px/1.2 monospace;letter-spacing:.18em;color:#f4f7f0;margin:24px 0">' + code + '</p>' +
  '<p style="color:#6f7a72;font-size:12px">Если вы не запрашивали вход — просто удалите письмо.</p>' +
  '</div></div>'
+ try {
  const response = await fetch('https://api.resend.com/emails', {
  method: 'POST',
  headers: { authorization: 'Bearer ' + config.resendKey, 'content-type': 'application/json' },
@@ -894,11 +934,18 @@ async function sendLoginEmail(email, code) {
  signal: AbortSignal.timeout(9000)
  })
  if (!response.ok) {
- const detail = await response.text().catch(() => '')
- throw new HttpError(502, 'EMAIL_FAILED', 'Email delivery failed' + (detail ? ': ' + detail.slice(0, 120) : ''))
+ // Ответ Resend может содержать адрес и детали аккаунта — клиенту и в лог
+ // отдаём только статус. Факт ошибки не раскрывает, зарегистрирован email или нет.
+ console.warn('[underworld-api] email delivery failed with status', response.status)
+ return false
  }
  return true
+ } catch (error) {
+ console.warn('[underworld-api] email delivery failed:', error instanceof Error ? error.name : 'network')
+ return false
+ }
 }
+
 
 function probeTcp(host, port, timeoutMs = 1100) {
  return new Promise((resolve) => {
@@ -936,6 +983,16 @@ async function requireAccount(req) {
   return { account, tokenHash: hash }
 }
 
+/** Проверка возможностей тарифа на сервере: UI-гейт не защищает API. */
+async function requireFeature(req, feature) {
+ const auth = await requireAccount(req)
+ const subscription = await subscriptionFor(auth.account)
+ if (!subscription.features.includes(feature)) {
+ throw new HttpError(403, 'PRO_REQUIRED', 'Pro subscription required for ' + feature)
+ }
+ return auth
+}
+
 function requireAdmin(req) {
   if (!config.adminToken) throw new HttpError(503, 'ADMIN_DISABLED', 'Admin API is disabled')
   const header = String(req.headers.authorization || '')
@@ -947,38 +1004,39 @@ function requireAdmin(req) {
   }
 }
 
-// Rate limiting lives in memory. IP addresses are never written to the database.
-// API is reachable only through Caddy, which sets X-Forwarded-For. Without it
-// every buyer behind the proxy would share one bucket.
-const buckets = new Map()
+// Rate limiting хранится в базе, а не в памяти процесса: на Vercel каждый
+// холодный инстанс имел бы собственные счётчики и лимиты обходились бы.
+// IP не пишем в открытом виде — только sha256(scope + IP), без сырого адреса.
 function clientIp(req) {
-  const forwarded = req.headers['x-forwarded-for']
-  if (config.trustProxy && typeof forwarded === 'string') {
-    const first = forwarded.split(',')[0].trim()
-    if (/^[0-9a-fA-F:.]{2,64}$/.test(first)) return first
-  }
-  return String(req.socket.remoteAddress || 'unknown').slice(0, 64)
+ const forwarded = req.headers['x-forwarded-for']
+ if (config.trustProxy && typeof forwarded === 'string') {
+ const first = forwarded.split(',')[0].trim()
+ if (/^[0-9a-fA-F:.]{2,64}$/.test(first)) return first
+ }
+ return String(req.socket.remoteAddress || 'unknown').slice(0, 64)
 }
-function rateLimit(req, scope, limit, windowMs) {
-  const ip = clientIp(req)
-  const key = scope + ':' + ip
-  const now = Date.now()
-  let bucket = buckets.get(key)
-  if (!bucket || bucket.resetAt <= now) {
-    bucket = { count: 0, resetAt: now + windowMs }
-    buckets.set(key, bucket)
-  }
-  bucket.count += 1
-  if (bucket.count > limit) {
-    const retry = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000))
-    throw new HttpError(429, 'RATE_LIMITED', 'Too many requests, retry in ' + retry + 's')
-  }
+async function rateLimit(req, scope, limit, windowMs) {
+ const ip = clientIp(req)
+ const bucket = crypto.createHash('sha256').update(scope + '\0' + ip).digest('hex').slice(0, 32)
+ const now = Date.now()
+ const windowStart = Math.floor(now / windowMs) * windowMs
+ const row = await db.get(
+ 'INSERT INTO rate_limits (bucket, window_start, count) VALUES (?, ?, 1) ' +
+ 'ON CONFLICT (bucket, window_start) DO UPDATE SET count = rate_limits.count + 1 ' +
+ 'RETURNING count',
+ [bucket, windowStart]
+ )
+ const count = Number(row?.count ?? 0)
+ if (count > limit) {
+ const retry = Math.max(1, Math.ceil((windowStart + windowMs - now) / 1000))
+ throw new HttpError(429, 'RATE_LIMITED', 'Too many requests, retry in ' + retry + 's')
+ }
+ // Старые окна подчищаем редкими вероятностными запросами: отдельный
+ // таймер в serverless-режиме не переживёт холодный старт.
+ if (Math.random() < 0.005) {
+ await db.run('DELETE FROM rate_limits WHERE window_start < ?', [now - 864e5])
+ }
 }
-setInterval(() => {
-  const now = Date.now()
-  for (const [key, bucket] of buckets) if (bucket.resetAt <= now) buckets.delete(key)
-}, 60000).unref()
-
 function validateTelemetry(body) {
   if (typeof body.installId !== 'string' || !INSTALL_RE.test(body.installId)) {
     throw new HttpError(400, 'INVALID_INSTALL_ID', 'installId is invalid')
@@ -1038,8 +1096,8 @@ if (path === '/api/games/catalog' && method === 'GET') {
 }
 
 if (path === '/api/games/ping' && method === 'POST') {
- rateLimit(req, 'game-ping', 30, 60 * 60000)
- await requireAccount(req)
+ await rateLimit(req, 'game-ping', 30, 60 * 60000)
+ await requireFeature(req, 'games-ping')
  const body = await readJson(req)
  const game = GAME_CATALOG.find((item) => item.id === body.gameId)
  if (!game) throw new HttpError(404, 'GAME_NOT_FOUND', 'Game was not found')
@@ -1079,7 +1137,7 @@ if (path === '/api/health' && method === 'GET') {
   }
 
   if (path === '/api/auth/register' && method === 'POST') {
-    rateLimit(req, 'register', 5, 15 * 60000)
+    await rateLimit(req, 'register', 5, 15 * 60000)
     const body = await readJson(req)
     const email = normalizeEmail(body.email)
     const password = normalizePassword(body.password)
@@ -1096,7 +1154,7 @@ if (path === '/api/health' && method === 'GET') {
   }
 
   if (path === '/api/auth/login' && method === 'POST') {
-    rateLimit(req, 'login', 12, 15 * 60000)
+    await rateLimit(req, 'login', 12, 15 * 60000)
     const body = await readJson(req)
     const email = normalizeEmail(body.email)
     const password = normalizePassword(body.password)
@@ -1114,7 +1172,7 @@ if (path === '/api/health' && method === 'GET') {
 
   // ---- Вход по коду из письма ------------------------------------------------
 if (path === '/api/auth/email/start' && method === 'POST') {
- rateLimit(req, 'email-code-start', 6, 15 * 60000)
+ await rateLimit(req, 'email-code-start', 6, 15 * 60000)
  if (!config.resendKey && !config.authDevCodes) {
  throw new HttpError(503, 'EMAIL_NOT_CONFIGURED', 'Email delivery is not configured')
  }
@@ -1152,7 +1210,7 @@ if (path === '/api/auth/email/start' && method === 'POST') {
 }
 
 if (path === '/api/auth/email/verify' && method === 'POST') {
- rateLimit(req, 'email-code-verify', 20, 15 * 60000)
+ await rateLimit(req, 'email-code-verify', 20, 15 * 60000)
  const body = await readJson(req)
  const email = normalizeEmail(body.email)
  const code = normalizeLoginCode(body.code)
@@ -1177,7 +1235,7 @@ if (path === '/api/auth/email/verify' && method === 'POST') {
 
 // ---- Вход на Android через браузер (device authorization) ------------------
 if (path === '/api/auth/device/start' && method === 'POST') {
- rateLimit(req, 'device-start', 15, 15 * 60000)
+ await rateLimit(req, 'device-start', 15, 15 * 60000)
  const body = await readJson(req).catch(() => ({}))
  await q.deleteExpiredDeviceAuth.run(nowIso())
  const deviceCode = crypto.randomBytes(32).toString('base64url')
@@ -1202,7 +1260,7 @@ if (path === '/api/auth/device/start' && method === 'POST') {
 }
 
 if (path === '/api/auth/device/poll' && method === 'POST') {
- rateLimit(req, 'device-poll', 120, 15 * 60000)
+ await rateLimit(req, 'device-poll', 120, 15 * 60000)
  const body = await readJson(req)
  if (typeof body.deviceCode !== 'string' || body.deviceCode.length < 20 || body.deviceCode.length > 200) {
  throw new HttpError(400, 'INVALID_DEVICE_CODE', 'Device code is invalid')
@@ -1224,7 +1282,7 @@ if (path === '/api/auth/device/poll' && method === 'POST') {
 }
 
 if (path === '/api/auth/device/approve' && method === 'POST') {
- rateLimit(req, 'device-approve', 20, 15 * 60000)
+ await rateLimit(req, 'device-approve', 20, 15 * 60000)
  const { account } = await requireAccount(req)
  const body = await readJson(req)
  const code = normalizeUserCode(body.userCode)
@@ -1241,7 +1299,7 @@ if (path === '/api/auth/device/approve' && method === 'POST') {
 }
 
 if (path === '/api/auth/device/deny' && method === 'POST') {
- rateLimit(req, 'device-deny', 20, 15 * 60000)
+ await rateLimit(req, 'device-deny', 20, 15 * 60000)
  const { account } = await requireAccount(req)
  const body = await readJson(req)
  const code = normalizeUserCode(body.userCode)
@@ -1307,7 +1365,7 @@ if (path === '/api/auth/me' && method === 'GET') {
   }
 
   if (path === '/api/auth/password' && method === 'POST') {
-    rateLimit(req, 'password', 6, 15 * 60000)
+    await rateLimit(req, 'password', 6, 15 * 60000)
     const { account, tokenHash } = await requireAccount(req)
     const body = await readJson(req)
     const currentPassword = normalizePassword(body.currentPassword)
@@ -1371,7 +1429,7 @@ if (path === '/api/account/privacy' && method === 'PATCH') {
 }
 
 if (path === '/api/account/trial' && method === 'POST') {
- rateLimit(req, 'trial-start', 3, 24 * 60 * 60000)
+ await rateLimit(req, 'trial-start', 3, 24 * 60 * 60000)
  const { account } = await requireAccount(req)
  const current = await subscriptionFor(account)
  if (current.status === 'active') throw new HttpError(409, 'ALREADY_ACTIVE', 'Subscription is already active')
@@ -1391,7 +1449,7 @@ if (path === '/api/account/trial' && method === 'POST') {
   }
 
   if (path === '/api/account/licenses/claim' && method === 'POST') {
-    rateLimit(req, 'license-claim', 10, 15 * 60000)
+    await rateLimit(req, 'license-claim', 10, 15 * 60000)
     const { account } = await requireAccount(req)
     const body = await readJson(req)
     const key = normalizeKey(body.key)
@@ -1404,7 +1462,12 @@ if (path === '/api/account/trial' && method === 'POST') {
       throw new HttpError(409, 'LICENSE_ALREADY_CLAIMED', 'License is already linked to another account')
     }
     if (!row.account_id) {
-      await q.claimKey.run(account.id, row.id, account.id)
+      const claimed = await q.claimKey.run(account.id, row.id, account.id)
+      // Между проверкой и UPDATE ключ мог забрать другой аккаунт. Без проверки
+      // changes проигравший гонку всё равно получал бы карточку чужой лицензии.
+      if (!Number(claimed.changes || 0)) {
+        throw new HttpError(409, 'LICENSE_ALREADY_CLAIMED', 'License is already linked to another account')
+      }
       await q.insertLicenseEvent.run(row.id, 'claim', 'account', null, nowIso())
     }
     return send(res, 200, { license: await accountLicenseView(await q.keyDetail.get(row.id)) })
@@ -1449,7 +1512,7 @@ if (path === '/api/account/trial' && method === 'POST') {
   }
 
   if (path === '/api/orders' && method === 'POST') {
-    rateLimit(req, 'order-create', 8, 60 * 60000)
+    await rateLimit(req, 'order-create', 8, 60 * 60000)
     const body = await readJson(req)
     if (body.acceptTerms !== true) throw new HttpError(400, 'TERMS_REQUIRED', 'Terms must be accepted')
     if (typeof body.productId !== 'string' || !/^pro-\d{1,4}-[1-5]$/.test(body.productId)) {
@@ -1477,7 +1540,7 @@ if (path === '/api/account/trial' && method === 'POST') {
   }
 
   if (path === '/api/license/activate' && method === 'POST') {
-    rateLimit(req, 'license-activate', 12, 15 * 60000)
+    await rateLimit(req, 'license-activate', 12, 15 * 60000)
     const body = await readJson(req)
     const key = normalizeKey(body.key)
     if (!key) throw new HttpError(400, 'INVALID_KEY', 'Key format is invalid')
@@ -1521,7 +1584,7 @@ if (path === '/api/account/trial' && method === 'POST') {
   }
 
   if (path === '/api/license/release' && method === 'POST') {
-    rateLimit(req, 'license-release', 20, 15 * 60000)
+    await rateLimit(req, 'license-release', 20, 15 * 60000)
     const body = await readJson(req)
     const key = normalizeKey(body.key)
     const keyId = typeof body.keyId === 'string' ? body.keyId.trim() : ''
@@ -1544,7 +1607,7 @@ if (path === '/api/account/trial' && method === 'POST') {
   }
 
   if (path === '/api/telemetry' && method === 'POST') {
-    rateLimit(req, 'telemetry', 120, 60000)
+    await rateLimit(req, 'telemetry', 120, 60000)
     const body = await readJson(req)
     const { installId, events } = validateTelemetry(body)
     const now = nowIso()

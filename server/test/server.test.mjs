@@ -73,6 +73,24 @@ try {
   const health = await req('/api/health')
   check('health', health.status === 200 && health.json.ok === true, health)
 
+// Hacker-проверки: чужой origin не должен получать CORS-разрешение,
+// не-JSON тело отсекается до парсинга, а обход каталога не отдаёт исходники.
+const foreignCors = await fetch(base + '/api/health', { headers: { origin: 'https://evil.example' } })
+check('foreign origin is not reflected by CORS', !foreignCors.headers.get('access-control-allow-origin'), { header: foreignCors.headers.get('access-control-allow-origin') })
+const trustedCors = await fetch(base + '/api/health', { headers: { origin: 'https://underworld.test' } })
+check('trusted origin gets CORS', trustedCors.headers.get('access-control-allow-origin') === 'https://underworld.test', { header: trustedCors.headers.get('access-control-allow-origin') })
+const foreignPreflight = await fetch(base + '/api/account/overview', {
+ method: 'OPTIONS',
+ headers: { origin: 'https://evil.example', 'access-control-request-method': 'GET' }
+})
+check('foreign preflight gets no allow-origin', foreignPreflight.status === 204 && !foreignPreflight.headers.get('access-control-allow-origin'), { status: foreignPreflight.status, header: foreignPreflight.headers.get('access-control-allow-origin') })
+const nonJson = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: '{}' })
+check('non-json content type rejected', nonJson.status === 415, { status: nonJson.status })
+const traversal = await fetch(base + '/assets/%2e%2e/%2e%2e/server/src/server.mjs')
+check('path traversal is not served', traversal.status === 404, { status: traversal.status })
+const adminTraversal = await fetch(base + '/admin/%2e%2e/%2e%2e/server/src/server.mjs')
+check('admin path traversal is not served', adminTraversal.status === 404, { status: adminTraversal.status })
+
   const email = 'tester+' + Date.now() + '@example.com'
   let password = 'correct-horse-battery'
   const reg = await req('/api/auth/register', {
@@ -464,6 +482,11 @@ const deviceReplay = await req('/api/auth/device/poll', {
 })
 check('device code is single-use', deviceReplay.status === 409, deviceReplay)
 
+const freePing = await req('/api/games/ping', {
+ method: 'POST', headers: subAuth, body: { gameId: 'cs2' }
+})
+check('game ping is gated by Pro on the server', freePing.status === 403 && freePing.json.error?.code === 'PRO_REQUIRED', freePing)
+
 const games = await req('/api/games/catalog')
 check(
  'games catalog',
@@ -472,7 +495,7 @@ check(
  games.status
 )
 const ping = await req('/api/games/ping', {
- method: 'POST', headers: subAuth, body: { gameId: 'cs2' }
+ method: 'POST', headers: auth, body: { gameId: 'cs2' }
 })
 check(
  'game route probe',
@@ -489,6 +512,40 @@ check(
 )
 const trialAgain = await req('/api/account/trial', { method: 'POST', headers: subAuth })
 check('trial cannot be repeated', trialAgain.status === 409, trialAgain)
+
+const raceEmail = 'race+' + Date.now() + '@example.com'
+const raceReg = await req('/api/auth/register', {
+  method: 'POST', body: { email: raceEmail, password, name: 'Race Tester', acceptTerms: true }
+})
+check('race account created', raceReg.status === 201 && Boolean(raceReg.json.token), raceReg)
+const raceAuth = { authorization: 'Bearer ' + raceReg.json.token }
+const raceKeyIssued = await req('/api/admin/keys', {
+  method: 'POST', headers: { authorization: 'Bearer ' + admin },
+  body: { productId: 'pro-30-1', count: 1, note: 'race regression' }
+})
+check('race key issued', raceKeyIssued.status === 201 && Boolean(raceKeyIssued.json.keys?.[0]?.key), raceKeyIssued)
+const raceKey = raceKeyIssued.json.keys[0]
+const [raceClaimA, raceClaimB] = await Promise.all([
+  req('/api/account/licenses/claim', { method: 'POST', headers: subAuth, body: { key: raceKey.key } }),
+  req('/api/account/licenses/claim', { method: 'POST', headers: raceAuth, body: { key: raceKey.key } })
+])
+const raceStatuses = [raceClaimA.status, raceClaimB.status].sort((a, b) => a - b)
+const raceLoser = raceClaimA.status === 200 ? raceClaimB : raceClaimA
+check(
+  'license claim race has exactly one winner',
+  raceStatuses[0] === 200 && raceStatuses[1] === 409 &&
+  raceLoser.json?.error?.code === 'LICENSE_ALREADY_CLAIMED',
+  [raceClaimA, raceClaimB]
+)
+const raceListA = await req('/api/account/licenses', { headers: subAuth })
+const raceListB = await req('/api/account/licenses', { headers: raceAuth })
+const raceOwnedA = (raceListA.json?.licenses || []).some((item) => item.id === raceKey.id)
+const raceOwnedB = (raceListB.json?.licenses || []).some((item) => item.id === raceKey.id)
+check(
+  'license claim race exposes key only to winner',
+  raceOwnedA !== raceOwnedB && raceLoser.status === 409,
+  { raceOwnedA, raceOwnedB, raceStatuses }
+)
 
 const portal = await fetch(base + '/account')
 const portalHtml = await portal.text()

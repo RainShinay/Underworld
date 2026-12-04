@@ -1,6 +1,7 @@
 import { Tray, app, BrowserWindow, ipcMain, screen } from 'electron'
 import { is } from '@electron-toolkit/utils'
 import { join } from 'path'
+import { pathToFileURL } from 'url'
 import { getTgwsStatus, startTgws, stopTgws } from './tgws'
 import { getZapretStatus, startZapret, stopZapret } from './zapret'
 import { getWarpStatus, startWarp, stopWarp } from './warp'
@@ -148,6 +149,12 @@ function positionTrayPopover(): void {
   trayWindow.setPosition(x, y, false)
 }
 
+function trayPageUrl(): string {
+ const devBase = process.env['ELECTRON_RENDERER_URL']
+ if (is.dev && devBase) return devBase.replace(/\/$/, '') + '/tray.html'
+ return pathToFileURL(join(__dirname, '../renderer/tray.html')).href
+}
+
 function createTrayPopover(): BrowserWindow {
   const win = new BrowserWindow({
     width: TRAY_WIDTH,
@@ -167,12 +174,25 @@ function createTrayPopover(): BrowserWindow {
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       spellcheck: false,
-      sandbox: false
+      sandbox: true
     }
   })
   win.setMenuBarVisibility(false)
   win.setAlwaysOnTop(true, 'pop-up-menu')
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+ const allowedTrayUrl = new URL(trayPageUrl())
+ const guardTrayNavigation = (event: Electron.Event, navigationUrl: string): void => {
+ try {
+ const target = new URL(navigationUrl)
+ if (target.origin === allowedTrayUrl.origin && target.pathname === allowedTrayUrl.pathname) return
+ } catch {
+ // Некорректный URL — тоже попытка уйти со страницы.
+ }
+ event.preventDefault()
+ appLog('warn', 'Навигация трея заблокирована: ' + String(navigationUrl).slice(0, 200))
+ }
+ win.webContents.on('will-navigate', guardTrayNavigation)
+ win.webContents.on('will-redirect', guardTrayNavigation)
 
   win.on('blur', () => {
     if (!win.isVisible()) return
@@ -202,12 +222,7 @@ async function openTrayPopover(): Promise<void> {
   if (!tray) return
   if (!trayWindow || trayWindow.isDestroyed()) {
     trayWindow = createTrayPopover()
-    if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-      const base = process.env['ELECTRON_RENDERER_URL'].replace(/\/$/, '')
-      await trayWindow.loadURL(`${base}/tray.html`)
-    } else {
-      await trayWindow.loadFile(join(__dirname, '../renderer/tray.html'))
-    }
+ await trayWindow.loadURL(trayPageUrl())
   }
   if (!trayWindow || trayWindow.isDestroyed()) return
   sendTrayState()

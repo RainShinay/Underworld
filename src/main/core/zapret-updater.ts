@@ -1,6 +1,7 @@
 import { installZapretBundle } from './zapret'
 import { getAppConfig, patchAppConfig } from '../config'
 import { clearUpdateCache, loadUpdateCache, saveUpdateCache } from '../utils/update-cache'
+import { downloadTrustedAsset } from '../utils/trusted-download'
 
 const REPO = 'Flowseal/zapret-discord-youtube'
 const RELEASES_LATEST_URL = `https://api.github.com/repos/${REPO}/releases/latest`
@@ -121,9 +122,7 @@ export async function installZapretUpdate(
   url: string,
   expectedVersion?: string
 ): Promise<{ strategies: number; installedVersion?: string }> {
-  const res = await fetch(url)
-  if (!res.ok) throw new Error(`Download failed: ${res.status}`)
-  const buf = Buffer.from(await res.arrayBuffer())
+ const buf = await downloadTrustedAsset(url, 128 * 1024 * 1024)
 
   const result = await installZapretBundle(new Uint8Array(buf))
   const version = expectedVersion?.replace(/^v/, '') || result.installedVersion

@@ -127,3 +127,11 @@ DRM и не продавать пожизненный доступ без огр
 - [[04 Accounts and Telemetry]]
 - [[05 Deployment]]
 - [[07 Roadmap and Backlog]]
+
+## Проверка тарифа на сервере (2026-12-04)
+
+- API не доверяет UI: каждый Pro-эндпоинт идёт через `requireFeature(req, '<feature>')`.
+- Сейчас реально закрыты сервером: `games-ping` (`POST /api/games/ping` → `403 PRO_REQUIRED` для free/trial-less аккаунта).
+- В приложении дополнительно гейтятся `warp-auto` и `diagnostics-export` (main-процесс), UI-флаги не решают доступ.
+- Осторожно со списком `PRO_FEATURES`: `games-route`, `profiles-sync`, `diagnostics-history` перечислены в тарифе, но пока не реализованы. Показывать их как «готовые» нельзя.
+- Каталог игр (`/api/games/catalog`) и сетевые инструменты бесплатны.

@@ -5,6 +5,50 @@ import yaml from 'js-yaml'
 import { dataDir } from '../utils/dirs'
 import { mt, type MainKey } from '../utils/i18n'
 
+/** Скачивать разрешаем только обычные HTTP(S)-подписки: file:, data:
+ * javascript: и прочие схемы не должны попадать в сетевой слой. */
+function isHttpSubscriptionUrl(raw: string): boolean {
+ try {
+ const url = new URL(raw)
+ return (url.protocol === 'http:' || url.protocol === 'https:') && Boolean(url.hostname) && !url.username && !url.password
+ } catch {
+ return false
+ }
+}
+
+const MAX_SUBSCRIPTION_BYTES = 4 * 1024 * 1024
+
+async function readSubscriptionText(response: Response): Promise<string> {
+ const declared = Number(response.headers.get('content-length') ?? 0)
+ if (Number.isFinite(declared) && declared > MAX_SUBSCRIPTION_BYTES) {
+ await response.body?.cancel()
+ throw new Error(mt('subs.errTooLarge'))
+ }
+ if (!response.body) return ""
+ const reader = response.body.getReader()
+ const chunks: Uint8Array[] = []
+ let total = 0
+ for (;;) {
+ const { done, value } = await reader.read()
+ if (done) break
+ if (!value) continue
+ total += value.byteLength
+ if (total > MAX_SUBSCRIPTION_BYTES) {
+ await reader.cancel()
+ throw new Error(mt('subs.errTooLarge'))
+ }
+ chunks.push(value)
+ }
+ const merged = new Uint8Array(total)
+ let offset = 0
+ for (const chunk of chunks) {
+ merged.set(chunk, offset)
+ offset += chunk.byteLength
+ }
+ return new TextDecoder().decode(merged)
+}
+
+
 /**
  * Встроенные шаблоны подписок.
  *
@@ -561,8 +605,13 @@ export function addSubscription(
   const store = readSubStore()
   const acc = getAccount(store, accountId)
   if (!acc) return null
+ const cleanUrl = url.trim()
+ if (cleanUrl && !isHttpSubscriptionUrl(cleanUrl)) {
+ throw new Error(mt('subs.errUrlInvalid'))
+ }
 
-  const existing = acc.subscriptions.find((s) => s.url === url && url)
+
+  const existing = acc.subscriptions.find((s) => s.url === cleanUrl && cleanUrl)
   if (existing) {
     existing.name = name.trim() || existing.name
     existing.nodeCount = existing.nodes.length + nodes.length
@@ -574,7 +623,7 @@ export function addSubscription(
   const sub: SubSubscription = {
     id: newId('sub'),
     name: name.trim() || mt('subs.defaultSubscription'),
-    url: url.trim(),
+ url: cleanUrl,
     nodeCount: nodes.length,
     updatedAt: new Date().toISOString(),
     nodes
@@ -614,6 +663,7 @@ export async function refreshSubscription(
   const sub = acc.subscriptions.find((s) => s.id === subId)
   if (!sub) return { ok: false, message: mt('subs.errSubMissing') }
   if (!sub.url) return { ok: false, message: mt('subs.errNoUrl') }
+ if (!isHttpSubscriptionUrl(sub.url)) return { ok: false, message: mt('subs.errUrlInvalid') }
 
   try {
     const res = await fetch(sub.url, {
@@ -621,7 +671,11 @@ export async function refreshSubscription(
       signal: AbortSignal.timeout(15000)
     })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    const body = await res.text()
+ if (!isHttpSubscriptionUrl(res.url)) {
+ await res.body?.cancel()
+ throw new Error(mt('subs.errUrlInvalid'))
+ }
+ const body = await readSubscriptionText(res)
     const { nodes, warnings } = decodeSubscriptionBody(body)
 
     sub.nodes = nodes

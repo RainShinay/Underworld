@@ -120,6 +120,9 @@ export const licenseActivate = (key: string): Promise<LicenseStatus> => invoke('
 export const licenseDeactivate = (): Promise<LicenseStatus> => invoke('license:deactivate')
 
 // ---- Underworld Cloud (аккаунты) --------------------------------------------
+export const gamesCatalog = (): Promise<CloudGameCatalog> => invoke('games:catalog')
+export const gamesPing = (gameId: string): Promise<CloudGamePing> => invoke('games:ping', gameId)
+
 export const cloudStatus = (force = false): Promise<CloudStatus> => invoke('cloud:status', force)
 export const cloudRegister = (input: { email: string; password: string; name?: string; acceptTerms: boolean }): Promise<CloudStatus> =>
   invoke('cloud:register', input)
@@ -131,6 +134,7 @@ export const cloudDelete = (password: string): Promise<CloudStatus> => invoke('c
 export const cloudSetEndpoint = (endpoint: string): Promise<CloudStatus> => invoke('cloud:setEndpoint', endpoint)
 export const cloudChangePassword = (currentPassword: string, newPassword: string): Promise<void> =>
   invoke('cloud:changePassword', currentPassword, newPassword)
+export const cloudOverview = (): Promise<CloudAccountOverview> => invoke('cloud:overview')
 export const cloudSessions = (): Promise<CloudSession[]> => invoke('cloud:sessions')
 export const cloudRevokeSession = (id: string): Promise<void> => invoke('cloud:revokeSession', id)
 export const cloudRevokeOtherSessions = (): Promise<number> => invoke('cloud:revokeOtherSessions')

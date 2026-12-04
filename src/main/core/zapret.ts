@@ -81,6 +81,16 @@ export function installZapretBundle(bytes: Uint8Array): { strategies: number; in
   }
   mkdirSync(dest, { recursive: true })
 
+  const MAX_EXTRACTED_BYTES = 512 * 1024 * 1024
+  let unpacked = 0
+  for (const e of entries) {
+    if (e.isDirectory) continue
+    const entryName = normalize(e.entryName)
+    if (rootPrefix && !entryName.startsWith(rootPrefix)) continue
+    unpacked += Number(e.header.size) || 0
+    if (unpacked > MAX_EXTRACTED_BYTES) throw new Error(mt('app.downloadTooLarge'))
+  }
+
   let written = 0
   for (const e of entries) {
     if (e.isDirectory) continue
@@ -89,7 +99,9 @@ export function installZapretBundle(bytes: Uint8Array): { strategies: number; in
     const rel = name.slice(rootPrefix.length)
     if (!rel) continue
     if (rel.includes('..')) continue
-    const out = path.join(dest, rel)
+    const out = path.resolve(dest, rel)
+    const inside = path.relative(dest, out)
+    if (!inside || inside.startsWith('..') || path.isAbsolute(inside)) continue
     mkdirSync(path.dirname(out), { recursive: true })
     writeFileSync(out, e.getData())
     written++

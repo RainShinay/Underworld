@@ -147,6 +147,12 @@ const ensureSchema = async () => {
   }
   await query('select 1')
   await ensureSchema()
+ // Таблица лимитов нужна и на уже существующих БД: ensureSchema вызывается
+ // только при первичном развёртывании и не добавляет новые таблицы.
+ await query('CREATE TABLE IF NOT EXISTS rate_limits (' +
+ 'bucket TEXT NOT NULL, window_start BIGINT NOT NULL, count INTEGER NOT NULL, ' +
+ 'PRIMARY KEY (bucket, window_start))')
+ await query('CREATE INDEX IF NOT EXISTS uw_rate_limits_window ON rate_limits(window_start)')
   return storage
 }
 

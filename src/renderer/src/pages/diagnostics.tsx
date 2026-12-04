@@ -24,6 +24,7 @@ import {
   Trash2
 } from 'lucide-react'
 import CollapsibleSection from '@renderer/components/collapsible-section'
+import { GameRoutes } from '@renderer/components/game-routes'
 import { NetTools } from '@renderer/components/net-tools'
 import PageHeader from '@renderer/components/page-header'
 import { localeTag, useT, type TKey } from '@renderer/i18n'
@@ -426,6 +427,7 @@ const DiagnosticsPage: React.FC = () => {
       )}
 
       <NetTools />
+      <GameRoutes onOpenSubscriptions={() => navigate('/subscriptions')} />
     </main>
   )
 }

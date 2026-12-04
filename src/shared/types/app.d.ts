@@ -225,6 +225,23 @@ interface CloudDevice {
   active: boolean
 }
 
+interface CloudSubscription {
+ /** 'free' | 'pro' */
+ plan?: 'free' | 'pro'
+ status?: 'active' | 'free' | 'expired'
+ /** 'license' | 'trial' | 'free' */
+ source?: string
+ expiresAt?: string | null
+ seats?: number
+ features?: string[]
+}
+
+interface CloudAccountOverview {
+ account: CloudAccount
+ subscription: CloudSubscription
+ licenses: CloudLicense[]
+}
+
 interface CloudLicense {
   id: string
   prefix: string
@@ -239,6 +256,36 @@ interface CloudLicense {
   issuedAt: string
   expiresAt: string
   devices: CloudDevice[]
+}
+
+interface CloudGame {
+ id: string
+ name: string
+ genre: string
+ accent: string
+}
+
+interface CloudGameRoute {
+ id: string
+ label: string
+ status: string
+ note?: string
+}
+
+interface CloudGameCatalog {
+ games: CloudGame[]
+ routes: CloudGameRoute[]
+ note: string
+}
+
+interface CloudGamePing {
+ gameId: string
+ reachable: boolean
+ latencyMs: number | null
+ jitterMs: number | null
+ samples: Array<number | null>
+ target: string
+ measuredAt: string
 }
 
 interface TelemetryStatus {

@@ -1,7 +1,8 @@
 import { electronApp, is, optimizer } from '@electron-toolkit/utils'
-import { app, BrowserWindow, dialog, Menu } from 'electron'
+import { app, BrowserWindow, dialog, Menu, session, type WebContents } from 'electron'
 import windowStateKeeper from 'electron-window-state'
 import { join } from 'path'
+import { pathToFileURL } from 'url'
 import { registerIpcMainHandlers } from './utils/ipc'
 import { init } from './utils/init'
 import { getAppConfig, getAppConfigSync } from './config'
@@ -101,6 +102,12 @@ const initPromise = init()
 
 app.whenReady().then(async () => {
   electronApp.setAppUserModelId('com.underworld.app')
+  // Интерфейсу не нужны камера, микрофон, геолокация и уведомления браузера.
+  // Разрешаем только запись в буфер обмена: на ней построены кнопки «копировать».
+  session.defaultSession.setPermissionRequestHandler((_contents, permission, callback) => {
+    callback(permission === 'clipboard-sanitized-write')
+  })
+  session.defaultSession.setPermissionCheckHandler((_contents, permission) => permission === 'clipboard-sanitized-write')
   appLog('info', `Underworld запущен (v${app.getVersion()}, ${process.platform}-${process.arch})`)
  void showSplash()
 
@@ -238,6 +245,24 @@ process.on('exit', () => syncKillChildren())
 process.on('SIGINT', () => { syncKillChildren(); process.exit(0) })
 process.on('SIGTERM', () => { syncKillChildren(); process.exit(0) })
 
+/** Не пускаем окно на чужой origin: preload и IPC должны работать только
+ *  для страниц приложения. */
+function guardRendererNavigation(contents: WebContents, allowedHref: string): void {
+  const allowed = new URL(allowedHref)
+  const block = (event: Electron.Event, navigationUrl: string): void => {
+    try {
+      const target = new URL(navigationUrl)
+      if (target.origin === allowed.origin && target.pathname === allowed.pathname) return
+    } catch {
+      // Некорректный URL тоже считаем попыткой уйти со страницы.
+    }
+    event.preventDefault()
+    appLog('warn', `Навигация заблокирована: ${String(navigationUrl).slice(0, 200)}`)
+  }
+  contents.on('will-navigate', block)
+  contents.on('will-redirect', block)
+}
+
 export async function createWindow(appConfig?: AppConfig): Promise<void> {
   const config = appConfig ?? (await getAppConfig())
 
@@ -265,7 +290,7 @@ export async function createWindow(appConfig?: AppConfig): Promise<void> {
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       spellcheck: false,
-      sandbox: false
+      sandbox: true
     }
   })
   mainWindowState.manage(mainWindow)
@@ -293,8 +318,12 @@ export async function createWindow(appConfig?: AppConfig): Promise<void> {
     return { action: 'deny' }
   })
 
+  const rendererTarget = is.dev && process.env['ELECTRON_RENDERER_URL']
+    ? process.env['ELECTRON_RENDERER_URL']
+    : pathToFileURL(join(__dirname, '../renderer/index.html')).href
+  guardRendererNavigation(mainWindow.webContents, rendererTarget)
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-    mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
+    mainWindow.loadURL(rendererTarget)
   } else {
     mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
   }

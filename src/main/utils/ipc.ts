@@ -1,5 +1,6 @@
 import { ipcMain, app, shell, clipboard, BrowserWindow } from 'electron'
 import { getAppConfig, patchAppConfig } from '../config'
+import { mt } from './i18n'
 import {
   getTgwsStatus,
   startTgws,
@@ -102,7 +103,10 @@ import {
   listCloudLicenses,
   claimCloudLicense,
   updateCloudDevice,
-  setCloudEndpoint
+  setCloudEndpoint,
+ listCloudGames,
+ pingCloudGame,
+ getCloudOverview
 } from '../core/cloud'
 import { getTelemetryStatus, setTelemetryConsent, track, initTelemetry } from '../core/telemetry'
 import { checkAppUpdate, getAppUpdateState, installAppUpdate } from '../core/app-updater'
@@ -159,7 +163,24 @@ ipcMain.handle('appUpdate:install', h(() => installAppUpdate()))
   // значение из настроек умножается на поправку под размер окна.
   ipcMain.handle('app:binaries', h(() => getBinaryStatus()))
   ipcMain.handle('app:setZoom', h((scale) => setBaseUiScale(Number(scale))))
-  ipcMain.handle('shell:openExternal', h((url) => shell.openExternal(url as string)))
+  /** Внешние ссылки открываем только на известные https-хосты: renderer
+ * не должен уметь запускать file:, ms-msdt: и прочие обработчики протоколов. */
+function openTrustedExternal(raw: unknown): Promise<void> {
+ if (typeof raw !== 'string') throw new Error(mt('app.externalBlocked'))
+ let url: URL
+ try {
+ url = new URL(raw)
+ } catch {
+ throw new Error(mt('app.externalBlocked'))
+ }
+ const allowedHosts = new Set(['underworld.app', 't.me', 'github.com', 'www.github.com'])
+ if (url.protocol !== 'https:' || !allowedHosts.has(url.hostname)) {
+ throw new Error(mt('app.externalBlocked'))
+ }
+ return shell.openExternal(url.href)
+}
+
+ipcMain.handle('shell:openExternal', h((url) => openTrustedExternal(url)))
   ipcMain.handle('clipboard:writeText', h((text) => clipboard.writeText(text as string)))
 
   // ---- TG WS Proxy -----------------------------------------------------------
@@ -270,9 +291,12 @@ ipcMain.handle('appUpdate:install', h(() => installAppUpdate()))
   ipcMain.handle('cloud:logout', h(() => logoutCloudAccount()))
   ipcMain.handle('cloud:updateProfile', h((name) => updateCloudAccount(name as string)))
   ipcMain.handle('cloud:delete', h((password) => deleteCloudAccount(password as string)))
-  ipcMain.handle('cloud:setEndpoint', h((endpoint) => setCloudEndpoint(endpoint as string)))
+  ipcMain.handle('cloud:setEndpoint', h((endpoint) => setCloudEndpoint(endpoint as string)))
+ipcMain.handle('games:catalog', h(() => listCloudGames()))
+ipcMain.handle('games:ping', h((gameId) => pingCloudGame(String(gameId ?? ''))))
   ipcMain.handle('cloud:changePassword', h((currentPassword, newPassword) => changeCloudPassword(currentPassword as string, newPassword as string)))
-  ipcMain.handle('cloud:sessions', h(() => listCloudSessions()))
+  ipcMain.handle('cloud:sessions', h(() => listCloudSessions()))
+  ipcMain.handle('cloud:overview', h(() => getCloudOverview()))
   ipcMain.handle('cloud:revokeSession', h((id) => revokeCloudSession(id as string)))
   ipcMain.handle('cloud:revokeOtherSessions', h(() => revokeOtherCloudSessions()))
   ipcMain.handle('cloud:licenses', h(() => listCloudLicenses()))

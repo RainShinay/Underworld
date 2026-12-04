@@ -284,6 +284,33 @@ export async function revokeOtherCloudSessions(): Promise<number> {
   return Number(data.removed || 0)
 }
 
+/**
+ * Сводка кабинета одним запросом: профиль, тариф и все лицензии.
+ * Публичный ответ сервера — ключ лицензии приходит только подписанным UW2,
+ * открытый код ключа здесь не появляется.
+ */
+export async function getCloudOverview(): Promise<CloudAccountOverview> {
+ const data = await request('/api/account/overview')
+ if (!data.account || !Array.isArray(data.licenses)) throw new Error('CLOUD_BAD_RESPONSE')
+ const licenses = data.licenses as CloudLicense[]
+ const active = licenses.find((license) => license.status === 'active')
+ const expiresAt = active?.expiresAt ?? null
+ const raw = (data.account as Record<string, unknown>).subscription
+ const subscription = (raw && typeof raw === 'object' ? raw : {}) as CloudSubscription
+ return {
+ account: data.account as CloudAccount,
+ licenses,
+ subscription: {
+ plan: active ? 'pro' : 'free',
+ status: active ? 'active' : expiresAt ? 'expired' : (subscription.status as CloudSubscription['status']) ?? 'free',
+ source: (subscription.source as string) ?? (active ? 'license' : 'free'),
+ expiresAt,
+ seats: Math.max(1, ...licenses.map((license) => Number(license.maxActivations) || 1)),
+ features: Array.isArray(subscription.features) ? (subscription.features as string[]) : []
+ }
+ }
+}
+
 export async function listCloudLicenses(): Promise<CloudLicense[]> {
   const data = await request('/api/account/licenses')
   if (!Array.isArray(data.licenses)) throw new Error('CLOUD_BAD_RESPONSE')
@@ -316,6 +343,28 @@ export async function updateCloudDevice(
   }
   if (!data.license) throw new Error('CLOUD_BAD_RESPONSE')
   return data.license as CloudLicense
+}
+
+/** Публичный каталог игр: работает без входа и без Pro. */
+export async function listCloudGames(): Promise<CloudGameCatalog> {
+ const data = await request('/api/games/catalog', { auth: false })
+ if (!Array.isArray(data.games) || !Array.isArray(data.routes)) throw new Error('CLOUD_BAD_RESPONSE')
+ return {
+ games: data.games as CloudGame[],
+ routes: data.routes as CloudGameRoute[],
+ note: typeof data.note === 'string' ? data.note : ''
+ }
+}
+
+/**
+ * RTT до публичного сервиса игры. Это диагностика маршрута, а не пинг
+ * игрового матча: сервер измеряет TCP-соединение до известного хоста.
+ * Сервер дополнительно проверяет активную Pro-подписку.
+ */
+export async function pingCloudGame(gameId: string): Promise<CloudGamePing> {
+ const data = await request('/api/games/ping', { method: 'POST', body: { gameId } })
+ if (typeof data.gameId !== 'string' || typeof data.reachable !== 'boolean') throw new Error('CLOUD_BAD_RESPONSE')
+ return data as unknown as CloudGamePing
 }
 
 export async function setCloudEndpoint(value: string): Promise<CloudStatus> {

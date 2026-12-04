@@ -64,3 +64,6 @@ deploy/secrets/
 deploy/.env
 server/data/
 /site/
+
+# Alternate build output
+dist-build/

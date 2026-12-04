@@ -3,7 +3,9 @@ import path from 'path'
 import AdmZip from 'adm-zip'
 import { warpRuntimeDir } from '../utils/dirs'
 import { getAppConfig, patchAppConfig } from '../config'
+import { mt } from '../utils/i18n'
 import { clearUpdateCache, loadUpdateCache, saveUpdateCache } from '../utils/update-cache'
+import { downloadTrustedAsset } from '../utils/trusted-download'
 import { stopWarp, getWarpStatus } from './warp'
 
 const REPO = 'bepass-org/warp-plus'
@@ -146,9 +148,7 @@ export async function installWarpUpdate(
     await stopWarp()
   }
 
-  const res = await fetch(url)
-  if (!res.ok) throw new Error(`Download failed: ${res.status}`)
-  const buf = Buffer.from(await res.arrayBuffer())
+ const buf = await downloadTrustedAsset(url, 96 * 1024 * 1024)
 
   const zip = new AdmZip(buf)
   const entries = zip.getEntries()
@@ -156,6 +156,7 @@ export async function installWarpUpdate(
     (e) => !e.isDirectory && e.entryName.toLowerCase().includes('warp-plus.exe')
   )
   if (!exeEntry) throw new Error('warp-plus.exe not found in archive')
+ if (Number(exeEntry.header.size) > 128 * 1024 * 1024) throw new Error(mt('app.downloadTooLarge'))
 
   const destDir = warpRuntimeDir()
   if (!existsSync(destDir)) mkdirSync(destDir, { recursive: true })

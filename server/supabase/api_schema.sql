@@ -118,6 +118,14 @@ create table if not exists underworld.admin_audit (
 );
 create index if not exists uw_audit_created on underworld.admin_audit(created_at);
 
+create table if not exists underworld.rate_limits (
+  bucket text not null,
+  window_start bigint not null,
+  count integer not null,
+  primary key (bucket, window_start)
+);
+create index if not exists uw_rate_limits_window on underworld.rate_limits(window_start);
+
 create table if not exists underworld.orders (
   id text primary key,
   product_id text references underworld.products(id),
