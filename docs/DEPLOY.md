@@ -9,6 +9,7 @@
 |---|---|---|
 | Сайт | <https://underworld-nu.vercel.app/> | production, Vercel |
 | API | <https://underworld-api.vercel.app> | production, Vercel |
+| Облачная диагностика (API) | <https://underworld-api.vercel.app/api/account/diagnostics> | production; без входа `401`, Pro + явное согласие, только метаданные |
 | Поддержка | <https://underworld-nu.vercel.app/support> | production, Vercel; контакты из `config.js`, пока бот не запущен |
 | Проверка API | <https://underworld-api.vercel.app/api/health> | `200 {"ok":true}` |
 | Установщик | [Underworld_x64.exe](https://github.com/RainShinay/Underworld-Releases/releases/download/v1.1.0/Underworld_x64.exe) | 87 361 729 Б, SHA-256 `fd558a21…cb9ed` |
@@ -19,7 +20,9 @@
 В исходниках сейчас 1.2.0, но в таблице выше — **последний опубликованный и
 проверенный** выпуск 1.1.0. Ссылки, размеры и SHA-256 на 1.2.0 меняются только
 после фактической загрузки обоих файлов и проверки хешей; нельзя обещать
-несуществующий установщик.
+несуществующий установщик. Серверный API с облачной историей уже задеплоен и
+проверен (`401` без входа, health/каталог `200`); в опубликованном клиенте
+1.1.0 карточки нет — она в локальной сборке 1.2.0.
 
 Проверка контрольной суммы после скачивания:
 
