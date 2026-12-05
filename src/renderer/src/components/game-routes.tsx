@@ -3,6 +3,7 @@ import { Gauge, Globe2, Loader2, Lock, Radar, RefreshCw, Route, Search, Star, Ti
 import { useT } from '@renderer/i18n'
 import { gamesCatalog, gamesPing, gamesPingLocal } from '@renderer/utils/ipc'
 import { compareRouteLatency } from '../../../shared/route-compare'
+import { runFavoritesBenchmark, type FavoritesBenchmarkRow } from '../../../shared/favorites-benchmark'
 import { gameProbeFallback } from '../../../shared/game-probes'
 import {
   readFavorites,
@@ -13,13 +14,7 @@ import {
 
 const MAX_BENCHMARK = 5
 
-interface BenchmarkEntry {
-  game: CloudGame
-  /** Замер с этого компьютера: бесплатный и не зависит от сервера. */
-  local?: LocalGamePing
-  result?: CloudGamePing
-  error?: string
-}
+type BenchmarkEntry = FavoritesBenchmarkRow<CloudGame, LocalGamePing, CloudGamePing>
 
 function favoritesStore(): FavoritesStore | null {
   try {
@@ -199,33 +194,23 @@ export function GameRoutes({
     setBenchmarkBusy(true)
     setBenchmarkGate('')
     setBenchmark([])
-    const entries: BenchmarkEntry[] = []
-    for (const game of targets) {
-      const entry: BenchmarkEntry = { game }
-      const probe = game.probe ?? gameProbeFallback(game.id)
-      if (probe) {
-        try {
-          entry.local = await gamesPingLocal(probe.host, probe.port)
-        } catch {
-          // Локальный замер не обязателен: без него строка всё равно покажет узел.
-        }
-      }
-      try {
-        entry.result = await gamesPing(game.id)
-      } catch (error) {
+    const { rows, gate } = await runFavoritesBenchmark(targets, {
+      measureLocal: async (game) => {
+        const probe = game.probe ?? gameProbeFallback(game.id)
+        if (!probe) throw new Error(t('games.probeMissing'))
+        return gamesPingLocal(probe.host, probe.port)
+      },
+      measureNode: (game) => gamesPing(game.id),
+      gateCode: (error) => {
         const message = error instanceof Error ? error.message : String(error)
-        if (message === 'PRO_REQUIRED' || message === 'AUTH_REQUIRED') {
-          // Узел закрыт, но бесплатный замер уже сделан — его и оставляем.
-          entries.push(entry)
-          setBenchmarkGate(message === 'PRO_REQUIRED' ? 'pro' : 'login')
-          break
-        }
-        entry.error = message
-      }
-      entries.push(entry)
-      setBenchmark([...entries])
-    }
-    setBenchmark(entries)
+        if (message === 'PRO_REQUIRED') return 'pro'
+        if (message === 'AUTH_REQUIRED') return 'login'
+        return ''
+      },
+      onRow: (next) => setBenchmark(next)
+    })
+    setBenchmark(rows)
+    setBenchmarkGate(gate)
     setBenchmarkBusy(false)
   }
 
@@ -398,7 +383,7 @@ export function GameRoutes({
                         </span>
                       </>
                     ) : (
-                      <span className="game-benchmark-error">{entry.error}</span>
+                      <span className="game-benchmark-error">{entry.error ?? '—'}</span>
                     )}
                   </div>
                 ))}
