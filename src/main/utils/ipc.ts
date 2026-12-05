@@ -1,4 +1,6 @@
-import { ipcMain, app, shell, clipboard, BrowserWindow } from 'electron'
+import { ipcMain, app, shell, clipboard, BrowserWindow, dialog } from 'electron'
+import { readFile } from 'fs/promises'
+import path from 'path'
 import { getAppConfig, patchAppConfig } from '../config'
 import { mt } from './i18n'
 import {
@@ -223,6 +225,27 @@ ipcMain.handle('shell:openExternal', h((url) => openTrustedExternal(url)))
   ipcMain.handle('zapret:installBundle', h((bytes) =>
     installZapretBundle(bytes as Uint8Array)
   ))
+  // Ручная установка из архива: работает без сети и без GitHub API.
+  ipcMain.handle('zapret:installFromFile', h(async () => {
+    const options = {
+      title: mt('zapret.pickArchive'),
+      filters: [{ name: 'Zapret', extensions: ['zip'] }],
+      properties: ['openFile' as const]
+    }
+    const win = BrowserWindow.getFocusedWindow()
+    const picked = win
+      ? await dialog.showOpenDialog(win, options)
+      : await dialog.showOpenDialog(options)
+    const file = picked.filePaths[0]
+    if (picked.canceled || !file) return null
+    const result = installZapretBundle(new Uint8Array(await readFile(file)))
+    const fromName = path.basename(file).match(/zapret-(?:discord-youtube-)?(.+?)\.zip$/i)?.[1]
+    const version = result.installedVersion || fromName
+    const cfg = await getAppConfig()
+    await patchAppConfig({ zapret: { enabled: cfg.zapret?.enabled ?? false, ...(cfg.zapret ?? {}), installedVersion: version } })
+    return { ...result, installedVersion: version }
+  }))
+
   ipcMain.handle('zapret:checkUpdate', h((force) => checkZapretUpdate(Boolean(force))))
   ipcMain.handle('zapret:installUpdate', h((url, expectedVersion) =>
     installZapretUpdate(url as string, expectedVersion as string | undefined)

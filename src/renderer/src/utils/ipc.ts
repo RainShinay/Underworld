@@ -104,6 +104,8 @@ export const zapretCheckUpdate = (force = false): Promise<ZapretUpdateInfo> =>
   invoke('zapret:checkUpdate', force)
 export const zapretInstallUpdate = (url: string, expectedVersion?: string): Promise<{ strategies: number; installedVersion?: string }> =>
   invoke('zapret:installUpdate', url, expectedVersion)
+export const zapretInstallFromFile = (): Promise<{ strategies: number; installedVersion?: string } | null> =>
+  invoke('zapret:installFromFile')
 export const zapretDismissUpdate = (tag: string): Promise<void> =>
   invoke('zapret:dismissUpdate', tag)
 

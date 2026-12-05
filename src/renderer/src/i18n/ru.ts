@@ -198,6 +198,8 @@ export const ru = {
   "update.upToDate": "актуальная версия",
   "update.check": "Проверить обновления",
   "update.install": "Установить {version}",
+  "update.fromFile": "Из архива",
+  "update.fromFileHint": "Если GitHub недоступен — выберите zip от Flowseal вручную.",
   "update.noAsset": "Для вашей платформы в релизе нет подходящего файла — установите вручную.",
   "update.checkError": "Не удалось проверить обновления: {error}",
   "update.installedToast": "Обновление установлено: {version}",

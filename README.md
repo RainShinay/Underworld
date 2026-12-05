@@ -134,7 +134,7 @@ pnpm build:win
 - **electron-updater** + GitHub Releases — фоновые обновления Windows-сборки.
 - **Zustand** для состояния; IPC через типизированный preload.
 - **Ed25519** (`node:crypto`) для офлайн-лицензий; **safeStorage** шифрует токен сессии.
-- **Node 24 + node:sqlite / Postgres (`pg`)** для сервера аккаунтов и статистики; SQLite по умолчанию, Supabase — опционально.
+- **Node 24 + node:sqlite / Postgres (`pg`)** для сервера аккаунтов и статистики; SQLite по умолчанию, Supabase — опционально. Сервер лицензий живёт отдельно и в этот репозиторий не входит.
 
 Архитектура: [docs/obsidian/Underworld/01 Architecture.md](docs/obsidian/Underworld/01%20Architecture.md).
 
@@ -145,8 +145,10 @@ pnpm build:win
 - [ROADMAP](docs/ROADMAP.md) — этапы и backlog.
 - [Obsidian vault](docs/obsidian/Underworld/00%20Underworld%20MOC.md) — карта проекта, решения, архитектура.
 - [REPOS](docs/REPOS.md) — три репозитория, роли и порядок выноса.
-- [Telegram bot](https://github.com/RainShinay/Underworld-TG) — продажи Pro через Stars и ручное подтверждение (DEV ONLY).
+- Telegram bot — продажи Pro через Stars, заявки и поддержка; код закрытый.
 - API лицензий — закрытый сервис; исходники в публичный репозиторий не входят.
+- [CHANGELOG](CHANGELOG.md) — что изменилось в 1.3.1.
+- [SECURITY](SECURITY.md) — как сообщить об уязвимости.
 
 ## Если что-то не работает
 
@@ -160,9 +162,7 @@ pnpm build:win
 
 Приложение работает без API (Free-режим). Онлайн-активация ключей, аккаунт и админка —
 отдельный закрытый сервис: его код и секреты в этом репозитории не публикуются.
-Адрес API задаётся переменной `UNDERWORLD_API_URL` при сборке.
-- [CHANGELOG](CHANGELOG.md) — что изменилось в 1.2.0.
-- [SECURITY](SECURITY.md) — как сообщить об уязвимости.
+Адрес API задаётся переменной `UNDERWORLD_API_URL` при сборке. Без него приложение само переходит в Free-режим: локальный ключ, WARP, Zapret и hosts работают, онлайн-функции — нет.
 
 ## Приватность
 

@@ -189,6 +189,8 @@ export const en: Record<TKey, string> = {
   "update.upToDate": "up to date",
   "update.check": "Check for updates",
   "update.install": "Install {version}",
+  "update.fromFile": "From archive",
+  "update.fromFileHint": "If GitHub is unreachable, pick the Flowseal zip yourself.",
   "update.noAsset": "The release has no file for your platform — install it manually.",
   "update.checkError": "Could not check for updates: {error}",
   "update.installedToast": "Update installed: {version}",

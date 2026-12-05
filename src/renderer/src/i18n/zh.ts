@@ -184,6 +184,8 @@ export const zh: Record<TKey, string> = {
   "update.upToDate": "已是最新",
   "update.check": "检查更新",
   "update.install": "安装 {version}",
+  "update.fromFile": "从压缩包",
+  "update.fromFileHint": "如果 GitHub 无法访问，请手动选择 Flowseal 的 zip。",
   "update.noAsset": "该发布没有适用于你平台的文件——请手动安装。",
   "update.checkError": "无法检查更新：{error}",
   "update.installedToast": "更新已安装：{version}",
