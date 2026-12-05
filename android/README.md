@@ -96,17 +96,65 @@ API.
 
 ## Результаты
 
+- `app/build/outputs/apk/release/underworld-0.1.0.apk` — package
+  `app.underworld.mobile`, 15 827 053 Б, подписан схемою v2+v3, ставится на
+  телефон. SHA-256
+  `2e50798d246052e18d2e0f506829b3893ce779718e9d9c1bd3233ded7cfcccff`.
+  Готовый файл лежит в релизе
+  [Underworld 1.3.2](https://github.com/RainShinay/Underworld-Releases/releases/tag/v1.3.2)
+  как `Underworld-Android-0.1.0.apk`. В сборке прописаны адреса API и сайта
+  по умолчанию (`https://underworld-api.vercel.app`, `https://underworld-nu.vercel.app`).
 - `app/build/outputs/apk/debug/app-debug.apk` — package
-  `app.underworld.mobile.debug`, 35 191 210 Б, SHA-256
-`625d1eef480905572a2d2ff40991d1f98c795134a2c65d759f1a5e2d7739a5e5`,
-подписан debug-ключом, устанавливается. В этой сборке адрес API пуст — для
-теста пересоберите с `-Punderworld.apiUrl`;
-- `app/build/outputs/apk/release/app-release-unsigned.apk` — package
-  `app.underworld.mobile`, **unsigned**, установить нельзя.
+  `app.underworld.mobile.debug`, отдельная сборка для тестов, подписана
+  debug-ключом; адрес API в ней пуст, пока не пересоберёте с `-Punderworld.apiUrl`.
+- `app/build/outputs/apk/release/app-release-unsigned.apk` — тот же код без
+  подписи, установить нельзя; нужен только как промежуточный файл для подписи.
 
-Release-подписи и keystore в репозитории нет. Не публикуйте unsigned APK и не
-называйте его релизом. Для распространения нужен собственный keystore,
-который хранится вне git.
+## Подпись релиза
+
+Keystore и пароли хранятся вне репозитория (у владельца, в приватном
+хранилище) — в git их нет и не будет. Потеряете keystore — новые версии
+не установятся поверх старых, придётся просить удалить приложение.
+
+```powershell
+# 1. собрать unsigned APK
+.\gradlew.bat :app:assembleRelease
+
+# 2. выровнять и подписать
+$bt = "<sdk>\build-tools\35.0.0"
+& "$bt\zipalign.exe" -p -f 4 app\build\outputs\apk\release\app-release-unsigned.apk `
+  app\build\outputs\apk\release\underworld-aligned.apk
+java -jar "$bt\lib\apksigner.jar" sign `
+  --ks <путь-к-keystore.jks> --ks-key-alias underworld `
+  --ks-pass pass:<пароль> --key-pass pass:<пароль> `
+  --out app\build\outputs\apk\release\underworld.apk `
+  app\build\outputs\apk\release\underworld-aligned.apk
+
+# 3. проверить подпись
+java -jar "$bt\lib\apksigner.jar" verify --verbose --print-certs `
+  app\build\outputs\apk\release\underworld.apk
+```
+
+Отпечаток сертификата (SHA-256):
+`f71525b8b7d6182e6fd6a0531a599dc6596daabc6145f1a1b9504008728caa2e`.
+
+## Установка на телефон
+
+1. Скачать `Underworld-Android-0.1.0.apk` на телефон.
+2. Открыть файл; Android спросит разрешение «Устанавливать неизвестные
+   приложения» для браузера или проводника — разрешить только на один раз.
+3. Play Protect может предупредить о непроверенном приложении: «Подробнее» →
+   «Установить всё равно». Подпись не выдаёт себя за магазин.
+4. При первом запуске выбрать, отправлять ли анонимную диагностику; без
+   согласия приложение работает так же, но без телеметрии.
+5. Войти в аккаунт Underworld или привязать Pro-ключ в экране «Аккаунт».
+
+Обновления ставятся поверх: та же подпись и `versionCode` больше текущего.
+Автообновления в Android-сборке нет — новый APK скачивается вручную.
+
+Минимальные требования: Android 8.0 (API 26), 64-битный ARM или x86_64
+эмулятор. Для WARP нужен WireGuard-разрешение (системный диалог), для
+Private DNS — установленный Shizuku, без него экран сети работает.
 
 ## Проверки
 
