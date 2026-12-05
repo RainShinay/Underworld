@@ -64,16 +64,33 @@ export function installZapretBundle(bytes: Uint8Array): { strategies: number; in
   }
 
   const generalPath = normalize(generalEntry.entryName)
-  const rootPrefix = generalPath.includes('/')
+  let rootPrefix = generalPath.includes('/')
     ? generalPath.slice(0, generalPath.lastIndexOf('/') + 1)
     : ''
 
+  // В release-архивах Flowseal 1.9+ бинарь лежит в подпапке (bin/winws2.exe)
+  // и может быть вложен глубже корня general.bat — ищем его по всему архиву,
+  // а корнем раскладки делаем общего предка.
+  const normalizeEntry = (e: { entryName: string }): string => normalize(e.entryName)
+  const findBin = (prefix: string): boolean => {
+    const a = `${prefix}bin/winws.exe`.toLowerCase()
+    const b = `${prefix}bin/winws2.exe`.toLowerCase()
+    return entries.some((e) => !e.isDirectory && [a, b].includes(normalizeEntry(e).toLowerCase()))
+  }
+  if (!findBin(rootPrefix)) {
+    const nested = entries.find(
+      (e) => !e.isDirectory && /(^|\/)bin\/winws2?\.exe$/i.test(normalizeEntry(e))
+    )
+    if (nested) {
+      const nestedPath = normalizeEntry(nested)
+      const binDir = nestedPath.slice(0, nestedPath.lastIndexOf('/') + 1)
+      // .../bin/ → корень сборки
+      rootPrefix = binDir.replace(/bin\/$/i, '')
+    }
+  }
+
   // Flowseal 2.0 переименовал бинарь в winws2.exe — принимаем оба имени.
-  const binNames = [`${rootPrefix}bin/winws.exe`, `${rootPrefix}bin/winws2.exe`].map((n) => n.toLowerCase())
-  const hasBin = entries.some(
-    (e) => !e.isDirectory && binNames.includes(normalize(e.entryName).toLowerCase())
-  )
-  if (!hasBin) {
+  if (!findBin(rootPrefix)) {
     throw new Error(mt('zapret.errIncomplete'))
   }
 
