@@ -101,9 +101,16 @@ API.
   телефон. SHA-256
   `2e50798d246052e18d2e0f506829b3893ce779718e9d9c1bd3233ded7cfcccff`.
   Готовый файл лежит в релизе
-  [Underworld 1.3.2](https://github.com/RainShinay/Underworld-Releases/releases/tag/v1.3.2)
+  [Underworld 1.3.4](https://github.com/RainShinay/Underworld-Releases/releases/tag/v1.3.4)
   как `Underworld-Android-0.1.0.apk`. В сборке прописаны адреса API и сайта
   по умолчанию (`https://underworld-api.vercel.app`, `https://underworld-nu.vercel.app`).
+- Опубликованный APK перепроверен не по логам сборки, а по самому файлу из релиза:
+  `apksigner verify` — схемы v2 и v3, сертификат
+  `f71525b8b7d6182e6fd6a0531a599dc6596daabc6145f1a1b9504008728caa2e`;
+  `aapt2 dump` — `minSdkVersion 26`, `targetSdkVersion 35`,
+  `usesCleartextTraffic=false`, VPN-сервис объявлен с `BIND_VPN_SERVICE`,
+  флага `debuggable` нет; в dex только боевые адреса API и сайта, без
+  `localhost` и `127.0.0.1`.
 - `app/build/outputs/apk/debug/app-debug.apk` — package
   `app.underworld.mobile.debug`, отдельная сборка для тестов, подписана
   debug-ключом; адрес API в ней пуст, пока не пересоберёте с `-Punderworld.apiUrl`.
