@@ -22,7 +22,7 @@
   API из `D:\Underworld-API` → `underworld-api.vercel.app` версии 1.1.0,
   `/api/health` и `/healthz` — 200, каталог 42 игры с `probe`, `/admin` — 200.
   Короткие ссылки `/download`, `/android`, `/telegram` — 307.
-- **Пакет 1.3.4 перепроверен изнутри.** 
+- **Пакет 1.3.4 перепроверен изнутри.**
   Распакованный `app.asar` в `win-unpacked` — версия 1.3.4, строка
   `runFavoritesBenchmark` присутствует; в portable тот же `win-unpacked`.
 - **Админка API.** На экране входа появился живой статус: `API 1.1.0` с
@@ -32,15 +32,22 @@
   завершении остальных сессий, зелёное подтверждение; API `/api/auth/password`
   уже умел это, не хватало интерфейса. Проверено локально и на
   `underworld-nu.vercel.app/account`, консоль без ошибок, тест 8/8.
-- **Осталось у панели.** Git-интеграция Vercel всё ещё смотрит на старые
-  репозитории: пуш сам не деплоит, нужен CLI или переподключение в
-  Settings → Git. Это записано в `DEPLOY.md` и `Underworld-API/README.md`.
+- **Осталось у панели.** Git-интеграция Vercel не подключена: `vercel git
+  connect` отвечает «Failed to connect», потому что GitHub App не установлен.
+  Пуш сам не деплоит, нужен CLI или установка приложения в Settings → Git.
+  Это записано в `DEPLOY.md` и `Underworld-API/README.md`.
 - **Бот.** Кнопка «Скачать приложение» в меню и в помощи
   (`UNDERWORLD_DOWNLOAD_URL`, по умолчанию свежий релиз), тест в
-  `test/bot.test.mjs`; в корне лежит заполненный `.env`, кроме
-  `UNDERWORLD_SUPPORT_URL`.
+  `test/bot.test.mjs`; в корне лежит заполненный `.env`, включая
+  `UNDERWORLD_SUPPORT_URL` на `/support`; в `render.yaml` публичные адреса
+  уже проставлены.
 - **Секреты.** `ADMIN_TOKEN` прокручен и проверен: новый токен в Vercel и
   локальном `.env`, старый даёт `401`. Токен бота всё ещё ждёт BotFather.
+- **Уборка диска D.** Освобождено около 1.3 ГБ: удалены распакованные копии
+  сборок 1.3.0/1.3.1 из `D:\Underworld22` и мусор в `D:\Underworld-verify`.
+  Четыре пустые папки на `D:\`, `D:\Underworld\dist` и шесть файлов в
+  `Underworld22` держит Windows; задача `UnderworldVerifyFinish` удалит их
+  при следующем входе (скрипт обновлён).
 - **Ждёт владельца.** Перевыпуск токена бота, запуск
   бота на Render (`/healthz`), UptimeRobot: API — `/api/health`, бот — `/healthz`,
   живой прогон Pro-диагностики и удаления аккаунта на телефоне, Stripe.
