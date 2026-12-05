@@ -8847,6 +8847,56 @@ html[data-density="large"] .net-tools-grid {
 }
 
 /* Игровые маршруты: публичный каталог и RTT-диагностика Pro. */
+.game-measure-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.game-measure-local {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+
+.game-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 14px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.game-compare-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.game-compare-cell small {
+  color: var(--text-3);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.game-compare-cell b {
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+}
+
+.game-compare-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--text-2);
+  font-size: 11px;
+}
 .game-routes {
  display: flex;
  flex-direction: column;

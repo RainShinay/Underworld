@@ -3,6 +3,7 @@ import { readFile } from 'fs/promises'
 import path from 'path'
 import { getAppConfig, patchAppConfig } from '../config'
 import { mt } from './i18n'
+import { pingHostLocal } from '../core/local-ping'
 import {
   getTgwsStatus,
   startTgws,
@@ -336,6 +337,9 @@ ipcMain.handle('shell:openExternal', h((url) => openTrustedExternal(url)))
   ipcMain.handle('cloud:setEndpoint', h((endpoint) => setCloudEndpoint(endpoint as string)))
 ipcMain.handle('games:catalog', h(() => listCloudGames()))
 ipcMain.handle('games:ping', h((gameId) => pingCloudGame(String(gameId ?? ''))))
+// Замер с этого компьютера: без аккаунта и без Pro — адрес уходит только в
+// собственный сокет, сервер о нём не узнаёт.
+ipcMain.handle('games:pingLocal', h((host, port) => pingHostLocal(String(host ?? ''), Number(port))))
   ipcMain.handle('cloud:changePassword', h((currentPassword, newPassword) => changeCloudPassword(currentPassword as string, newPassword as string)))
   ipcMain.handle('cloud:sessions', h(() => listCloudSessions()))
   ipcMain.handle('cloud:overview', h(() => getCloudOverview()))

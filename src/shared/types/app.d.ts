@@ -317,6 +317,8 @@ interface CloudGame {
  name: string
  genre: string
  accent: string
+ /** Публичный адрес сервиса игры: по нему меряется RTT с этого ПК. */
+ probe?: { host: string; port: number }
 }
 
 interface CloudGameRoute {
@@ -330,6 +332,16 @@ interface CloudGameCatalog {
  games: CloudGame[]
  routes: CloudGameRoute[]
  note: string
+}
+
+interface LocalGamePing {
+ host: string
+ port: number
+ reachable: boolean
+ latencyMs: number | null
+ jitterMs: number | null
+ samples: Array<number | null>
+ measuredAt: string
 }
 
 interface CloudGamePing {

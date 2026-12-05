@@ -32,6 +32,7 @@ files:
   - '!dist-check*{,/**/*}'
   - '!dist-test.asar'
   - '!release*{,/**/*}'
+  - '!build-*{,/**/*}'
   - '!*.tsbuildinfo'
   - '!deploy{,/**/*}'
   - '!.github{,/**/*}'
