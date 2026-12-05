@@ -430,7 +430,7 @@ export const en: Record<TKey, string> = {
   "games.resetFilters": "Reset filters",
   "games.benchmark": "Check favorites",
   "games.benchmarking": "Checking favorites…",
-  "games.benchmarkHint": "Up to {n} games per run so the limit lasts.",
+  "games.benchmarkHint": "Up to {n} games per run: your PC first, then the node measurement (Pro).",
   "games.benchmarkLimit": "The first {n} favorite games will be checked.",
   "games.benchmarkTitle": "Favorites comparison",
   "net.title": "Network tools",

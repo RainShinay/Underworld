@@ -439,7 +439,7 @@ export const ru = {
   "games.resetFilters": "Сбросить фильтры",
   "games.benchmark": "Проверить избранные",
   "games.benchmarking": "Проверяем избранные…",
-  "games.benchmarkHint": "До {n} игр за прогон, чтобы не упираться в лимит.",
+  "games.benchmarkHint": "До {n} игр за прогон: сначала замер с вашего ПК, потом через узел (Pro).",
   "games.benchmarkLimit": "Будут проверены первые {n} избранных игр.",
   "games.benchmarkTitle": "Сравнение избранных",
   "net.title": "Сетевые инструменты",
