@@ -322,6 +322,42 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
  }
  }
 
+ /**
+ * Удаление аккаунта вместе со всеми сессиями. Пароль проверяет сервер; при
+ * ошибке остаёмся в аккаунте и показываем причину.
+ */
+ fun deleteAccount(password: String) {
+ val client = api ?: return
+ if (password.isEmpty()) {
+ setError(R.string.error_invalid_password)
+ return
+ }
+ viewModelScope.launch {
+ _state.update { it.copy(working = true, error = null, notice = null) }
+ try {
+ client.deleteAccount(password)
+ session.clear()
+ _state.update {
+ it.copy(
+ working = false,
+ account = null,
+ licenses = emptyList(),
+ gamePing = null,
+ gameError = null,
+ deviceAuth = null,
+ deviceAuthChecking = false,
+ deviceAuthError = null,
+ notice = app.getString(R.string.account_deleted)
+ )
+ }
+ } catch (error: ApiException) {
+ handleActionError(error)
+ } catch (error: Exception) {
+ handleActionError(error)
+ }
+ }
+ }
+
  fun refresh() {
  refreshAccount()
  loadLicenses()

@@ -60,6 +60,18 @@ class ApiClient(
         execute(post("/api/auth/logout", null, auth = true))
     }
 
+    /**
+     * Удаление аккаунта. Пароль нужен серверу, приложение его не хранит и не
+     * подставляет: без верного пароля запрос отклоняется.
+     */
+    suspend fun deleteAccount(password: String) {
+        execute(
+            requestBuilder("/api/auth/account", auth = true)
+                .delete(json.encodeToString(DeleteAccountRequest(password)).toRequestBody(mediaType))
+                .build()
+        )
+    }
+
     suspend fun licenses(): List<License> =
         send(get("/api/account/licenses"), LicenseListResponse.serializer()).licenses
 

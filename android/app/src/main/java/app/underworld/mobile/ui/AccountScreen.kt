@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.underworld.mobile.data.Account
@@ -70,9 +71,12 @@ fun AccountScreen(
  onClaim: (String, () -> Unit) -> Unit,
  onRelease: (String, Long, () -> Unit) -> Unit,
  onSetBlocked: (String, Long, Boolean, () -> Unit) -> Unit,
- onLogout: () -> Unit
+ onLogout: () -> Unit,
+ onDeleteAccount: (String) -> Unit
 ) {
  var confirmLogout by remember { mutableStateOf(false) }
+ var confirmDelete by remember { mutableStateOf(false) }
+ var deletePassword by remember { mutableStateOf("") }
  var key by remember { mutableStateOf("") }
  var telemetry by remember(account.telemetryOptIn) { mutableStateOf(account.telemetryOptIn) }
  val subscription = account.subscription
@@ -331,11 +335,68 @@ fun AccountScreen(
  color = MaterialTheme.colorScheme.onSurfaceVariant
  )
  }
+
+ Spacer(Modifier.height(18.dp))
+ SectionLabel("УДАЛЕНИЕ АККАУНТА")
+ Spacer(Modifier.height(10.dp))
+ Panel {
+ Text(
+ text = "Аккаунт, подписка и сессии удаляются навсегда. Ключи остаются в базе лицензий, но отвязать их будет негде — сохраните их заранее.",
+ style = MaterialTheme.typography.bodySmall,
+ color = MaterialTheme.colorScheme.onSurfaceVariant
+ )
+ Spacer(Modifier.height(10.dp))
+ OutlinedTextField(
+ value = deletePassword,
+ onValueChange = { deletePassword = it },
+ modifier = Modifier.fillMaxWidth(),
+ label = { Text("Пароль аккаунта") },
+ singleLine = true,
+ visualTransformation = PasswordVisualTransformation(),
+ shape = RoundedCornerShape(14.dp),
+ colors = OutlinedTextFieldDefaults.colors(
+ focusedBorderColor = MaterialTheme.colorScheme.error,
+ unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+ cursorColor = MaterialTheme.colorScheme.error
+ )
+ )
+ Spacer(Modifier.height(6.dp))
+ QuietButton(
+ text = "Удалить аккаунт навсегда",
+ onClick = { confirmDelete = true },
+ modifier = Modifier.fillMaxWidth(),
+ enabled = deletePassword.isNotEmpty() && !working
+ )
+ }
  Spacer(Modifier.height(12.dp))
  Text(
  text = "Underworld ID · Android 0.1 · без рекламы и трекеров",
  style = MaterialTheme.typography.bodySmall,
  color = MaterialTheme.colorScheme.onSurfaceVariant
+ )
+ }
+
+ if (confirmDelete) {
+ AlertDialog(
+ onDismissRequest = { confirmDelete = false },
+ title = { Text("Удалить аккаунт?") },
+ text = {
+ Text("Аккаунт и все сессии будут удалены. Это действие нельзя отменить.")
+ },
+ confirmButton = {
+ TextButton(onClick = {
+ confirmDelete = false
+ onDeleteAccount(deletePassword)
+ deletePassword = ""
+ }) {
+ Text("Удалить", color = MaterialTheme.colorScheme.error)
+ }
+ },
+ dismissButton = {
+ TextButton(onClick = { confirmDelete = false }) {
+ Text("Отмена")
+ }
+ }
  )
  }
 
