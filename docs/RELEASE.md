@@ -77,8 +77,9 @@ $env:GRADLE_USER_HOME = "D:\uw-android-toolchain\gradle-home"
   локального API. Release package — `app.underworld.mobile`, HTTPS-only.
 - `SITE_URL` используется для ссылки на кабинет и политику; `API_URL` — для
   запросов. Если `SITE_URL` не задан, он равен `API_URL`.
-- Release сейчас **unsigned**: `signingConfig` не настроен. Не публиковать
-  `assembleRelease` как готовый APK; сначала добавить keystore в CI/локально.
+- Release подписывается вручную (`zipalign` + `apksigner`, схемы v2+v3): keystore
+  лежит вне репозитория, в git его нет. В `android/README.md` — команды подписи и
+  проверки. `app-release-unsigned.apk` — промежуточный файл, не распространять.
 - На телефоне проверить: consent, вход через браузер, trial, каталог игр,
   WARP, выход. Без телефона сборка считается только скомпилированной.
 
