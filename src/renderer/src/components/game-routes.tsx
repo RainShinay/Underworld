@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Gauge, Globe2, Loader2, Lock, Radar, RefreshCw, Route, Search, Star, Timer, X } from 'lucide-react'
 import { useT } from '@renderer/i18n'
-import { gamesCatalog, gamesPing } from '@renderer/utils/ipc'
+import { gamesCatalog, gamesPing, gamesPingLocal } from '@renderer/utils/ipc'
+import { compareRouteLatency } from '../../../shared/route-compare'
+import { gameProbeFallback } from '../../../shared/game-probes'
 import {
   readFavorites,
   toggleFavoriteId,
@@ -50,6 +52,9 @@ export function GameRoutes({
   const [pingBusy, setPingBusy] = useState(false)
   const [pingError, setPingError] = useState('')
   const [pingGate, setPingGate] = useState<'login' | 'pro' | ''>('')
+  const [localPing, setLocalPing] = useState<LocalGamePing | null>(null)
+  const [localBusy, setLocalBusy] = useState(false)
+  const [localError, setLocalError] = useState('')
 
   const [query, setQuery] = useState('')
   const [genre, setGenre] = useState<'all' | 'favorites' | string>('all')
@@ -125,6 +130,8 @@ export function GameRoutes({
     setPing(null)
     setPingError('')
     setPingGate('')
+    setLocalPing(null)
+    setLocalError('')
   }, [selectedId, visibleGames])
 
   const choose = (game: CloudGame): void => {
@@ -161,6 +168,26 @@ export function GameRoutes({
     }
   }
 
+  /** Бесплатный замер с этого компьютера: сервер и Pro не участвуют. */
+  const measureLocal = async (): Promise<void> => {
+    if (!selected || localBusy) return
+    const probe = selected.probe ?? gameProbeFallback(selected.id)
+    if (!probe) {
+      setLocalError(t('games.probeMissing'))
+      setLocalPing(null)
+      return
+    }
+    setLocalBusy(true)
+    setLocalError('')
+    try {
+      setLocalPing(await gamesPingLocal(probe.host, probe.port))
+    } catch (error) {
+      setLocalError(error instanceof Error ? error.message : String(error))
+      setLocalPing(null)
+    } finally {
+      setLocalBusy(false)
+    }
+  }
   // Сравнение избранных: до пяти запросов за прогон. Сервер сам проверяет Pro,
   // поэтому при PRO_REQUIRED прогон останавливается, а не подделывает результат.
   const runBenchmark = async (): Promise<void> => {
@@ -198,6 +225,10 @@ export function GameRoutes({
     setGenre('all')
   }
 
+  const routeCompare = compareRouteLatency(
+    localPing?.reachable ? localPing.latencyMs : null,
+    ping?.reachable ? ping.latencyMs : null
+  )
   const gateText = pingGate === 'pro' ? t('games.proRequired') : pingGate === 'login' ? t('games.loginRequired') : ''
   const benchmarkGateText =
     benchmarkGate === 'pro' ? t('games.proRequired') : benchmarkGate === 'login' ? t('games.loginRequired') : ''
@@ -441,6 +472,46 @@ export function GameRoutes({
                     {pingBusy ? t('games.pinging') : t('games.ping')}
                   </button>
                   <p className="game-measure-hint">{t('games.pingFreeHint')}</p>
+                  <div className="game-measure-row">
+                    <button
+                      type="button"
+                      className="btn-ghost game-measure-local"
+                      onClick={() => void measureLocal()}
+                      disabled={localBusy}
+                    >
+                      {localBusy ? <Loader2 size={15} className="animate-spin" /> : <Radar size={15} />}
+                      {localBusy ? t('games.pingLocalBusy') : t('games.pingLocal')}
+                    </button>
+                    <p className="game-measure-hint">{t('games.pingLocalHint')}</p>
+                  </div>
+
+                  {localError && <p className="game-error-line">{localError}</p>}
+
+                  {(localPing || ping) && (localPing?.reachable || ping?.reachable) && (
+                    <div className="game-compare">
+                      <div className="game-compare-cell">
+                        <small>{t('games.localLatency')}</small>
+                        <b>{localPing?.reachable && localPing.latencyMs != null ? localPing.latencyMs + ' ms' : '—'}</b>
+                      </div>
+                      <div className="game-compare-cell">
+                        <small>{t('games.viaNode')}</small>
+                        <b>{ping?.reachable && ping.latencyMs != null ? ping.latencyMs + ' ms' : '—'}</b>
+                      </div>
+                      <p className="game-compare-note">
+                        {routeCompare.winner === 'node'
+                          ? t('games.compareNode', { ms: routeCompare.deltaMs ?? 0 })
+                          : routeCompare.winner === 'local'
+                            ? t('games.compareLocal', { ms: routeCompare.deltaMs ?? 0 })
+                            : routeCompare.winner === 'equal'
+                              ? t('games.compareEqual')
+                              : ''}
+                      </p>
+                    </div>
+                  )}
+
+                  {localPing && !localPing.reachable && !localError && (
+                    <p className="game-error-line">{t('games.localUnreachable')}</p>
+                  )}
 
                   {gateText && (
                     <div className="game-gate">

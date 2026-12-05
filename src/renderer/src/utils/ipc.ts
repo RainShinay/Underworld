@@ -126,6 +126,8 @@ export const licenseDeactivate = (): Promise<LicenseStatus> => invoke('license:d
 // ---- Underworld Cloud (аккаунты) --------------------------------------------
 export const gamesCatalog = (): Promise<CloudGameCatalog> => invoke('games:catalog')
 export const gamesPing = (gameId: string): Promise<CloudGamePing> => invoke('games:ping', gameId)
+export const gamesPingLocal = (host: string, port: number): Promise<LocalGamePing> =>
+  invoke('games:pingLocal', host, port)
 
 export const cloudStatus = (force = false): Promise<CloudStatus> => invoke('cloud:status', force)
 export const cloudRegister = (input: { email: string; password: string; name?: string; acceptTerms: boolean }): Promise<CloudStatus> =>
