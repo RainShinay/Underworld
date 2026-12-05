@@ -40,7 +40,7 @@ export interface BinaryStatus {
 export function getBinaryStatus(): BinaryStatus[] {
   return [
     { name: 'TG WS Proxy', path: tgwsBinaryPath() },
-    { name: 'Zapret (winws)', path: zapretBinaryPath() },
+    { name: 'Zapret (winws/winws2)', path: zapretBinaryPath() },
     { name: 'WARP+', path: warpBinaryPath() }
   ].map((b) => ({ ...b, installed: existsSync(b.path) }))
 }

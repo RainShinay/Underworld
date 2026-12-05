@@ -6,7 +6,8 @@ import {
   startTgws,
   stopTgws,
   restartTgws,
-  getTgwsLink
+  getTgwsLink,
+  probeTgwsPort
 } from '../core/tgws'
 import {
   getZapretStatus,
@@ -206,6 +207,7 @@ ipcMain.handle('shell:openExternal', h((url) => openTrustedExternal(url)))
   ipcMain.handle('tgws:stop', h(() => stopTgws()))
   ipcMain.handle('tgws:restart', h(() => restartTgws()))
   ipcMain.handle('tgws:getLink', h(() => getTgwsLink()))
+  ipcMain.handle('tgws:probePort', h(() => probeTgwsPort()))
   ipcMain.handle('tgws:checkUpdate', h((force) => checkTgwsUpdate(Boolean(force))))
   ipcMain.handle('tgws:installUpdate', h((url, expectedVersion) =>
     installTgwsUpdate(url as string, expectedVersion as string | undefined)

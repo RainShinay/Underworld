@@ -1,5 +1,6 @@
 import { ChildProcess, spawn } from 'child_process'
 import { existsSync } from 'fs'
+import { createConnection } from 'net'
 import { BrowserWindow } from 'electron'
 import { warpBinaryPath } from '../utils/dirs'
 import { getAppConfig, patchAppConfig } from '../config'
@@ -28,6 +29,40 @@ function setStatus(next: Partial<CoreStatus>): void {
 
 export function getWarpStatus(): CoreStatus {
   return status
+}
+
+/**
+ * Проверяет, что локальный SOCKS-порт действительно слушает.
+ * Без этого curl падает с «connection refused», и пользователь видит сырой
+ * текст вместо «WARP не запущен».
+ */
+function portOpen(bind: string, timeoutMs = 1200): Promise<boolean> {
+  const idx = bind.lastIndexOf(':')
+  if (idx <= 0) return Promise.resolve(false)
+  const host = bind.slice(0, idx).replace(/^\[|\]$/g, '') || '127.0.0.1'
+  const port = Number(bind.slice(idx + 1))
+  if (!Number.isInteger(port) || port <= 0 || port > 65535) return Promise.resolve(false)
+  return new Promise((resolve) => {
+    const socket = createConnection({ host, port })
+    const done = (ok: boolean): void => {
+      socket.removeAllListeners()
+      socket.destroy()
+      resolve(ok)
+    }
+    socket.setTimeout(timeoutMs)
+    socket.once('connect', () => done(true))
+    socket.once('timeout', () => done(false))
+    socket.once('error', () => done(false))
+  })
+}
+
+async function waitForPort(bind: string, timeoutMs: number): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (await portOpen(bind, 800)) return true
+    await new Promise((r) => setTimeout(r, 250))
+  }
+  return false
 }
 
 let opLock: Promise<void> = Promise.resolve()
@@ -117,8 +152,15 @@ async function startWarpImpl(): Promise<void> {
       throw new Error(spawnError ?? 'warp-plus died immediately after spawn')
     }
 
+    // Порт открывается не мгновенно: ждём его, иначе первый же тест
+    // соединения покажет «proxy refused» при живом процессе.
+    const ready = await waitForPort(w.bind, 8000)
+    if (!ready) {
+      throw new Error('WARP_PORT_NOT_OPEN: ' + w.bind)
+    }
+
     setStatus({ state: 'running', pid: child.pid, startedAt: Date.now() })
-    log('info', `✓ running (pid=${child.pid})`)
+    log('info', `✓ running (pid=${child.pid}), socks ${w.bind}`)
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
     log('error', `startup failed: ${msg}`)
@@ -221,6 +263,13 @@ export async function testWarpConnection(): Promise<WarpTestResult> {
   const cfg = await getAppConfig()
   const bind = cfg.warp?.bind || '127.0.0.1:1080'
   const started = Date.now()
+  if (!(await portOpen(bind))) {
+    return {
+      ok: false,
+      latencyMs: 0,
+      error: `Прокси ${bind} не слушает. Запустите WARP (или смените порт в настройках).`
+    }
+  }
   return new Promise((resolve) => {
     const p = spawn(
       'curl.exe',
@@ -252,6 +301,20 @@ export async function testWarpConnection(): Promise<WarpTestResult> {
         if (idx > 0) map[line.slice(0, idx)] = line.slice(idx + 1).trim()
       }
       log('info', `check OK: ip=${map.ip ?? '?'} loc=${map.loc ?? '?'} warp=${map.warp ?? '?'} colo=${map.colo ?? '?'} (${latencyMs}ms)`)
+      // warp=off значит трафик идёт напрямую, а не через Cloudflare — это не успех.
+      if (map.warp && map.warp !== 'on' && map.warp !== 'plus') {
+        log('warn', `check: WARP не включён (warp=${map.warp}) — туннель пропускает напрямую`)
+        resolve({
+          ok: false,
+          ip: map.ip,
+          warp: map.warp,
+          colo: map.colo,
+          loc: map.loc,
+          latencyMs,
+          error: `WARP не включён (warp=${map.warp}). Трафик идёт напрямую через ${map.colo || 'провайдера'} — Cloudflare туннель не использует.`
+        })
+        return
+      }
       resolve({
         ok: true,
         ip: map.ip,

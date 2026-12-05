@@ -113,7 +113,7 @@ pnpm dev          # electron-vite dev
 pnpm typecheck    # tsc для node + web
 pnpm lint
 pnpm test:license # UW1/UW2 без Electron
-pnpm test:server  # API аккаунтов и лицензий
+  pnpm test:server  # API аккаунтов и лицензий
 ```
 
 ### Сборка для Windows
@@ -146,7 +146,21 @@ pnpm build:win
 - [Obsidian vault](docs/obsidian/Underworld/00%20Underworld%20MOC.md) — карта проекта, решения, архитектура.
 - [REPOS](docs/REPOS.md) — три репозитория, роли и порядок выноса.
 - [Telegram bot](https://github.com/RainShinay/Underworld-TG) — продажи Pro через Stars и ручное подтверждение (DEV ONLY).
-- [Supabase + Vercel](server/supabase/README.md) — адаптер API, схема, тесты и деплой.
+- API лицензий — закрытый сервис; исходники в публичный репозиторий не входят.
+
+## Если что-то не работает
+
+Собранная сборка не показывает консоль — это сделано специально. Что прислать разработчику:
+
+- **Диагностика → Экспорт (JSON)** — состояние сети, hosts, служб и последних ошибок;
+- `Ctrl+Shift+I` или `F12` — DevTools с логами интерфейса (с версии 1.3.0 работает и в установленной сборке);
+- логи служб — вкладка «Логи» у каждого раздела (TG WS, Zapret, WARP).
+
+## Где API
+
+Приложение работает без API (Free-режим). Онлайн-активация ключей, аккаунт и админка —
+отдельный закрытый сервис: его код и секреты в этом репозитории не публикуются.
+Адрес API задаётся переменной `UNDERWORLD_API_URL` при сборке.
 - [CHANGELOG](CHANGELOG.md) — что изменилось в 1.2.0.
 - [SECURITY](SECURITY.md) — как сообщить об уязвимости.
 

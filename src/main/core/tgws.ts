@@ -1,5 +1,5 @@
 import { ChildProcess, spawn } from 'child_process'
-import { createServer } from 'net'
+import { createServer, createConnection } from 'net'
 import { existsSync } from 'fs'
 import { BrowserWindow } from 'electron'
 import { tgwsBinaryPath } from '../utils/dirs'
@@ -40,6 +40,44 @@ function tryListen(host: string, port: number): Promise<{ free?: boolean; code?:
     srv.listen(port, host)
   })
 }
+
+function probeTcp(host: string, port: number, timeoutMs = 900): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = createConnection({ host, port })
+    const done = (ok: boolean): void => {
+      socket.removeAllListeners()
+      socket.destroy()
+      resolve(ok)
+    }
+    socket.setTimeout(timeoutMs)
+    socket.once('connect', () => done(true))
+    socket.once('timeout', () => done(false))
+    socket.once('error', () => done(false))
+  })
+}
+
+async function waitForTcp(host: string, port: number, timeoutMs = 6000): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (await probeTcp(host, port)) return true
+    await new Promise((r) => setTimeout(r, 150))
+  }
+  return false
+}
+
+function loopbackHost(host: string): string {
+  return !host || host === '0.0.0.0' || host === '::' ? '127.0.0.1' : host
+}
+
+/** Порты проверяются снаружи процесса: status.state может врать, сокет — нет. */
+export async function probeTgwsPort(): Promise<{ ok: boolean; host: string; port: number }> {
+  const cfg = getAppConfigSync()
+  const t = cfg.tgws
+  if (!t) return { ok: false, host: '127.0.0.1', port: 0 }
+  const host = loopbackHost(t.host)
+  return { ok: await probeTcp(host, t.port), host, port: t.port }
+}
+
 
 async function killStaleTgws(): Promise<void> {
   await new Promise<void>((resolve) => {
@@ -160,6 +198,11 @@ async function startTgwsImpl(): Promise<void> {
       // Не теряем исходную причину (EACCES/EHOSTUNREACH/...): она нужна UI,
       // чтобы показать «нужны права администратора», а не «умер сразу».
       throw new Error(spawnError ?? 'process died immediately after spawn')
+    }
+
+    const listening = await waitForTcp(loopbackHost(t.host), t.port)
+    if (!listening) {
+      throw new Error(`TG WS Proxy запустился, но порт ${t.port} не открылся — проверьте антивирус и права администратора`)
     }
 
     setStatus({ state: 'running', pid: child.pid, startedAt: Date.now() })

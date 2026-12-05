@@ -210,6 +210,7 @@ function syncKillChildren(): void {
     spawnSync('taskkill.exe', ['/F', '/IM', 'TgWsProxy_windows_7_64bit.exe', '/T'], opts)
     spawnSync('taskkill.exe', ['/F', '/IM', 'TgWsProxy_windows.exe', '/T'], opts)
     spawnSync('taskkill.exe', ['/F', '/IM', 'winws.exe', '/T'], opts)
+    spawnSync('taskkill.exe', ['/F', '/IM', 'winws2.exe', '/T'], opts)
     spawnSync('taskkill.exe', ['/F', '/IM', 'warp-plus.exe', '/T'], opts)
     for (const svc of ['WinDivert', 'windivert', 'WinDivert64', 'windivert64']) {
       spawnSync('sc.exe', ['stop', svc], opts)
@@ -294,6 +295,17 @@ export async function createWindow(appConfig?: AppConfig): Promise<void> {
     }
   })
   mainWindowState.manage(mainWindow)
+  // F12 / Ctrl+Shift+I открывают DevTools в собранной сборке: иначе пользователь
+  // не может показать разработчику, что именно упало.
+  if (!is.dev) {
+    mainWindow.webContents.on('before-input-event', (_event, input) => {
+      const key = String(input.key || '').toLowerCase()
+      const devtools =
+        (input.type === 'keyDown' && key === 'f12') ||
+        (input.type === 'keyDown' && input.control && input.shift && key === 'i')
+      if (devtools) mainWindow?.webContents.toggleDevTools()
+    })
+  }
   // Интерфейс масштабируется от размера окна: базовый масштаб из настроек
   // умножается на поправку для маленьких/больших окон.
   bindAdaptiveZoom(mainWindow, config.uiScale ?? 1)

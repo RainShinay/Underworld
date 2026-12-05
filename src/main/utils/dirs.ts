@@ -99,7 +99,12 @@ export function zapretBundleDir(): string {
 }
 
 export function zapretBinaryPath(): string {
-  return path.join(zapretBundleDir(), 'bin', 'winws.exe')
+  const dir = path.join(zapretBundleDir(), 'bin')
+  for (const name of ['winws.exe', 'winws2.exe']) {
+    const candidate = path.join(dir, name)
+    if (existsSync(candidate)) return candidate
+  }
+  return path.join(dir, 'winws.exe')
 }
 
 // ---- WARP ----

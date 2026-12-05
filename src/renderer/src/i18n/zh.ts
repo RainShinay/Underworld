@@ -144,6 +144,12 @@ export const zh: Record<TKey, string> = {
   "tgws.subtitle": "Telegram 的 MTProto WebSocket 代理",
   "tgws.noBinary": "未安装二进制文件——请打开下方“二进制文件与更新”并安装。",
   "tgws.connect": "连接",
+  "tgws.portOk": "端口 {host}:{port} 正在监听——代理就绪",
+  "tgws.portClosed": "端口 {port} 无响应。请重启代理或检查杀毒软件。",
+  "tgws.portClosedHint": "端口未开放：Telegram 无法连接。请重启服务或检查杀毒软件是否拦截本地端口。",
+  "tgws.copyAndOpen": "复制并打开 Telegram",
+  "tgws.openTelegram": "打开 Telegram → 添加代理",
+  "tgws.checkPort": "检查端口",
   "tgws.linkHint": "在 Telegram 中粘贴链接 →“添加代理”。",
   "tgws.linkEmpty":
     "代理启动后会生成链接——由主进程签发，仅在服务运行期间有效。",

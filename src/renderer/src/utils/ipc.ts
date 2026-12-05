@@ -84,6 +84,8 @@ export const tgwsStart = (): Promise<void> => invoke('tgws:start')
 export const tgwsStop = (): Promise<void> => invoke('tgws:stop')
 export const tgwsRestart = (): Promise<void> => invoke('tgws:restart')
 export const tgwsGetLink = (): Promise<string> => invoke('tgws:getLink')
+export const tgwsProbePort = (): Promise<{ ok: boolean; host: string; port: number }> =>
+  invoke('tgws:probePort')
 export const tgwsCheckUpdate = (force = false): Promise<TgwsUpdateInfo> =>
   invoke('tgws:checkUpdate', force)
 export const tgwsInstallUpdate = (url: string, expectedVersion?: string): Promise<{ installedVersion?: string; sizeBytes: number }> =>

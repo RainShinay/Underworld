@@ -73,3 +73,6 @@ dist-release-*/
 .tmp-*
 # Versioned packaging output
 dist-v*/
+
+# Приватный API (отдельный закрытый репозиторий)
+Underworld-API/

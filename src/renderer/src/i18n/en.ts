@@ -148,6 +148,12 @@ export const en: Record<TKey, string> = {
   "tgws.noBinary":
     "The binary is not installed — open the “Binary and updates” section below and install it.",
   "tgws.connect": "Connection",
+  "tgws.portOk": "Port {host}:{port} is listening — the proxy is ready",
+  "tgws.portClosed": "Port {port} is not responding. Restart the proxy or check your antivirus.",
+  "tgws.portClosedHint": "The port is closed: Telegram will not connect. Restart the service or check whether your antivirus blocks the local port.",
+  "tgws.copyAndOpen": "Copy and open Telegram",
+  "tgws.openTelegram": "Open Telegram → Add proxy",
+  "tgws.checkPort": "Check port",
   "tgws.linkHint": "Paste the link into Telegram → “Add proxy”.",
   "tgws.linkEmpty":
     "The link appears after the proxy starts — it is issued by the main process and only works while the service runs.",
