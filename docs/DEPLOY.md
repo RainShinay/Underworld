@@ -7,25 +7,25 @@
 
 | Что | Адрес | Состояние |
 |---|---|---|
-| Сайт | <https://underworld-nu.vercel.app/> | production, Vercel |
-| API | <https://underworld-api.vercel.app> | production, Vercel |
+| Сайт | <https://underworld-nu.vercel.app/> | production, Vercel; версия 1.3.4, блок «Обновления» |
+| API | <https://underworld-api.vercel.app> | production, Vercel; версия 1.1.0, probe в каталоге |
 | Облачная диагностика (API) | <https://underworld-api.vercel.app/api/account/diagnostics> | production; без входа `401`, Pro + явное согласие, только метаданные; сравнение проверок — на клиенте |
 | Облачные копии профилей (API) | <https://underworld-api.vercel.app/api/account/profile-backups> | production с 2026-12-05; без входа `401`, Pro-аккаунт, только шифртекст, до 5 копий по 768 КиБ, 90 дней |
 | Поддержка | <https://underworld-nu.vercel.app/support> | production, Vercel; контакты из `config.js`, пока бот не запущен |
-| Проверка API | <https://underworld-api.vercel.app/api/health> | `200 {"ok":true}` |
-| Установщик | [Underworld_x64.exe](https://github.com/RainShinay/Underworld-Releases/releases/download/v1.1.0/Underworld_x64.exe) | 87 361 729 Б, SHA-256 `fd558a21…cb9ed` |
-| Portable | [Underworld_x64-portable.7z](https://github.com/RainShinay/Underworld-Releases/releases/download/v1.1.0/Underworld_x64-portable.7z) | 79 506 359 Б, SHA-256 `f22f4757…1b9` |
+| Проверка API | <https://underworld-api.vercel.app/api/health> и `/healthz` | `200 {"ok":true,"version":"1.1.0"}` |
+| Установщик | [Underworld_x64.exe](https://github.com/RainShinay/Underworld-Releases/releases/download/v1.3.4/Underworld_x64.exe) | 87 359 512 Б, SHA-256 `2fd970f9…a44372` |
+| Portable | [Underworld_x64-portable.7z](https://github.com/RainShinay/Underworld-Releases/releases/download/v1.3.4/Underworld_x64-portable.7z) | 79 504 227 Б, SHA-256 `2eebd03c…84ec39` |
+| Android | [Underworld-Android-0.1.1.apk](https://github.com/RainShinay/Underworld-Releases/releases/download/v1.3.4/Underworld-Android-0.1.1.apk) | 15 827 053 Б, SHA-256 `48f8a0aa…a908f81`, v2+v3 |
 | Бинарники | <https://github.com/RainShinay/Underworld-Releases> | единственный публичный репозиторий |
 | Исходники | приватные `Underworld`, `Underworld-site`, `Underworld-TG` | публично не видны |
 
-В исходниках сейчас 1.2.0, но в таблице выше — **последний опубликованный и
-проверенный** выпуск 1.1.0. Ссылки, размеры и SHA-256 на 1.2.0 меняются только
-после фактической загрузки обоих файлов и проверки хешей; нельзя обещать
-несуществующий установщик. Серверный API с облачной историей и облачными
-копиями профилей задеплоен и проверен 2026-12-05: health — `200`, GET/DELETE
-`/api/account/profile-backups` без входа — `401`, миграция `profile_backups`
-выполняется при старте. В опубликованном клиенте 1.1.0 этих карточек нет — они
-в локальной сборке 1.2.0. Реальная Pro-загрузка на production не выполнялась.
+Источники и релизы совпадают: клиент 1.3.4, Android 0.1.1, сайт 1.3.4, API 1.1.0.
+Сайт и API передеплоены через Vercel CLI 2026-12-05 и проверены запросами:
+`/api/health` и `/healthz` — `200` с версией 1.1.0, каталог отдаёт 42 игры с
+`probe`, `/api/license/products` — `200`, `/admin` — `200`. Ссылки, размеры и
+SHA-256 обновляются только после фактической загрузки файлов и проверки хешей;
+нельзя обещать несуществующий установщик. Реальная Pro-загрузка диагностики под
+живым аккаунтом на production всё ещё не выполнялась.
 
 Проверка контрольной суммы после скачивания:
 
@@ -62,21 +62,23 @@ SHA-256 на сайте должен совпасть с выводом. Есл�
    `TELEGRAM_UPDATES_CHANNEL=@<канал>`;
    `UNDERWORLD_SITE_URL=https://underworld-nu.vercel.app`.
 3. Перезапустить бота — появится кнопка «Обновления Underworld» и `/updates`.
-4. Проверить будущий пост без отправки. Пример ниже — для уже опубликованного
-   1.1.0; для 1.2.0 подставить новые URL и фактический SHA-256:
+4. Проверить будущий пост без отправки. Пример ниже — для опубликованного 1.3.4:
 
 ```bash
-npm run announce -- --version 1.1.0 --notes "Коротко: что изменилось" \
-  --download https://github.com/RainShinay/Underworld-Releases/releases/download/v1.1.0/Underworld_x64.exe \
-  --site https://underworld-nu.vercel.app --sha256 fd558a21f3e33170dadd34a968d4d2fef561305e7f28401ab166080a779cb9ed --dry-run
+npm run announce -- --version 1.3.4 --notes "Избранные игры без Pro и Android 0.1.1" \
+  --download https://github.com/RainShinay/Underworld-Releases/releases/download/v1.3.4/Underworld_x64.exe \
+  --site https://underworld-nu.vercel.app --sha256 2fd970f9cfbfe4bc5813ace060155df252a72583d04d621b8b2ccde5d7a44372 --dry-run
 ```
 
 5. Убрать `--dry-run` только после проверки текста.
 
 ### 3. Публичный сайт
 
-- Правки: `D:\Underworld-site`, ветка `dev`; проверка `npm test` и `node --check account.js buy.js app.js`,
-  затем деплой Vercel.
+- Правки: `D:\Underworld-site`, ветка `dev`; проверка `npm test`.
+- Деплой: из папки сайта `vercel --prod --yes` (CLI уже авторизован, проект
+  `underworld` привязан). Git-интеграция в панели пока не переключена на этот
+  репозиторий, поэтому пуш сам не деплоит — после правок нужен CLI или
+  переподключение в Vercel → Settings → Git.
 - `apiUrl` и `telegramBot`/support-ссылки меняются в `config.js`, код не
   трогается. Пустые значения выключают кнопки, а не показывают фальшивый успех.
 - После смены версии и **фактической загрузки** обновить `config.js`,
