@@ -15,6 +15,8 @@ const MAX_BENCHMARK = 5
 
 interface BenchmarkEntry {
   game: CloudGame
+  /** Замер с этого компьютера: бесплатный и не зависит от сервера. */
+  local?: LocalGamePing
   result?: CloudGamePing
   error?: string
 }
@@ -199,21 +201,28 @@ export function GameRoutes({
     setBenchmark([])
     const entries: BenchmarkEntry[] = []
     for (const game of targets) {
+      const entry: BenchmarkEntry = { game }
+      const probe = game.probe ?? gameProbeFallback(game.id)
+      if (probe) {
+        try {
+          entry.local = await gamesPingLocal(probe.host, probe.port)
+        } catch {
+          // Локальный замер не обязателен: без него строка всё равно покажет узел.
+        }
+      }
       try {
-        const result = await gamesPing(game.id)
-        entries.push({ game, result })
+        entry.result = await gamesPing(game.id)
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
-        if (message === 'PRO_REQUIRED') {
-          setBenchmarkGate('pro')
+        if (message === 'PRO_REQUIRED' || message === 'AUTH_REQUIRED') {
+          // Узел закрыт, но бесплатный замер уже сделан — его и оставляем.
+          entries.push(entry)
+          setBenchmarkGate(message === 'PRO_REQUIRED' ? 'pro' : 'login')
           break
         }
-        if (message === 'AUTH_REQUIRED') {
-          setBenchmarkGate('login')
-          break
-        }
-        entries.push({ game, error: message })
+        entry.error = message
       }
+      entries.push(entry)
       setBenchmark([...entries])
     }
     setBenchmark(entries)
@@ -366,18 +375,26 @@ export function GameRoutes({
                       <i />
                       <b>{entry.game.name}</b>
                     </span>
-                    {entry.result ? (
+                    {entry.local || entry.result ? (
                       <>
                         <span className="game-benchmark-stat">
-                          <small>{t('games.latency')}</small>
-                          <b>{entry.result.reachable && entry.result.latencyMs != null ? entry.result.latencyMs + ' ms' : '—'}</b>
+                          <small>{t('games.localLatency')}</small>
+                          <b>
+                            {entry.local?.reachable && entry.local.latencyMs != null
+                              ? entry.local.latencyMs + ' ms'
+                              : '—'}
+                          </b>
                         </span>
                         <span className="game-benchmark-stat">
-                          <small>{t('games.jitter')}</small>
-                          <b>{entry.result.jitterMs != null ? entry.result.jitterMs + ' ms' : '—'}</b>
+                          <small>{t('games.viaNode')}</small>
+                          <b>
+                            {entry.result?.reachable && entry.result.latencyMs != null
+                              ? entry.result.latencyMs + ' ms'
+                              : '—'}
+                          </b>
                         </span>
-                        <span className="game-benchmark-target font-mono" title={entry.result.target}>
-                          {entry.result.target}
+                        <span className="game-benchmark-target font-mono" title={entry.result?.target}>
+                          {entry.result?.target ?? (entry.local ? entry.local.host + ':' + entry.local.port : '')}
                         </span>
                       </>
                     ) : (

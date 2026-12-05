@@ -1,6 +1,6 @@
 {
   "name": "underworld",
-  "version": "1.3.2",
+  "version": "1.3.3",
   "description": "Underworld — network control toolkit for Windows",
   "main": "./out/main/index.js",
   "author": "Underworld",

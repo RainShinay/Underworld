@@ -422,7 +422,7 @@ export const zh: Record<TKey, string> = {
   "games.resetFilters": "重置筛选",
   "games.benchmark": "检测收藏",
   "games.benchmarking": "正在检测收藏…",
-  "games.benchmarkHint": "每次最多检测 {n} 款游戏，避免触及限额。",
+  "games.benchmarkHint": "每次最多 {n} 款游戏：先测本机，再测节点（Pro）。",
   "games.benchmarkLimit": "将检测前 {n} 款收藏游戏。",
   "games.benchmarkTitle": "收藏对比",
   "net.title": "网络工具",
