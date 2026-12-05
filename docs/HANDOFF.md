@@ -22,6 +22,9 @@
   API из `D:\Underworld-API` → `underworld-api.vercel.app` версии 1.1.0,
   `/api/health` и `/healthz` — 200, каталог 42 игры с `probe`, `/admin` — 200.
   Короткие ссылки `/download`, `/android`, `/telegram` — 307.
+- **Пакет 1.3.4 перепроверен изнутри.** 
+  Распакованный `app.asar` в `win-unpacked` — версия 1.3.4, строка
+  `runFavoritesBenchmark` присутствует; в portable тот же `win-unpacked`.
 - **Кабинет сайта.** Добавлена смена пароля: текущий пароль, предупреждение о
   завершении остальных сессий, зелёное подтверждение; API `/api/auth/password`
   уже умел это, не хватало интерфейса. Проверено локально и на
