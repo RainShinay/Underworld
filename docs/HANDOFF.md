@@ -29,7 +29,9 @@
   (`UNDERWORLD_DOWNLOAD_URL`, по умолчанию свежий релиз), тест в
   `test/bot.test.mjs`; в корне лежит заполненный `.env`, кроме
   `UNDERWORLD_SUPPORT_URL`.
-- **Ждёт владельца.** Ротация токена бота и `UNDERWORLD_ADMIN_TOKEN`, запуск
+- **Секреты.** `ADMIN_TOKEN` прокручен и проверен: новый токен в Vercel и
+  локальном `.env`, старый даёт `401`. Токен бота всё ещё ждёт BotFather.
+- **Ждёт владельца.** Перевыпуск токена бота, запуск
   бота на Render (`/healthz`), UptimeRobot: API — `/api/health`, бот — `/healthz`,
   живой прогон Pro-диагностики и удаления аккаунта на телефоне, Stripe.
 
