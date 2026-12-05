@@ -93,6 +93,10 @@ data class GamePing(
 @Serializable
 data class MeResponse(val account: Account)
 
+/** Удаление аккаунта: сервер сверяет пароль, поэтому его присылают заново. */
+@Serializable
+data class DeleteAccountRequest(val password: String)
+
 @Serializable
 data class LicenseListResponse(val licenses: List<License> = emptyList())
 

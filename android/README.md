@@ -96,21 +96,25 @@ API.
 
 ## Результаты
 
-- `app/build/outputs/apk/release/underworld-0.1.0.apk` — package
-  `app.underworld.mobile`, 15 827 053 Б, подписан схемою v2+v3, ставится на
-  телефон. SHA-256
-  `2e50798d246052e18d2e0f506829b3893ce779718e9d9c1bd3233ded7cfcccff`.
+- `app/build/outputs/apk/release/underworld-0.1.1.apk` — package
+  `app.underworld.mobile`, versionCode 2, 15 827 053 Б, подписан схемами v2+v3,
+  ставится поверх 0.1.0 тем же ключом. SHA-256
+  `48f8a0aadda5269458b72fcc2f42b347ec52130c29dfdaa5895138762a908f81`.
   Готовый файл лежит в релизе
   [Underworld 1.3.4](https://github.com/RainShinay/Underworld-Releases/releases/tag/v1.3.4)
-  как `Underworld-Android-0.1.0.apk`. В сборке прописаны адреса API и сайта
+  как `Underworld-Android-0.1.1.apk`. В сборке прописаны адреса API и сайта
   по умолчанию (`https://underworld-api.vercel.app`, `https://underworld-nu.vercel.app`).
+- Что нового в 0.1.1: удаление аккаунта прямо в приложении. Экран «Аккаунт» →
+  «Удаление аккаунта» → пароль → подтверждение. Сервер сверяет пароль сам,
+  приложение его не хранит; после удаления сессии закрываются, а привязанные
+  ключи остаются в базе лицензий — их лучше сохранить заранее.
 - Опубликованный APK перепроверен не по логам сборки, а по самому файлу из релиза:
   `apksigner verify` — схемы v2 и v3, сертификат
   `f71525b8b7d6182e6fd6a0531a599dc6596daabc6145f1a1b9504008728caa2e`;
-  `aapt2 dump` — `minSdkVersion 26`, `targetSdkVersion 35`,
+  `aapt2 dump` — `minSdkVersion 26`, `targetSdkVersion 35`, `versionName 0.1.1`,
   `usesCleartextTraffic=false`, VPN-сервис объявлен с `BIND_VPN_SERVICE`,
-  флага `debuggable` нет; в dex только боевые адреса API и сайта, без
-  `localhost` и `127.0.0.1`.
+  флага `debuggable` нет; в dex есть `auth/account` и экран удаления, адреса API
+  и сайта боевые, без `localhost` и `127.0.0.1`.
 - `app/build/outputs/apk/debug/app-debug.apk` — package
   `app.underworld.mobile.debug`, отдельная сборка для тестов, подписана
   debug-ключом; адрес API в ней пуст, пока не пересоберёте с `-Punderworld.apiUrl`.
