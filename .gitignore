@@ -77,3 +77,9 @@ dist-v*/
 # Приватный API (отдельный закрытый репозиторий)
 Underworld-API/
 build-*/
+
+# Подписи Android и логи сборки — никогда в git
+*.jks
+*.keystore
+keystore.properties
+android/build-release.log
