@@ -96,26 +96,28 @@ API.
 
 ## Результаты
 
-- `app/build/outputs/apk/release/underworld-0.1.1.apk` — package
-  `app.underworld.mobile`, versionCode 2, 15 827 053 Б, подписан схемами v2+v3,
-  ставится поверх 0.1.0 тем же ключом. SHA-256
-  `48f8a0aadda5269458b72fcc2f42b347ec52130c29dfdaa5895138762a908f81`.
+- `app/build/outputs/apk/release/app-release-unsigned.apk` — package
+  `app.underworld.mobile`, versionCode 3, 15 827 053 Б после выравнивания и
+  подписи, схемы v2+v3, ставится поверх 0.1.x тем же ключом. SHA-256
+  `c42a2af08e1ad1e0ecead9bd948a57a7a33ccdb4d18064f7ec450334b06b692e`.
   Готовый файл лежит в релизе
   [Underworld 1.3.4](https://github.com/RainShinay/Underworld-Releases/releases/tag/v1.3.4)
-  как `Underworld-Android-0.1.1.apk`. В сборке прописаны адреса API и сайта
+  как `Underworld-Android-0.1.2.apk`; APK 0.1.1 остаётся там же для отката. В сборке прописаны адреса API и сайта
   по умолчанию (`https://underworld-api.vercel.app`, `https://underworld-nu.vercel.app`).
-- Что нового в 0.1.1: удаление аккаунта прямо в приложении. Экран «Аккаунт» →
-  «Удаление аккаунта» → пароль → подтверждение. Сервер сверяет пароль сам,
-  приложение его не хранит; после удаления сессии закрываются, а привязанные
-  ключи остаются в базе лицензий — их лучше сохранить заранее.
-  Сборка и разбор APK проверены, на живом телефоне удаление ещё не прогонялось.
+- Что нового в 0.1.2: смена пароля прямо в приложении. Экран «Аккаунт» →
+  «ПАРОЛЬ» → текущий пароль, новый от 10 символов → «Сменить пароль». Сервер
+  сверяет текущий пароль сам, остальные сессии завершаются, этот телефон
+  остаётся в системе. Удаление аккаунта на месте: пароль подтверждает действие,
+  сессии закрываются, а привязанные ключи остаются в базе лицензий — их лучше
+  сохранить заранее. Сборка и разбор APK проверены, на живом телефоне смена
+  пароля и удаление ещё не прогонялись.
 - Опубликованный APK перепроверен не по логам сборки, а по самому файлу из релиза:
   `apksigner verify` — схемы v2 и v3, сертификат
   `f71525b8b7d6182e6fd6a0531a599dc6596daabc6145f1a1b9504008728caa2e`;
-  `aapt2 dump` — `minSdkVersion 26`, `targetSdkVersion 35`, `versionName 0.1.1`,
+  `aapt2 dump` — `minSdkVersion 26`, `targetSdkVersion 35`, `versionName 0.1.2`,
   `usesCleartextTraffic=false`, VPN-сервис объявлен с `BIND_VPN_SERVICE`,
-  флага `debuggable` нет; в dex есть `auth/account` и экран удаления, адреса API
-  и сайта боевые, без `localhost` и `127.0.0.1`.
+  флага `debuggable` нет; в dex есть `auth/password`, `auth/account` и оба экрана,
+  адреса API и сайта боевые, без `localhost` и `127.0.0.1`.
 - `app/build/outputs/apk/debug/app-debug.apk` — package
   `app.underworld.mobile.debug`, отдельная сборка для тестов, подписана
   debug-ключом; адрес API в ней пуст, пока не пересоберёте с `-Punderworld.apiUrl`.
@@ -152,7 +154,7 @@ java -jar "$bt\lib\apksigner.jar" verify --verbose --print-certs `
 
 ## Установка на телефон
 
-1. Скачать `Underworld-Android-0.1.0.apk` на телефон.
+1. Скачать `Underworld-Android-0.1.2.apk` на телефон.
 2. Открыть файл; Android спросит разрешение «Устанавливать неизвестные
    приложения» для браузера или проводника — разрешить только на один раз.
 3. Play Protect может предупредить о непроверенном приложении: «Подробнее» →

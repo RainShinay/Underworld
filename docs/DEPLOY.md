@@ -15,11 +15,11 @@
 | Проверка API | <https://underworld-api.vercel.app/api/health> и `/healthz` | `200 {"ok":true,"version":"1.1.0"}` |
 | Установщик | [Underworld_x64.exe](https://github.com/RainShinay/Underworld-Releases/releases/download/v1.3.4/Underworld_x64.exe) | 87 359 512 Б, SHA-256 `2fd970f9…a44372` |
 | Portable | [Underworld_x64-portable.7z](https://github.com/RainShinay/Underworld-Releases/releases/download/v1.3.4/Underworld_x64-portable.7z) | 79 504 227 Б, SHA-256 `2eebd03c…84ec39` |
-| Android | [Underworld-Android-0.1.1.apk](https://github.com/RainShinay/Underworld-Releases/releases/download/v1.3.4/Underworld-Android-0.1.1.apk) | 15 827 053 Б, SHA-256 `48f8a0aa…a908f81`, v2+v3 |
+| Android | [Underworld-Android-0.1.2.apk](https://github.com/RainShinay/Underworld-Releases/releases/download/v1.3.4/Underworld-Android-0.1.2.apk) | 15 827 053 Б, SHA-256 `c42a2af0…6b692e`, v2+v3 |
 | Бинарники | <https://github.com/RainShinay/Underworld-Releases> | единственный публичный репозиторий |
 | Исходники | приватные `Underworld`, `Underworld-site`, `Underworld-TG` | публично не видны |
 
-Источники и релизы совпадают: клиент 1.3.4, Android 0.1.1, сайт 1.3.4, API 1.1.0.
+Источники и релизы совпадают: клиент 1.3.4, Android 0.1.2, сайт 1.3.4, API 1.1.0.
 Сайт и API передеплоены через Vercel CLI 2026-12-05 и проверены запросами:
 `/api/health` и `/healthz` — `200` с версией 1.1.0, каталог отдаёт 42 игры с
 `probe`, `/api/license/products` — `200`, `/admin` — `200`. Ссылки, размеры и
@@ -71,7 +71,7 @@ SHA-256 на сайте должен совпасть с выводом. Есл�
 4. Проверить будущий пост без отправки. Пример ниже — для опубликованного 1.3.4:
 
 ```bash
-npm run announce -- --version 1.3.4 --notes "Избранные игры без Pro и Android 0.1.1" \
+npm run announce -- --version 1.3.4 --notes "Избранные игры без Pro и Android 0.1.2" \
   --download https://github.com/RainShinay/Underworld-Releases/releases/download/v1.3.4/Underworld_x64.exe \
   --site https://underworld-nu.vercel.app --sha256 2fd970f9cfbfe4bc5813ace060155df252a72583d04d621b8b2ccde5d7a44372 --dry-run
 ```
@@ -142,8 +142,9 @@ pnpm build:win
 
 ## Android
 
-Android-клиент собран и опубликован: `app.underworld.mobile` 0.1.1, подпись
-v2+v3, файл `Underworld-Android-0.1.1.apk` в релизе `v1.3.4`. Keystore лежит
+Android-клиент собран и опубликован: `app.underworld.mobile` 0.1.2 (versionCode 3),
+подпись v2+v3, файл `Underworld-Android-0.1.2.apk` в релизе `v1.3.4`; APK 0.1.1
+остаётся там же для отката. В 0.1.2 добавлена смена пароля из приложения. Keystore лежит
 вне репозитория — без него обновления поверх установленной версии не встанут.
 WARP и Shizuku по-прежнему требуют проверки на реальном устройстве: adb его
 в этом окружении не видит, поэтому сборка считается только скомпилированной.

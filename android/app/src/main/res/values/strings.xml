@@ -20,7 +20,9 @@
     <string name="error_rate_limited">Слишком много попыток. Подождите 15 минут.</string>
     <string name="error_server_config">На сервере не настроена выдача лицензий.</string>
     <string name="error_invalid_password">Введите пароль аккаунта.</string>
+ <string name="error_same_password">Новый пароль совпадает с текущим.</string>
     <string name="account_deleted">Аккаунт удалён. Все сессии закрыты.</string>
+ <string name="password_changed">Пароль изменён. Остальные сессии завершены.</string>
 
     <string name="claim_success">Ключ привязан к аккаунту</string>
     <string name="activate_success">Лицензия активирована на этом телефоне</string>
