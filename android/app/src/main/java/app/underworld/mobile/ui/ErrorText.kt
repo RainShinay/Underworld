@@ -10,6 +10,7 @@ enum class ErrorKind {
     AUTH,
     EMAIL_TAKEN,
     INVALID_CREDENTIALS,
+    SAME_PASSWORD,
     INVALID_EMAIL,
     PASSWORD_SHORT,
     TERMS,
@@ -30,6 +31,7 @@ fun kindForCode(raw: String?): ErrorKind = when (raw?.uppercase()) {
     "AUTH_REQUIRED", "INVALID_SESSION", "SESSION_EXPIRED", "UNAUTHORIZED" -> ErrorKind.AUTH
     "EMAIL_TAKEN" -> ErrorKind.EMAIL_TAKEN
     "INVALID_CREDENTIALS" -> ErrorKind.INVALID_CREDENTIALS
+    "SAME_PASSWORD" -> ErrorKind.SAME_PASSWORD
     "INVALID_EMAIL" -> ErrorKind.INVALID_EMAIL
     "INVALID_PASSWORD", "WEAK_PASSWORD" -> ErrorKind.PASSWORD_SHORT
     "TERMS_REQUIRED" -> ErrorKind.TERMS
@@ -51,6 +53,7 @@ fun ErrorKind.messageRes(): Int = when (this) {
     ErrorKind.AUTH -> R.string.error_auth
     ErrorKind.EMAIL_TAKEN -> R.string.error_email_taken
     ErrorKind.INVALID_CREDENTIALS -> R.string.error_invalid_credentials
+    ErrorKind.SAME_PASSWORD -> R.string.error_same_password
     ErrorKind.INVALID_EMAIL -> R.string.error_invalid_email
     ErrorKind.PASSWORD_SHORT -> R.string.error_password_short
     ErrorKind.TERMS -> R.string.error_terms

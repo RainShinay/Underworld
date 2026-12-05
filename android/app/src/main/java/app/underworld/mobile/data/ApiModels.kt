@@ -97,6 +97,10 @@ data class MeResponse(val account: Account)
 @Serializable
 data class DeleteAccountRequest(val password: String)
 
+/** Смена пароля: сервер сверяет текущий и закрывает остальные сессии. */
+@Serializable
+data class ChangePasswordRequest(val currentPassword: String, val newPassword: String)
+
 @Serializable
 data class LicenseListResponse(val licenses: List<License> = emptyList())
 

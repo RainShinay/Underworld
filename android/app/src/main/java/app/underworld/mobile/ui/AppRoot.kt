@@ -199,6 +199,7 @@ private fun MainScaffold(viewModel: AppViewModel, state: AppState) {
  viewModel.setBlocked(licenseId, deviceId, blocked, done)
  },
  onLogout = viewModel::logout,
+ onChangePassword = viewModel::changePassword,
  onDeleteAccount = viewModel::deleteAccount
  )
  else -> AboutScreen(

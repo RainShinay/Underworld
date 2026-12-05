@@ -358,6 +358,31 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
  }
  }
 
+ /**
+  * Смена пароля: сервер сам проверяет текущий и завершает другие сессии.
+  * Этот телефон остаётся в системе — его токен не меняется.
+  */
+ fun changePassword(currentPassword: String, newPassword: String) {
+  val client = api ?: return
+  if (currentPassword.isEmpty()) {
+   setError(R.string.error_invalid_password)
+   return
+  }
+  if (newPassword == currentPassword) {
+   setError(R.string.error_same_password)
+   return
+  }
+  viewModelScope.launch {
+   _state.update { it.copy(working = true, error = null, notice = null) }
+   try {
+    client.changePassword(currentPassword, newPassword)
+    _state.update { it.copy(working = false, notice = app.getString(R.string.password_changed)) }
+   } catch (error: Exception) {
+    handleActionError(error)
+   }
+  }
+ }
+
  fun refresh() {
  refreshAccount()
  loadLicenses()

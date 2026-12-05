@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.underworld.mobile.BuildConfig
 import app.underworld.mobile.data.Account
 import app.underworld.mobile.data.License
 import app.underworld.mobile.data.Subscription
@@ -72,11 +73,14 @@ fun AccountScreen(
  onRelease: (String, Long, () -> Unit) -> Unit,
  onSetBlocked: (String, Long, Boolean, () -> Unit) -> Unit,
  onLogout: () -> Unit,
+ onChangePassword: (String, String) -> Unit,
  onDeleteAccount: (String) -> Unit
 ) {
  var confirmLogout by remember { mutableStateOf(false) }
  var confirmDelete by remember { mutableStateOf(false) }
  var deletePassword by remember { mutableStateOf("") }
+ var currentPassword by remember { mutableStateOf("") }
+ var newPassword by remember { mutableStateOf("") }
  var key by remember { mutableStateOf("") }
  var telemetry by remember(account.telemetryOptIn) { mutableStateOf(account.telemetryOptIn) }
  val subscription = account.subscription
@@ -337,6 +341,53 @@ fun AccountScreen(
  }
 
  Spacer(Modifier.height(18.dp))
+ SectionLabel("ПАРОЛЬ")
+ Spacer(Modifier.height(10.dp))
+ Panel {
+ Text(
+ text = "После смены остальные сессии завершатся, этот телефон останется в системе.",
+ style = MaterialTheme.typography.bodySmall,
+ color = MaterialTheme.colorScheme.onSurfaceVariant
+ )
+ Spacer(Modifier.height(10.dp))
+ OutlinedTextField(
+ value = currentPassword,
+ onValueChange = { currentPassword = it },
+ modifier = Modifier.fillMaxWidth(),
+ label = { Text("Текущий пароль") },
+ singleLine = true,
+ visualTransformation = PasswordVisualTransformation(),
+ shape = RoundedCornerShape(14.dp),
+ colors = OutlinedTextFieldDefaults.colors(
+ focusedBorderColor = MaterialTheme.colorScheme.primary,
+ unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+ cursorColor = MaterialTheme.colorScheme.primary
+ )
+ )
+ Spacer(Modifier.height(6.dp))
+ OutlinedTextField(
+ value = newPassword,
+ onValueChange = { newPassword = it },
+ modifier = Modifier.fillMaxWidth(),
+ label = { Text("Новый пароль, от 10 символов") },
+ singleLine = true,
+ visualTransformation = PasswordVisualTransformation(),
+ shape = RoundedCornerShape(14.dp),
+ colors = OutlinedTextFieldDefaults.colors(
+ focusedBorderColor = MaterialTheme.colorScheme.primary,
+ unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+ cursorColor = MaterialTheme.colorScheme.primary
+ )
+ )
+ Spacer(Modifier.height(6.dp))
+ QuietButton(
+ text = "Сменить пароль",
+ onClick = { onChangePassword(currentPassword, newPassword) },
+ modifier = Modifier.fillMaxWidth(),
+ enabled = currentPassword.isNotEmpty() && newPassword.length >= 10 && !working
+ )
+ }
+ Spacer(Modifier.height(18.dp))
  SectionLabel("УДАЛЕНИЕ АККАУНТА")
  Spacer(Modifier.height(10.dp))
  Panel {
@@ -370,7 +421,7 @@ fun AccountScreen(
  }
  Spacer(Modifier.height(12.dp))
  Text(
- text = "Underworld ID · Android 0.1 · без рекламы и трекеров",
+ text = "Underworld ID · Android " + BuildConfig.VERSION_NAME + " · без рекламы и трекеров",
  style = MaterialTheme.typography.bodySmall,
  color = MaterialTheme.colorScheme.onSurfaceVariant
  )

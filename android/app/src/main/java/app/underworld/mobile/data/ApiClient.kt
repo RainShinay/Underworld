@@ -72,6 +72,20 @@ class ApiClient(
         )
     }
 
+    /**
+     * Смена пароля. Текущий пароль проверяет сервер; остальные сессии
+     * завершаются, а токен этого телефона остаётся действительным.
+     */
+    suspend fun changePassword(currentPassword: String, newPassword: String) {
+        execute(
+            post(
+                "/api/auth/password",
+                json.encodeToString(ChangePasswordRequest(currentPassword, newPassword)),
+                auth = true
+            )
+        )
+    }
+
     suspend fun licenses(): List<License> =
         send(get("/api/account/licenses"), LicenseListResponse.serializer()).licenses
 
