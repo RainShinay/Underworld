@@ -1,6 +1,6 @@
 {
   "name": "underworld",
-  "version": "1.3.3",
+  "version": "1.3.4",
   "description": "Underworld — network control toolkit for Windows",
   "main": "./out/main/index.js",
   "author": "Underworld",
@@ -22,7 +22,8 @@
     "test:clouddiag": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/cloud-diagnostics.test.mjs",
     "test:cloudbackup": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/cloud-profile-backup.test.mjs",
     "test:ping": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/local-ping.test.mjs",
-    "test": "npm run test:license && npm run test:games && npm run test:backup && npm run test:import && npm run test:clouddiag && npm run test:cloudbackup && npm run test:ping"
+    "test:benchmark": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/favorites-benchmark.test.mjs",
+    "test": "npm run test:license && npm run test:games && npm run test:backup && npm run test:import && npm run test:clouddiag && npm run test:cloudbackup && npm run test:ping && npm run test:benchmark"
   },
   "dependencies": {
     "@electron-toolkit/preload": "^3.0.2",
