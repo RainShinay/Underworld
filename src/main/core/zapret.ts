@@ -1,5 +1,5 @@
 import { spawn, ChildProcess } from 'child_process'
-import { existsSync, readdirSync, readFileSync, mkdirSync, rmSync, writeFileSync } from 'fs'
+import { existsSync, readdirSync, mkdirSync, rmSync, writeFileSync } from 'fs'
 import path from 'path'
 import AdmZip from 'adm-zip'
 import { BrowserWindow } from 'electron'
@@ -8,6 +8,7 @@ import { getAppConfig } from '../config'
 import { applyHostsEntries, removeHostsEntries, generateHostsEntries } from './hosts'
 import { updateTrayMenu } from './tray'
 import { mt } from '../utils/i18n'
+import { parseStrategyArgs, winwsBinary } from './zapret-args'
 
 export interface StrategyDescriptor {
   file: string
@@ -63,15 +64,33 @@ export function installZapretBundle(bytes: Uint8Array): { strategies: number; in
   }
 
   const generalPath = normalize(generalEntry.entryName)
-  const rootPrefix = generalPath.includes('/')
+  let rootPrefix = generalPath.includes('/')
     ? generalPath.slice(0, generalPath.lastIndexOf('/') + 1)
     : ''
 
-  const expectedBin = `${rootPrefix}bin/winws.exe`
-  const hasBin = entries.some(
-    (e) => !e.isDirectory && normalize(e.entryName).toLowerCase() === expectedBin.toLowerCase()
-  )
-  if (!hasBin) {
+  // В release-архивах Flowseal 1.9+ бинарь лежит в подпапке (bin/winws2.exe)
+  // и может быть вложен глубже корня general.bat — ищем его по всему архиву,
+  // а корнем раскладки делаем общего предка.
+  const normalizeEntry = (e: { entryName: string }): string => normalize(e.entryName)
+  const findBin = (prefix: string): boolean => {
+    const a = `${prefix}bin/winws.exe`.toLowerCase()
+    const b = `${prefix}bin/winws2.exe`.toLowerCase()
+    return entries.some((e) => !e.isDirectory && [a, b].includes(normalizeEntry(e).toLowerCase()))
+  }
+  if (!findBin(rootPrefix)) {
+    const nested = entries.find(
+      (e) => !e.isDirectory && /(^|\/)bin\/winws2?\.exe$/i.test(normalizeEntry(e))
+    )
+    if (nested) {
+      const nestedPath = normalizeEntry(nested)
+      const binDir = nestedPath.slice(0, nestedPath.lastIndexOf('/') + 1)
+      // .../bin/ → корень сборки
+      rootPrefix = binDir.replace(/bin\/$/i, '')
+    }
+  }
+
+  // Flowseal 2.0 переименовал бинарь в winws2.exe — принимаем оба имени.
+  if (!findBin(rootPrefix)) {
     throw new Error(mt('zapret.errIncomplete'))
   }
 
@@ -136,45 +155,12 @@ export function restartZapret(): Promise<void> {
 }
 
 export function killWinws(): Promise<void> {
-  return new Promise((resolve) => {
-    const p = spawn('taskkill.exe', ['/F', '/IM', 'winws.exe'], { windowsHide: true })
+  const names = ['winws.exe', 'winws2.exe']
+  return names.reduce<Promise<void>>((chain, name) => chain.then(() => new Promise<void>((resolve) => {
+    const p = spawn('taskkill.exe', ['/F', '/IM', name], { windowsHide: true })
     p.on('exit', () => resolve())
     p.on('error', () => resolve())
-  })
-}
-
-function parseStrategyArgs(batPath: string, bundle: string, gameFilter: boolean): string[] {
-  try {
-    let raw = readFileSync(batPath, 'utf-8')
-    // Склеиваем переносы строк Windows batch (`^`)
-    raw = raw.replace(/\^\r?\n/g, ' ')
-    const binDir = path.join(bundle, 'bin') + path.sep
-    const listsDir = path.join(bundle, 'lists') + path.sep
-    const gamePorts = gameFilter ? '1024-65535' : '0'
-    raw = raw
-      .replace(/%~dp0/gi, bundle + path.sep)
-      .replace(/%BIN%/gi, binDir)
-      .replace(/%LISTS%/gi, listsDir)
-      .replace(/%GameFilter%/gi, gamePorts)
-
-    // Находим строку запуска winws.exe
-    const lines = raw.split(/\r?\n/)
-    for (const line of lines) {
-      const m = line.match(/winws\.exe["']?\s+(.+)$/i)
-      if (!m) continue
-      const tokens: string[] = []
-      const re = /"([^"]*)"|(\S+)/g
-      let hit: RegExpExecArray | null
-      while ((hit = re.exec(m[1])) !== null) {
-        const val = hit[1] ?? hit[2]
-        if (val) tokens.push(val)
-      }
-      return tokens
-    }
-  } catch {
-    /* ignore */
-  }
-  return []
+  })), Promise.resolve())
 }
 
 async function startZapretImpl(): Promise<void> {
@@ -205,7 +191,7 @@ async function startZapretImpl(): Promise<void> {
     // Apply hosts entries if configured
     if (cfg.zapret.applyHosts && cfg.zapret.hostsDomains && cfg.zapret.hostsDomains.length > 0) {
       try {
-        const entries = generateHostsEntries(cfg.zapret.hostsDomains)
+        const entries = await generateHostsEntries(cfg.zapret.hostsDomains)
         await applyHostsEntries(entries)
         log('info', `hosts entries applied for zapret (${entries.length} entries)`)
       } catch (e) {
@@ -215,9 +201,9 @@ async function startZapretImpl(): Promise<void> {
 
     await killWinws()
 
-    const winwsPath = path.join(bundle, 'bin', 'winws.exe')
+    const winwsPath = winwsBinary(bundle)
     if (!existsSync(winwsPath)) {
-      throw new Error(`winws.exe not found: ${winwsPath}`)
+      throw new Error('winws.exe / winws2.exe not found: ' + winwsPath)
     }
 
     const args = parseStrategyArgs(batPath, bundle, Boolean(cfg.zapret.gameFilter))

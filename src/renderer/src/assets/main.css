@@ -2816,6 +2816,166 @@ html body .page-shell.subs-page {
 }
 
 
+
+/* Шифрованный бэкап профилей: карточки данных, без утечки пароля в DOM-атрибуты. */
+.backup-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.backup-card {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  padding: 15px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--wash);
+}
+.backup-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+}
+.backup-card-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  color: var(--accent);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
+}
+.backup-card-heading {
+  flex: 1;
+  min-width: 0;
+}
+.backup-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.backup-card-title h4 {
+  margin: 0;
+  color: var(--text-1);
+  font-size: 13px;
+  font-weight: 600;
+}
+.backup-copy {
+  margin: 4px 0 0;
+  color: var(--text-3);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+.backup-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.backup-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.backup-field > span {
+  color: var(--text-2);
+  font-size: 11px;
+}
+.backup-input {
+  width: 100%;
+  height: 36px;
+  padding: 0 11px;
+  color: var(--text-1);
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--foreground) 4%, transparent);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.backup-input:focus {
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.backup-input:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.backup-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.backup-actions .btn-primary,
+.backup-actions .btn-ghost {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 11.5px;
+}
+.backup-preview {
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--line-soft));
+  background: color-mix(in srgb, var(--accent) 5%, var(--wash));
+}
+.backup-preview-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--accent);
+}
+.backup-preview-head strong {
+  color: var(--text-1);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.backup-file {
+  overflow-wrap: anywhere;
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+.backup-meta,
+.backup-stats {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.backup-stats {
+  color: var(--text-1);
+  font-variant-numeric: tabular-nums;
+}
+.backup-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0;
+  color: var(--text-2);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.backup-warning svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--accent);
+}
+.backup-expiry {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 640px) {
+  .backup-fields {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* История диагностики: последние прогоны, локально и без отправки на сервер. */
 .diag-history {
   display: flex;
@@ -9223,4 +9383,73 @@ html[data-density="large"] .net-tools-grid {
 }
 @media (prefers-reduced-motion: reduce) {
  .game-card, .game-card-arrow, .game-refresh, .game-filter, .game-fav, .game-search { transition: none; }
+}
+
+.config-import-paths {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 210px;
+  margin: 0;
+  padding: 8px;
+  overflow: auto;
+  border: 1px solid var(--line-soft);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--wash) 72%, transparent);
+  list-style: none;
+}
+.config-import-path {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  padding: 3px 5px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+.config-import-path code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-1);
+  font-family: var(--font-mono);
+}
+.config-import-kind {
+  flex: none;
+  padding: 0 5px;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  color: var(--text-3);
+  font-size: 9px;
+  line-height: 1.6;
+}
+.config-import-kind.is-added {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.config-import-kind.is-removed {
+  color: color-mix(in srgb, var(--destructive, #f87171) 82%, var(--text));
+  border-color: color-mix(in srgb, var(--destructive, #f87171) 28%, transparent);
+  background: color-mix(in srgb, var(--destructive, #f87171) 8%, transparent);
+}
+.config-import-type {
+  flex: none;
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+}
+.config-import-preview {
+  max-height: 520px;
+  overflow: auto;
+}
+@media (max-width: 640px) {
+  .config-import-path {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+  .config-import-path code {
+    flex-basis: 100%;
+  }
 }

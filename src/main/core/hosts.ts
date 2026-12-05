@@ -1,4 +1,6 @@
 import { readFileSync, writeFileSync, copyFileSync, existsSync } from 'fs'
+import { promises as dns } from 'dns'
+import { createConnection } from 'net'
 import { BrowserWindow } from 'electron'
 import { systemHostsPath, hostsBackupPath } from '../utils/dirs'
 
@@ -95,24 +97,116 @@ export async function restoreHostsBackup(): Promise<void> {
 }
 
 /**
- * Generate hosts entries for a domain by resolving it to an IP.
- * In production this would use DoH or crt.sh enumeration.
- * For now, we create entries pointing to 127.0.0.1 (blocking)
- * or a user-specified IP.
+ * Разрешает домены в реальные IP и проверяет, что по 443 кто-то отвечает.
+ *
+ * Раньше сюда подставлялся 127.0.0.1 — это блокировало сайт, а не помогало
+ * обходу. Теперь: DoH (Cloudflare/Google) → системный DNS → TCP-проверка.
+ * Если ни один адрес не отвечает, домен пропускается, а не блокируется.
  */
-export function generateHostsEntries(
-  domains: string[],
-  targetIp: string = '127.0.0.1'
-): string[] {
-  const entries: string[] = []
-  for (const domain of domains) {
-    const trimmed = domain.trim().toLowerCase()
-    if (!trimmed) continue
-    entries.push(`${targetIp} ${trimmed}`)
-    // Also add www variant
-    if (!trimmed.startsWith('www.')) {
-      entries.push(`${targetIp} www.${trimmed}`)
+const DOMAIN_RE = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i
+const IPV4_RE = /^\d{1,3}(?:\.\d{1,3}){3}$/
+
+function normalizeDomain(value: string): string {
+  return String(value || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/\.$/, '')
+}
+
+async function dohLookup(domain: string): Promise<string[]> {
+  const endpoints = [
+    'https://cloudflare-dns.com/dns-query?name=' + encodeURIComponent(domain) + '&type=A',
+    'https://dns.google/resolve?name=' + encodeURIComponent(domain) + '&type=A'
+  ]
+  for (const url of endpoints) {
+    try {
+      const res = await fetch(url, {
+        headers: { accept: 'application/dns-json' },
+        signal: AbortSignal.timeout(4000)
+      })
+      if (!res.ok) continue
+      const data = (await res.json()) as { Answer?: { type?: number; data?: string }[] }
+      const ips = (data.Answer || [])
+        .filter((a) => a.type === 1 && typeof a.data === 'string' && IPV4_RE.test(a.data))
+        .map((a) => String(a.data))
+      if (ips.length) return ips
+    } catch {
+      /* следующий резолвер */
     }
   }
+  return []
+}
+
+async function systemLookup(domain: string): Promise<string[]> {
+  try {
+    const ips = await dns.resolve4(domain)
+    return ips.filter((ip) => IPV4_RE.test(ip))
+  } catch {
+    return []
+  }
+}
+
+function portReachable(ip: string, port = 443, timeoutMs = 1800): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = createConnection({ host: ip, port })
+    const done = (ok: boolean): void => {
+      socket.removeAllListeners()
+      socket.destroy()
+      resolve(ok)
+    }
+    socket.setTimeout(timeoutMs)
+    socket.once('connect', () => done(true))
+    socket.once('timeout', () => done(false))
+    socket.once('error', () => done(false))
+  })
+}
+
+async function resolveWorkingIp(domain: string): Promise<string | null> {
+  const candidates = [...(await dohLookup(domain)), ...(await systemLookup(domain))]
+  const unique = [...new Set(candidates)]
+  for (const ip of unique.slice(0, 6)) {
+    if (await portReachable(ip)) return ip
+  }
+  return null
+}
+
+/**
+ * Резолвит домены параллельно, порциями: 60 доменов по одному — это минуты,
+ * а пользователь в это время смотрит на кнопку «Применить».
+ */
+async function mapLimited<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length)
+  let next = 0
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) {
+      const index = next++
+      out[index] = await fn(items[index])
+    }
+  })
+  await Promise.all(workers)
+  return out
+}
+
+export async function generateHostsEntries(domains: string[], targetIp?: string): Promise<string[]> {
+  const manual = String(targetIp || '').trim()
+  if (manual && !IPV4_RE.test(manual)) {
+    throw new Error('Некорректный IP для hosts: ' + manual)
+  }
+
+  const names = new Set<string>()
+  for (const raw of domains.slice(0, 60)) {
+    const domain = normalizeDomain(raw)
+    if (!DOMAIN_RE.test(domain)) continue
+    names.add(domain)
+    if (!domain.startsWith('www.')) names.add('www.' + domain)
+  }
+
+  const list = [...names]
+  const resolved = await mapLimited(list, 8, (domain) => (manual ? Promise.resolve(manual) : resolveWorkingIp(domain)))
+  const entries: string[] = []
+  resolved.forEach((ip, index) => {
+    if (!ip) {
+      log('warn', 'hosts: ' + list[index] + ' не разрешился в рабочий IP — пропущен')
+      return
+    }
+    entries.push(ip + ' ' + list[index])
+  })
   return entries
 }

@@ -1,6 +1,7 @@
 import { spawn, ChildProcess } from 'child_process'
 import { existsSync, readFileSync, writeFileSync } from 'fs'
 import path from 'path'
+import { parseStrategyArgs, winwsBinary } from './zapret-args'
 import { BrowserWindow } from 'electron'
 import { zapretBundleDir } from '../utils/dirs'
 import { mt } from '../utils/i18n'
@@ -61,20 +62,15 @@ async function testStrategy(
   strategyFile: string,
   bundle: string
 ): Promise<StrategyTestResult> {
-  const winwsPath = path.join(bundle, 'bin', 'winws.exe')
+  const winwsPath = winwsBinary(bundle)
   if (!existsSync(winwsPath)) {
     return { passed: false, okCount: 0, totalCount: HTTP_TARGETS.length, score: 0, tested: true }
   }
 
-  // Read strategy args from the .bat file
-  let args: string[] = []
-  try {
-    const batContent = readFileSync(path.join(bundle, strategyFile), 'utf-8')
-    const match = batContent.match(/winws\.exe\s+(.+)/i)
-    if (match) {
-      args = match[1].trim().split(/\s+/).filter(Boolean)
-    }
-  } catch { /* skip */ }
+  const args = parseStrategyArgs(path.join(bundle, strategyFile), bundle, false)
+  if (args.length === 0) {
+    return { passed: false, okCount: 0, totalCount: HTTP_TARGETS.length, score: 0, tested: true }
+  }
 
   const proc: ChildProcess = spawn(winwsPath, args, {
     windowsHide: true,

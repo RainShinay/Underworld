@@ -266,7 +266,7 @@ const WarpPage: React.FC = () => {
       if (result.ok) {
         const at = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         setHistory((prev) =>
-          [{ at, colo: result.colo ?? '—', rtt: result.latencyMs ?? null }, ...prev].slice(0, 6)
+          [{ at, colo: (result.loc ? result.loc + ' · ' : '') + (result.colo ?? '—'), rtt: result.latencyMs ?? null }, ...prev].slice(0, 6)
         )
       }
     } catch (e) {

@@ -9,12 +9,23 @@
 |---|---|---|
 | Сайт | <https://underworld-nu.vercel.app/> | production, Vercel |
 | API | <https://underworld-api.vercel.app> | production, Vercel |
+| Облачная диагностика (API) | <https://underworld-api.vercel.app/api/account/diagnostics> | production; без входа `401`, Pro + явное согласие, только метаданные; сравнение проверок — на клиенте |
+| Облачные копии профилей (API) | <https://underworld-api.vercel.app/api/account/profile-backups> | production с 2026-12-05; без входа `401`, Pro-аккаунт, только шифртекст, до 5 копий по 768 КиБ, 90 дней |
 | Поддержка | <https://underworld-nu.vercel.app/support> | production, Vercel; контакты из `config.js`, пока бот не запущен |
 | Проверка API | <https://underworld-api.vercel.app/api/health> | `200 {"ok":true}` |
 | Установщик | [Underworld_x64.exe](https://github.com/RainShinay/Underworld-Releases/releases/download/v1.1.0/Underworld_x64.exe) | 87 361 729 Б, SHA-256 `fd558a21…cb9ed` |
 | Portable | [Underworld_x64-portable.7z](https://github.com/RainShinay/Underworld-Releases/releases/download/v1.1.0/Underworld_x64-portable.7z) | 79 506 359 Б, SHA-256 `f22f4757…1b9` |
 | Бинарники | <https://github.com/RainShinay/Underworld-Releases> | единственный публичный репозиторий |
 | Исходники | приватные `Underworld`, `Underworld-site`, `Underworld-TG` | публично не видны |
+
+В исходниках сейчас 1.2.0, но в таблице выше — **последний опубликованный и
+проверенный** выпуск 1.1.0. Ссылки, размеры и SHA-256 на 1.2.0 меняются только
+после фактической загрузки обоих файлов и проверки хешей; нельзя обещать
+несуществующий установщик. Серверный API с облачной историей и облачными
+копиями профилей задеплоен и проверен 2026-12-05: health — `200`, GET/DELETE
+`/api/account/profile-backups` без входа — `401`, миграция `profile_backups`
+выполняется при старте. В опубликованном клиенте 1.1.0 этих карточек нет — они
+в локальной сборке 1.2.0. Реальная Pro-загрузка на production не выполнялась.
 
 Проверка контрольной суммы после скачивания:
 
@@ -51,7 +62,8 @@ SHA-256 на сайте должен совпасть с выводом. Есл�
    `TELEGRAM_UPDATES_CHANNEL=@<канал>`;
    `UNDERWORLD_SITE_URL=https://underworld-nu.vercel.app`.
 3. Перезапустить бота — появится кнопка «Обновления Underworld» и `/updates`.
-4. Проверить будущий пост без отправки:
+4. Проверить будущий пост без отправки. Пример ниже — для уже опубликованного
+   1.1.0; для 1.2.0 подставить новые URL и фактический SHA-256:
 
 ```bash
 npm run announce -- --version 1.1.0 --notes "Коротко: что изменилось" \
@@ -67,8 +79,8 @@ npm run announce -- --version 1.1.0 --notes "Коротко: что измени
   затем деплой Vercel.
 - `apiUrl` и `telegramBot`/support-ссылки меняются в `config.js`, код не
   трогается. Пустые значения выключают кнопки, а не показывают фальшивый успех.
-- После смены версии обновить `config.js`, `sitemap.xml` и release notes,
-  затем пересчитать SHA-256.
+- После смены версии и **фактической загрузки** обновить `config.js`,
+  `sitemap.xml`, README/DEPLOY и release notes, затем пересчитать SHA-256.
 - `/support` — публичная страница поддержки (`support.html`, `support.js`).
   `telegramBot`, `telegramSupport`, `telegramChannel` и `mail` берутся из
   `config.js`; пустые/невалидные значения отключают кнопку или скрывают канал.
@@ -80,11 +92,23 @@ npm run announce -- --version 1.1.0 --notes "Коротко: что измени
 ```powershell
 cd D:\Underworld
 $env:USERPROFILE='C:\Users\Pusha'; $env:HOMEDRIVE='C:'; $env:HOMEPATH='\Users\Pusha'
+pnpm test
 pnpm typecheck
 pnpm build:win
 ```
 
-Артефакты — в `dist-release`. Проверить:
+Артефакты — в `dist-release`. До публикации проверить:
+- `pnpm test` и оба typecheck зелёные, `profile-backup.test.mjs` — 11/11,
+  `config-import.test.mjs` — 11/11, `cloud-diagnostics.test.mjs` — 11/11,
+  `cloud-profile-backup.test.mjs` — 7/7, API — 133 проверки;
+- `config:export` не содержит `license`, `licenseDeviceId`, `tgws.secret`,
+  `warp.key`; импорт показывает предпросмотр, сохраняет лицензию, создаёт
+  снимок `before-import` и применяется только по одноразовому токену;
+- шифрованный бэкап профилей восстанавливается под паролем на чистом профиле;
+- облачная копия загружается только после согласия, содержит только конверт,
+  не принимает пароль/открытые данные, не превышает 5 копий и 90 дней;
+- сравнение облачных проверок строится на метаданных, не отправляет полный
+  отчёт и корректно отклоняет одинаковые/битые прогоны;
 - `latest.yml` содержит новую версию и имя файла;
 - встроенный `app-update.yml` смотрит на `RainShinay/Underworld-Releases`;
 - SHA-256 в release notes и на сайте совпадает с фактическим файлом;

@@ -68,7 +68,11 @@ server/data/
 # Alternate build output
 dist-build/
 dist-release/
+dist-release-*/
 # Scratch UI probes
 .tmp-*
 # Versioned packaging output
 dist-v*/
+
+# Приватный API (отдельный закрытый репозиторий)
+Underworld-API/

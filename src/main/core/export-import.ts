@@ -1,9 +1,9 @@
 import { dialog, BrowserWindow } from 'electron'
 import { readFile, writeFile } from 'fs/promises'
 import { logDir } from '../utils/dirs'
-import { getAppConfig, patchAppConfig } from '../config'
+import { getAppConfig } from '../config'
+import { buildConfigExport } from './config-export-format'
 import { appLog } from '../utils/app-logger'
-import { createConfigSnapshot } from './config-snapshots'
 import { mt } from '../utils/i18n'
 import { join } from 'path'
 import { readdir } from 'fs/promises'
@@ -22,50 +22,12 @@ export async function exportConfig(): Promise<string | null> {
 
   try {
     const config = await getAppConfig()
-    const exportData = {
-      exportedAt: new Date().toISOString(),
-      version: 1,
-      config
-    }
+    const exportData = buildConfigExport(config)
     await writeFile(result.filePath, JSON.stringify(exportData, null, 2), 'utf-8')
     appLog('info', `Конфигурация экспортирована: ${result.filePath}`)
     return result.filePath
   } catch (e) {
     appLog('error', `Ошибка экспорта конфигурации: ${e}`)
-    throw e
-  }
-}
-
-export async function importConfig(): Promise<boolean> {
-  const win = BrowserWindow.getAllWindows()[0]
-  if (!win) return false
-
-  const result = await dialog.showOpenDialog(win, {
-    title: mt('dialog.importConfig'),
-    filters: [{ name: 'JSON', extensions: ['json'] }],
-    properties: ['openFile']
-  })
-
-  if (result.canceled || result.filePaths.length === 0) return false
-
-  try {
-    const raw = await readFile(result.filePaths[0], 'utf-8')
-    const data = JSON.parse(raw)
-    if (!data.config || typeof data.config !== 'object') {
-      throw new Error(mt('err.invalidConfig'))
-    }
-    // Импорт заменяет десятки настроек разом. Снимок делаем после проверки
-    // файла, но до записи, чтобы отменить неудачный импорт одной кнопкой.
-    try {
-      await createConfigSnapshot('before-import')
-    } catch (snapshotError) {
-      appLog('warn', `Не удалось создать снимок перед импортом: ${snapshotError}`)
-    }
-    await patchAppConfig(data.config as Partial<AppConfig>)
-    appLog('info', `Конфигурация импортирована: ${result.filePaths[0]}`)
-    return true
-  } catch (e) {
-    appLog('error', `Ошибка импорта конфигурации: ${e}`)
     throw e
   }
 }

@@ -5,12 +5,14 @@ import {
   tgwsStop,
   tgwsRestart,
   tgwsGetLink,
+  tgwsProbePort,
   tgwsCheckUpdate,
   tgwsInstallUpdate,
+  openExternal,
   type TgwsUpdateInfo
 } from '@renderer/utils/ipc'
 import { toast } from 'sonner'
-import { AlertTriangle, Copy, DownloadCloud, Loader2, MessageCircle, Play, RefreshCw, Square } from 'lucide-react'
+import { AlertTriangle, Copy, DownloadCloud, ExternalLink, Link2, Loader2, MessageCircle, Play, RefreshCw, Square } from 'lucide-react'
 import CollapsibleSection from '@renderer/components/collapsible-section'
 import PageHeader from '@renderer/components/page-header'
 import ServiceOverview from '@renderer/components/service-overview'
@@ -56,6 +58,8 @@ const TgwsPage: React.FC = () => {
   const [update, setUpdate] = useState<TgwsUpdateInfo | null>(null)
   const [checking, setChecking] = useState(false)
   const [installing, setInstalling] = useState(false)
+  const [portState, setPortState] = useState<'unknown' | 'ok' | 'closed'>('unknown')
+  const [probing, setProbing] = useState(false)
   const [, setTick] = useState(0)
 
   const handleCheck = async (force: boolean): Promise<void> => {
@@ -83,6 +87,15 @@ const TgwsPage: React.FC = () => {
     tgwsGetLink()
       .then(setLink)
       .catch(() => setLink(null))
+  }, [running])
+
+  // При старте сервиса сразу проверяем порт — иначе пользователь узнает о проблеме от Telegram.
+  useEffect(() => {
+    if (!running) {
+      setPortState('unknown')
+      return
+    }
+    void handleProbe()
   }, [running])
 
   // Счётчик аптайма: без него «работает 3 с» замирало бы навсегда.
@@ -122,6 +135,26 @@ const TgwsPage: React.FC = () => {
     } catch (e) {
       toast.error(t('tgws.copyError', { error: String(e) }))
     }
+  }
+
+  // Прокси может «работать», а сокет — нет: проверяем порт снаружи процесса.
+  const handleProbe = async (): Promise<void> => {
+    setProbing(true)
+    try {
+      const result = await tgwsProbePort()
+      setPortState(result.ok ? 'ok' : 'closed')
+      if (result.ok) toast.success(t('tgws.portOk', { host: result.host, port: result.port }))
+      else toast.error(t('tgws.portClosed', { port: result.port || 0 }))
+    } catch (e) {
+      setPortState('closed')
+      toast.error(String(e))
+    } finally {
+      setProbing(false)
+    }
+  }
+
+  const handleOpenTelegram = (): void => {
+    void openExternal('tg://proxy')
   }
 
   const handleInstall = async (): Promise<void> => {
@@ -225,12 +258,22 @@ const TgwsPage: React.FC = () => {
                 <div className="rounded-lg border border-[var(--line)] bg-[var(--wash)] px-3 py-2 text-xs font-mono break-all text-[var(--text-1)]">
                   {link}
                 </div>
-                <button onClick={handleCopy} className="btn-ghost self-start">
-                  <Copy size={13} />
-                  {t('common.copyLink')}
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button onClick={handleCopy} className="btn-primary self-start" disabled={portState === 'closed'}>
+                    <Copy size={13} />
+                    {t('tgws.copyAndOpen')}
+                  </button>
+                  <button onClick={handleOpenTelegram} className="btn-ghost">
+                    <ExternalLink size={13} />
+                    {t('tgws.openTelegram')}
+                  </button>
+                  <button onClick={handleProbe} className="btn-ghost" disabled={probing}>
+                    {probing ? <Loader2 size={13} className="animate-spin" /> : <Link2 size={13} />}
+                    {t('tgws.checkPort')}
+                  </button>
+                </div>
                 <p className="text-xs text-[var(--text-3)]">
-                  {t('tgws.linkHint')}
+                  {portState === 'closed' ? t('tgws.portClosedHint') : t('tgws.linkHint')}
                 </p>
               </div>
             ) : (

@@ -1,4 +1,6 @@
-import { ipcMain, app, shell, clipboard, BrowserWindow } from 'electron'
+import { ipcMain, app, shell, clipboard, BrowserWindow, dialog } from 'electron'
+import { readFile } from 'fs/promises'
+import path from 'path'
 import { getAppConfig, patchAppConfig } from '../config'
 import { mt } from './i18n'
 import {
@@ -6,7 +8,8 @@ import {
   startTgws,
   stopTgws,
   restartTgws,
-  getTgwsLink
+  getTgwsLink,
+  probeTgwsPort
 } from '../core/tgws'
 import {
   getZapretStatus,
@@ -55,13 +58,20 @@ import {
   clearDiagnosticsHistory
 } from '../core/diagnostics-history'
 import { checkPort, traceRoute, dnsLookup, getExitInfo, listInterfaces, speedTest } from '../core/net-tools'
-import { exportConfig, importConfig, exportLogs } from '../core/export-import'
+import { exportConfig, exportLogs } from '../core/export-import'
+import { applyConfigImport, cancelConfigImport, inspectConfigImport } from '../core/config-import'
 import {
   createConfigSnapshot,
   listConfigSnapshots,
   deleteConfigSnapshot,
   restoreConfigSnapshot
 } from '../core/config-snapshots'
+import {
+  applyProfileBackup,
+  cancelProfileBackup,
+  createProfileBackup,
+  inspectProfileBackup
+} from '../core/profile-backup'
 import { setBaseUiScale } from './ui-scale'
 import { setAutoLaunch, getAutoLaunchEnabled } from '../core/autolaunch'
 import { notify } from '../core/notifications'
@@ -106,7 +116,17 @@ import {
   setCloudEndpoint,
  listCloudGames,
  pingCloudGame,
- getCloudOverview
+ getCloudOverview,
+  listCloudDiagnostics,
+  uploadCloudDiagnostics,
+  deleteCloudDiagnosticsRun,
+  clearCloudDiagnostics,
+  listCloudProfileBackups,
+  uploadCloudProfileBackup,
+  downloadCloudProfileBackup,
+  inspectCloudProfileBackup,
+  deleteCloudProfileBackup,
+  clearCloudProfileBackups
 } from '../core/cloud'
 import { getTelemetryStatus, setTelemetryConsent, track, initTelemetry } from '../core/telemetry'
 import { checkAppUpdate, getAppUpdateState, installAppUpdate } from '../core/app-updater'
@@ -189,6 +209,7 @@ ipcMain.handle('shell:openExternal', h((url) => openTrustedExternal(url)))
   ipcMain.handle('tgws:stop', h(() => stopTgws()))
   ipcMain.handle('tgws:restart', h(() => restartTgws()))
   ipcMain.handle('tgws:getLink', h(() => getTgwsLink()))
+  ipcMain.handle('tgws:probePort', h(() => probeTgwsPort()))
   ipcMain.handle('tgws:checkUpdate', h((force) => checkTgwsUpdate(Boolean(force))))
   ipcMain.handle('tgws:installUpdate', h((url, expectedVersion) =>
     installTgwsUpdate(url as string, expectedVersion as string | undefined)
@@ -204,6 +225,27 @@ ipcMain.handle('shell:openExternal', h((url) => openTrustedExternal(url)))
   ipcMain.handle('zapret:installBundle', h((bytes) =>
     installZapretBundle(bytes as Uint8Array)
   ))
+  // Ручная установка из архива: работает без сети и без GitHub API.
+  ipcMain.handle('zapret:installFromFile', h(async () => {
+    const options = {
+      title: mt('zapret.pickArchive'),
+      filters: [{ name: 'Zapret', extensions: ['zip'] }],
+      properties: ['openFile' as const]
+    }
+    const win = BrowserWindow.getFocusedWindow()
+    const picked = win
+      ? await dialog.showOpenDialog(win, options)
+      : await dialog.showOpenDialog(options)
+    const file = picked.filePaths[0]
+    if (picked.canceled || !file) return null
+    const result = installZapretBundle(new Uint8Array(await readFile(file)))
+    const fromName = path.basename(file).match(/zapret-(?:discord-youtube-)?(.+?)\.zip$/i)?.[1]
+    const version = result.installedVersion || fromName
+    const cfg = await getAppConfig()
+    await patchAppConfig({ zapret: { enabled: cfg.zapret?.enabled ?? false, ...(cfg.zapret ?? {}), installedVersion: version } })
+    return { ...result, installedVersion: version }
+  }))
+
   ipcMain.handle('zapret:checkUpdate', h((force) => checkZapretUpdate(Boolean(force))))
   ipcMain.handle('zapret:installUpdate', h((url, expectedVersion) =>
     installZapretUpdate(url as string, expectedVersion as string | undefined)
@@ -291,14 +333,24 @@ ipcMain.handle('shell:openExternal', h((url) => openTrustedExternal(url)))
   ipcMain.handle('cloud:logout', h(() => logoutCloudAccount()))
   ipcMain.handle('cloud:updateProfile', h((name) => updateCloudAccount(name as string)))
   ipcMain.handle('cloud:delete', h((password) => deleteCloudAccount(password as string)))
-  ipcMain.handle('cloud:setEndpoint', h((endpoint) => setCloudEndpoint(endpoint as string)))
+  ipcMain.handle('cloud:setEndpoint', h((endpoint) => setCloudEndpoint(endpoint as string)))
 ipcMain.handle('games:catalog', h(() => listCloudGames()))
 ipcMain.handle('games:ping', h((gameId) => pingCloudGame(String(gameId ?? ''))))
   ipcMain.handle('cloud:changePassword', h((currentPassword, newPassword) => changeCloudPassword(currentPassword as string, newPassword as string)))
-  ipcMain.handle('cloud:sessions', h(() => listCloudSessions()))
+  ipcMain.handle('cloud:sessions', h(() => listCloudSessions()))
   ipcMain.handle('cloud:overview', h(() => getCloudOverview()))
   ipcMain.handle('cloud:revokeSession', h((id) => revokeCloudSession(id as string)))
   ipcMain.handle('cloud:revokeOtherSessions', h(() => revokeOtherCloudSessions()))
+  ipcMain.handle('cloud:diagnostics', h(() => listCloudDiagnostics()))
+  ipcMain.handle('cloud:diagnosticsUpload', h((consent) => uploadCloudDiagnostics(consent)))
+  ipcMain.handle('cloud:diagnosticsDelete', h((id) => deleteCloudDiagnosticsRun(id as string)))
+  ipcMain.handle('cloud:diagnosticsClear', h(() => clearCloudDiagnostics()))
+  ipcMain.handle('cloud:profileBackups', h(() => listCloudProfileBackups()))
+  ipcMain.handle('cloud:profileBackupsUpload', h((consent, password) => uploadCloudProfileBackup(consent, password)))
+  ipcMain.handle('cloud:profileBackupsDownload', h((id) => downloadCloudProfileBackup(id as string)))
+  ipcMain.handle('cloud:profileBackupsInspect', h((id, password) => inspectCloudProfileBackup(id as string, password)))
+  ipcMain.handle('cloud:profileBackupsDelete', h((id) => deleteCloudProfileBackup(id as string)))
+  ipcMain.handle('cloud:profileBackupsClear', h(() => clearCloudProfileBackups()))
   ipcMain.handle('cloud:licenses', h(() => listCloudLicenses()))
   ipcMain.handle('cloud:claimLicense', h((key) => claimCloudLicense(key as string)))
   ipcMain.handle('cloud:updateDevice', h((licenseId, deviceId, action) => updateCloudDevice(
@@ -318,6 +370,13 @@ ipcMain.handle('games:ping', h((gameId) => pingCloudGame(String(gameId ?? ''))))
   ipcMain.handle('diagnostics:history', h(() => listDiagnosticsHistory()))
   ipcMain.handle('diagnostics:historyGet', h((id) => getDiagnosticsHistoryReport(String(id ?? ''))))
   ipcMain.handle('diagnostics:historyClear', h(() => clearDiagnosticsHistory()))
+
+  // ---- Encrypted profile backup (Pro) -------------------------------------------
+  ipcMain.handle('backup:create', h((password) => createProfileBackup(password)))
+  ipcMain.handle('backup:inspect', h((password) => inspectProfileBackup(password)))
+  ipcMain.handle('backup:apply', h((token) => applyProfileBackup(token)))
+  ipcMain.handle('backup:cancel', h((token) => cancelProfileBackup(token)))
+
   // ---- Network tools (бесплатные, без Pro) ---------------------------------------
   ipcMain.handle('net:checkPort', h((host, port) => checkPort(String(host ?? ''), Number(port))))
   ipcMain.handle('net:trace', h((host) => traceRoute(String(host ?? ''))))
@@ -328,7 +387,9 @@ ipcMain.handle('games:ping', h((gameId) => pingCloudGame(String(gameId ?? ''))))
 
   // ---- Export / Import -----------------------------------------------------------
   ipcMain.handle('config:export', h(() => exportConfig()))
-  ipcMain.handle('config:import', h(() => importConfig()))
+  ipcMain.handle('config:importInspect', h(() => inspectConfigImport()))
+  ipcMain.handle('config:importApply', h((token: unknown) => applyConfigImport(token)))
+  ipcMain.handle('config:importCancel', h((token: unknown) => cancelConfigImport(token)))
   ipcMain.handle('logs:export', h(() => exportLogs()))
 
   // ---- Config snapshots (local restore points) -----------------------------------

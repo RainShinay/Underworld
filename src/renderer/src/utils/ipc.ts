@@ -84,6 +84,8 @@ export const tgwsStart = (): Promise<void> => invoke('tgws:start')
 export const tgwsStop = (): Promise<void> => invoke('tgws:stop')
 export const tgwsRestart = (): Promise<void> => invoke('tgws:restart')
 export const tgwsGetLink = (): Promise<string> => invoke('tgws:getLink')
+export const tgwsProbePort = (): Promise<{ ok: boolean; host: string; port: number }> =>
+  invoke('tgws:probePort')
 export const tgwsCheckUpdate = (force = false): Promise<TgwsUpdateInfo> =>
   invoke('tgws:checkUpdate', force)
 export const tgwsInstallUpdate = (url: string, expectedVersion?: string): Promise<{ installedVersion?: string; sizeBytes: number }> =>
@@ -102,6 +104,8 @@ export const zapretCheckUpdate = (force = false): Promise<ZapretUpdateInfo> =>
   invoke('zapret:checkUpdate', force)
 export const zapretInstallUpdate = (url: string, expectedVersion?: string): Promise<{ strategies: number; installedVersion?: string }> =>
   invoke('zapret:installUpdate', url, expectedVersion)
+export const zapretInstallFromFile = (): Promise<{ strategies: number; installedVersion?: string } | null> =>
+  invoke('zapret:installFromFile')
 export const zapretDismissUpdate = (tag: string): Promise<void> =>
   invoke('zapret:dismissUpdate', tag)
 
@@ -135,6 +139,20 @@ export const cloudSetEndpoint = (endpoint: string): Promise<CloudStatus> => invo
 export const cloudChangePassword = (currentPassword: string, newPassword: string): Promise<void> =>
   invoke('cloud:changePassword', currentPassword, newPassword)
 export const cloudOverview = (): Promise<CloudAccountOverview> => invoke('cloud:overview')
+export const cloudDiagnostics = (): Promise<CloudDiagnosticsHistory> => invoke('cloud:diagnostics')
+export const cloudDiagnosticsUpload = (consent: boolean): Promise<CloudDiagnosticsUploadResult> =>
+  invoke('cloud:diagnosticsUpload', consent)
+export const cloudProfileBackups = (): Promise<CloudProfileBackupHistory> => invoke('cloud:profileBackups')
+export const cloudProfileBackupsUpload = (consent: boolean, password: string): Promise<CloudProfileBackupUploadResult> =>
+  invoke('cloud:profileBackupsUpload', consent, password)
+export const cloudProfileBackupsDownload = (id: string): Promise<{ path: string; bytes: number } | null> =>
+  invoke('cloud:profileBackupsDownload', id)
+export const cloudProfileBackupsInspect = (id: string, password: string): Promise<ProfileBackupPreview> =>
+  invoke('cloud:profileBackupsInspect', id, password)
+export const cloudProfileBackupsDelete = (id: string): Promise<number> => invoke('cloud:profileBackupsDelete', id)
+export const cloudProfileBackupsClear = (): Promise<number> => invoke('cloud:profileBackupsClear')
+export const cloudDiagnosticsDelete = (id: string): Promise<number> => invoke('cloud:diagnosticsDelete', id)
+export const cloudDiagnosticsClear = (): Promise<number> => invoke('cloud:diagnosticsClear')
 export const cloudSessions = (): Promise<CloudSession[]> => invoke('cloud:sessions')
 export const cloudRevokeSession = (id: string): Promise<void> => invoke('cloud:revokeSession', id)
 export const cloudRevokeOtherSessions = (): Promise<number> => invoke('cloud:revokeOtherSessions')
@@ -236,6 +254,16 @@ export const diagnosticsHistory = (): Promise<DiagnosticsHistoryMeta[]> => invok
 export const diagnosticsHistoryGet = (id: string): Promise<DiagnosticsReport | null> => invoke('diagnostics:historyGet', id)
 export const diagnosticsHistoryClear = (): Promise<number> => invoke('diagnostics:historyClear')
 
+// ---- Encrypted profile backup (Pro)
+export const profileBackupCreate = (password: string): Promise<ProfileBackupCreateResult | null> =>
+  invoke('backup:create', password)
+export const profileBackupInspect = (password: string): Promise<ProfileBackupPreview | null> =>
+  invoke('backup:inspect', password)
+export const profileBackupApply = (token: string): Promise<ProfileBackupApplyResult> =>
+  invoke('backup:apply', token)
+export const profileBackupCancel = (token: string): Promise<boolean> =>
+  invoke('backup:cancel', token)
+
 // ---- Network tools (бесплатно)
 export interface PortCheckResult { ok: boolean; host: string; port: number; ip?: string; latencyMs?: number; error?: string }
 export interface TraceHop { n: number; ip?: string; latencyMs?: number; raw: string }
@@ -254,7 +282,12 @@ export const netSpeedTest = (): Promise<SpeedResult> => invoke('net:speed')
 
 // ---- Export / Import
 export const exportConfig = (): Promise<string | null> => invoke('config:export')
-export const importConfig = (): Promise<boolean> => invoke('config:import')
+export const inspectConfigImport = (): Promise<ConfigImportPreview | null> =>
+  invoke('config:importInspect')
+export const applyConfigImport = (token: string): Promise<ConfigImportApplyResult> =>
+  invoke('config:importApply', token)
+export const cancelConfigImport = (token: string): Promise<boolean> =>
+  invoke('config:importCancel', token)
 export const exportLogs = (): Promise<string | null> => invoke('logs:export')
 
 // ---- Config snapshots (local restore points)

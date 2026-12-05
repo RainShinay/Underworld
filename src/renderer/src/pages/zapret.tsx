@@ -16,6 +16,7 @@ import {
   zapretClearIpList,
   zapretRestoreIpListBackup,
   zapretCheckUpdate,
+  zapretInstallFromFile,
   zapretInstallUpdate,
   zapretGetServiceProfiles,
   zapretGetDomainsForProfiles,
@@ -56,7 +57,8 @@ import {
   Clapperboard,
   Send,
   Gamepad2,
-  Cloud
+  Cloud,
+  FolderOpen
 } from 'lucide-react'
 import CollapsibleSection from '@renderer/components/collapsible-section'
 import PageHeader from '@renderer/components/page-header'
@@ -157,6 +159,23 @@ const ZapretPage: React.FC = () => {
       if (force) toast.error(t('update.checkError', { error: String(e) }))
     } finally {
       setUpdateChecking(false)
+    }
+  }
+
+  // Архив из папки: путь на случай, когда GitHub недоступен.
+  const handleInstallFromFile = async (): Promise<void> => {
+    setUpdateInstalling(true)
+    try {
+      const res = await zapretInstallFromFile()
+      if (!res) return
+      toast.success(t('update.installedToast', { version: res.installedVersion ?? '' }))
+      const nextStrategies = await zapretListStrategies().catch(() => null)
+      if (nextStrategies) setStrategies(nextStrategies)
+      setUpdate(await zapretCheckUpdate(true))
+    } catch (e) {
+      toast.error(t('update.installError', { error: String(e) }))
+    } finally {
+      setUpdateInstalling(false)
     }
   }
 
@@ -726,6 +745,13 @@ const ZapretPage: React.FC = () => {
                 onCheck={() => void handleCheckUpdate(true)}
                 onInstall={() => void handleInstallUpdate()}
               />
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <button onClick={() => void handleInstallFromFile()} disabled={updateInstalling} className="btn-ghost">
+                  <FolderOpen size={14} />
+                  {t('update.fromFile')}
+                </button>
+                <p className="text-xs text-[var(--text-3)]">{t('update.fromFileHint')}</p>
+              </div>
             </CollapsibleSection>
           </div>
 

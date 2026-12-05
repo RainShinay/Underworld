@@ -182,6 +182,60 @@ interface DiagnosticsHistoryMeta {
   issues: string[]
 }
 
+interface ProfileBackupStats {
+  accounts: number
+  subscriptions: number
+  templates: number
+  nodes: number
+  hasLicense: boolean
+}
+
+interface ProfileBackupCreateResult extends ProfileBackupStats {
+  path: string
+  bytes: number
+  createdAt: string
+}
+
+interface ProfileBackupPreview extends ProfileBackupStats {
+  token: string
+  fileName: string
+  createdAt: string
+  appVersion: string
+  expiresAt: string
+}
+
+interface ProfileBackupApplyResult extends ProfileBackupStats {
+  restored: true
+  needsRelaunch: true
+}
+
+interface ConfigImportChange {
+  path: string
+  kind: 'added' | 'removed' | 'changed'
+  type: 'string' | 'number' | 'boolean' | 'array' | 'object' | 'null'
+}
+
+interface ConfigImportPreview {
+  token: string
+  fileName: string
+  createdAt: string
+  expiresAt: string
+  version?: number
+  exportedAt?: string
+  changes: ConfigImportChange[]
+  changeCount: number
+  truncated: boolean
+  ignoredKeys: string[]
+  sections: string[]
+  hasLicense: boolean
+}
+
+interface ConfigImportApplyResult {
+  restored: true
+  needsRelaunch: true
+  changeCount: number
+}
+
 interface CloudAccount {
   id: string
   email: string
@@ -286,6 +340,53 @@ interface CloudGamePing {
  samples: Array<number | null>
  target: string
  measuredAt: string
+}
+
+interface CloudDiagnosticsRun {
+  id: string
+  appVersion: string
+  createdAt: string
+  tookMs: number | null
+  total: number
+  counts: { ok: number; warn: number; fail: number }
+  issues: string[]
+  receivedAt: string
+}
+
+interface CloudDiagnosticsHistory {
+  runs: CloudDiagnosticsRun[]
+  retentionDays: number
+  limit: number
+}
+
+interface CloudDiagnosticsUploadResult extends CloudDiagnosticsHistory {
+  accepted: number
+  skippedStale: number
+  skippedInvalid: number
+}
+
+interface CloudProfileBackupMeta {
+  id: string
+  appVersion: string
+  createdAt: string
+  bytes: number
+  receivedAt: string
+}
+
+interface CloudProfileBackupHistory {
+  backups: CloudProfileBackupMeta[]
+  retentionDays: number
+  limit: number
+  maxBytes: number
+}
+
+interface CloudProfileBackupUploadResult extends CloudProfileBackupHistory {
+  backup: CloudProfileBackupMeta
+}
+
+interface CloudProfileBackupDownload extends CloudProfileBackupMeta {
+  /** Непрозрачный конверт AES-256-GCM; расшифровывается только локально. */
+  envelope: string
 }
 
 interface TelemetryStatus {

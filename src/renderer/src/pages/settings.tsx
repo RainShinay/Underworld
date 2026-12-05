@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import {
   getAppConfig, patchAppConfig, getAppVersion, appQuit, appRelaunch, setUiZoom,
-  exportConfig, importConfig, exportLogs, setAutoLaunch,
+  exportConfig, inspectConfigImport, applyConfigImport, cancelConfigImport, exportLogs, setAutoLaunch,
+  profileBackupCreate, profileBackupInspect, profileBackupApply, profileBackupCancel,
   runDiagnostics, pickBackgroundFile,
   hostsStatus, hostsGenerate, hostsApply, hostsRemove, hostsRestore,
   configSnapshotsList, configSnapshotCreate, configSnapshotDelete, configSnapshotRestore,
@@ -15,11 +16,12 @@ import { toast } from 'sonner'
 import {
   Download, Upload, FileText, RefreshCw, X, Palette, Settings2, Activity,
   HardDrive, Globe, Cpu, Loader2, Database, Sparkles, Check, Keyboard,
-  FolderOpen, Film, History, Trash2, RotateCcw
+  FolderOpen, Film, History, Trash2, RotateCcw, Archive, ShieldCheck, LockKeyhole, KeyRound
 } from 'lucide-react'
 import PageHeader from '@renderer/components/page-header'
 import UiSelect from '@renderer/components/ui-select'
 import ColorWheelPicker from '@renderer/components/color-wheel-picker'
+import CloudProfileBackup from '@renderer/components/cloud-profile-backup'
 import { LOCALES, localeTag, useI18n, type TKey } from '@renderer/i18n'
 import {
   THEME_PRESETS,
@@ -64,6 +66,7 @@ const CATEGORIES: CatDef[] = [
   { key: 'data', titleKey: 'set.cat.data', icon: Database, items: [
     { key: 'account', labelKey: 'set.item.account' },
     { key: 'config', labelKey: 'set.item.config' },
+    { key: 'backup', labelKey: 'set.item.encryptedBackup' },
     { key: 'snapshots', labelKey: 'set.item.snapshots' },
     { key: 'logs', labelKey: 'set.item.logs' }
   ] },
@@ -358,6 +361,13 @@ const SettingsPage: React.FC = () => {
   const [snapshotsLoading, setSnapshotsLoading] = useState(false)
   const [snapshotBusy, setSnapshotBusy] = useState<string | null>(null)
   const [snapshotConfirm, setSnapshotConfirm] = useState<{ id: string; kind: 'restore' | 'delete' } | null>(null)
+  const [backupPass, setBackupPass] = useState('')
+  const [backupPassConfirm, setBackupPassConfirm] = useState('')
+  const [restorePass, setRestorePass] = useState('')
+  const [backupBusy, setBackupBusy] = useState<'create' | 'inspect' | 'apply' | null>(null)
+  const [backupPreview, setBackupPreview] = useState<ProfileBackupPreview | null>(null)
+  const [importBusy, setImportBusy] = useState<'inspect' | 'apply' | null>(null)
+  const [importPreview, setImportPreview] = useState<ConfigImportPreview | null>(null)
   const [pickerTarget, setPickerTarget] = useState<'gradientFrom' | 'gradientTo' | 'color' | null>(null)
   const closePicker = React.useCallback(() => setPickerTarget(null), [])
   const panelRef = useRef<HTMLDivElement>(null)
@@ -409,6 +419,25 @@ const SettingsPage: React.FC = () => {
       void refreshSnapshots()
     }
     // Список перечитывается при переходе на вкладку; сами операции обновляют его явно.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected])
+
+  // Пароли живут только пока открыт раздел бэкапа: при уходе на другую
+  // настройку очищаем поля, чтобы секрет не оставался в состоянии React и DOM.
+  useEffect(() => {
+    if (selected?.cat === 'data' && selected.item === 'backup') return
+    setBackupPass('')
+    setBackupPassConfirm('')
+    setRestorePass('')
+  }, [selected])
+
+  // Предпросмотр импорта — это одноразовый токен в main-процессе. Уходя со
+  // вкладки, сразу забываем его, чтобы подтверждение нельзя было применить
+  // случайно после возврата и чтобы в памяти не копились чужие конфиги.
+  useEffect(() => {
+    if (selected?.cat === 'data' && selected.item === 'config') return
+    if (importPreview) void cancelConfigImport(importPreview.token).catch(() => undefined)
+    setImportPreview(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected])
 
@@ -484,14 +513,191 @@ const SettingsPage: React.FC = () => {
     } catch (e) { toast.error(t('set.ui.exportError', { error: String(e) })) }
   }
 
-  const handleImportConfig = async (): Promise<void> => {
+  const showImportError = (e: unknown): void => {
+    const msg = String(e)
+    if (msg.includes('CONFIG_IMPORT_TOO_LARGE')) {
+      toast.error(t('set.ui.importTooLarge'))
+      return
+    }
+    if (msg.includes('CONFIG_IMPORT_TOO_COMPLEX')) {
+      toast.error(t('set.ui.importTooComplex'))
+      return
+    }
+    if (msg.includes('CONFIG_IMPORT_UNSUPPORTED_VERSION')) {
+      toast.error(t('set.ui.importUnsupportedVersion'))
+      return
+    }
+    if (msg.includes('CONFIG_IMPORT_NOT_FOUND') || msg.includes('CONFIG_IMPORT_EXPIRED')) {
+      toast.error(t('set.ui.importExpired'))
+      return
+    }
+    if (msg.includes('CONFIG_IMPORT_BUSY')) {
+      toast.error(t('set.ui.importBusy'))
+      return
+    }
+    if (msg.includes('CONFIG_IMPORT_SNAPSHOT_FAILED')) {
+      toast.error(t('set.ui.importSnapshotFailed'))
+      return
+    }
+    if (msg.includes('CONFIG_IMPORT_INVALID')) {
+      toast.error(t('set.ui.importInvalid'))
+      return
+    }
+    toast.error(t('set.ui.importError', { error: msg }))
+  }
+
+  const handleImportInspect = async (): Promise<void> => {
+    if (importBusy !== null) return
+    if (importPreview) void cancelConfigImport(importPreview.token).catch(() => undefined)
+    setImportPreview(null)
+    setImportBusy('inspect')
     try {
-      const ok = await importConfig()
-      if (ok) {
-        toast.success(t('set.ui.imported'))
-        setConfig(await getAppConfig())
-      }
-    } catch (e) { toast.error(t('set.ui.importError', { error: String(e) })) }
+      const preview = await inspectConfigImport()
+      if (preview) setImportPreview(preview)
+    } catch (e) {
+      showImportError(e)
+    } finally {
+      setImportBusy(null)
+    }
+  }
+
+  const handleImportApply = async (): Promise<void> => {
+    const preview = importPreview
+    if (!preview || importBusy !== null || preview.changeCount === 0) return
+    setImportBusy('apply')
+    try {
+      const result = await applyConfigImport(preview.token)
+      setImportPreview(null)
+      setConfig(await getAppConfig())
+      toast.success(t('set.ui.imported'), {
+        description: t('set.ui.importApplied', { changes: result.changeCount }),
+        duration: 15000,
+        action: {
+          label: t('set.ui.backupRelaunch'),
+          onClick: () => void appRelaunch()
+        }
+      })
+    } catch (e) {
+      // Токен одноразовый: после неудачной записи подтверждение уже недействительно.
+      setImportPreview(null)
+      showImportError(e)
+    } finally {
+      setImportBusy(null)
+    }
+  }
+
+  const handleImportCancel = (): void => {
+    const token = importPreview?.token
+    setImportPreview(null)
+    if (token) void cancelConfigImport(token).catch(() => undefined)
+  }
+
+  const showBackupError = (e: unknown): void => {
+    const msg = String(e)
+    if (msg.includes('PRO_REQUIRED') || msg.includes('PRO_FEATURE_REQUIRED')) {
+      toast.error(t('set.ui.backupProRequired'))
+      return
+    }
+    if (msg.includes('BACKUP_BAD_PASSWORD')) {
+      toast.error(t('set.ui.backupBadPassword'))
+      return
+    }
+    if (msg.includes('BACKUP_WEAK_PASSWORD')) {
+      toast.error(t('set.ui.backupPasswordShort'))
+      return
+    }
+    if (msg.includes('BACKUP_TOO_LARGE')) {
+      toast.error(t('set.ui.backupTooLarge'))
+      return
+    }
+    if (msg.includes('BACKUP_BUSY')) {
+      toast.error(t('set.ui.backupBusy'))
+      return
+    }
+    if (msg.includes('BACKUP_INVALID') || msg.includes('BACKUP_MALFORMED')) {
+      toast.error(t('set.ui.backupInvalid'))
+      return
+    }
+    toast.error(t('set.ui.backupFailed', { error: msg }))
+  }
+
+  const handleProfileBackupCreate = async (): Promise<void> => {
+    if (Array.from(backupPass).length < 8) {
+      toast.error(t('set.ui.backupPasswordShort'))
+      return
+    }
+    if (backupPass !== backupPassConfirm) {
+      toast.error(t('set.ui.backupPasswordMismatch'))
+      return
+    }
+    setBackupBusy('create')
+    try {
+      const result = await profileBackupCreate(backupPass)
+      setBackupPass('')
+      setBackupPassConfirm('')
+      if (!result) return
+      toast.success(
+        t('set.ui.backupCreated', { accounts: result.accounts, subscriptions: result.subscriptions }),
+        { description: result.path, duration: 12000 }
+      )
+    } catch (e) {
+      showBackupError(e)
+    } finally {
+      setBackupBusy(null)
+    }
+  }
+
+  const handleProfileBackupInspect = async (): Promise<void> => {
+    if (!restorePass) {
+      toast.error(t('set.ui.backupPasswordShort'))
+      return
+    }
+    if (backupPreview) void profileBackupCancel(backupPreview.token).catch(() => undefined)
+    setBackupPreview(null)
+    setBackupBusy('inspect')
+    try {
+      const preview = await profileBackupInspect(restorePass)
+      setRestorePass('')
+      if (preview) setBackupPreview(preview)
+    } catch (e) {
+      setRestorePass('')
+      showBackupError(e)
+    } finally {
+      setBackupBusy(null)
+    }
+  }
+
+  const handleProfileBackupApply = async (): Promise<void> => {
+    const preview = backupPreview
+    if (!preview) return
+    setBackupBusy('apply')
+    try {
+      const result = await profileBackupApply(preview.token)
+      setBackupPreview(null)
+      await getAppConfig().then(setConfig).catch(() => void 0)
+      toast.success(t('set.ui.backupRestored'), {
+        description: t('set.ui.backupRestoredNote', {
+          accounts: result.accounts,
+          subscriptions: result.subscriptions
+        }),
+        duration: 15000,
+        action: {
+          label: t('set.ui.backupRelaunch'),
+          onClick: () => void appRelaunch()
+        }
+      })
+    } catch (e) {
+      setBackupPreview(null)
+      showBackupError(e)
+    } finally {
+      setBackupBusy(null)
+    }
+  }
+
+  const handleProfileBackupCancel = (): void => {
+    const token = backupPreview?.token
+    setBackupPreview(null)
+    if (token) void profileBackupCancel(token).catch(() => undefined)
   }
 
   const handleSnapshotCreate = async (): Promise<void> => {
@@ -935,13 +1141,239 @@ const SettingsPage: React.FC = () => {
         </div>
       )
       if (item === 'config') return (
-        <div className="flex flex-wrap gap-3">
-          <button onClick={handleExportConfig} className="btn-ghost">
-            <Download className="ui-icon" /> {t('set.ui.exportConfig')}
-          </button>
-          <button onClick={handleImportConfig} className="btn-ghost">
-            <Upload className="ui-icon" /> {t('set.ui.importConfig')}
-          </button>
+        <div className="backup-stack">
+          <div className="flex flex-wrap gap-3">
+            <button onClick={handleExportConfig} className="btn-ghost">
+              <Download className="ui-icon" /> {t('set.ui.exportConfig')}
+            </button>
+            <button onClick={() => void handleImportInspect()} disabled={importBusy !== null} className="btn-ghost">
+              {importBusy === 'inspect' ? <Loader2 size={15} className="animate-spin" /> : <Upload className="ui-icon" />}
+              {importBusy === 'inspect' ? t('set.ui.importInspecting') : t('set.ui.importConfig')}
+            </button>
+          </div>
+          <p className="backup-meta">{t('set.ui.exportConfigSafe')}</p>
+
+          {importPreview && (
+            <section className="backup-card backup-preview config-import-preview" role="status" aria-live="polite">
+              <div className="backup-preview-head">
+                <ShieldCheck size={16} />
+                <strong>{t('set.ui.importPreviewTitle')}</strong>
+                <span className="backup-file">{importPreview.fileName}</span>
+              </div>
+              <p className="backup-meta">
+                {t('set.ui.importPreviewMeta', {
+                  date: new Date(importPreview.createdAt).toLocaleString(localeTag()),
+                  version: importPreview.version ?? 1
+                })}
+              </p>
+              <p className="backup-stats">
+                {importPreview.changeCount === 0
+                  ? t('set.ui.importPreviewNoChanges')
+                  : t('set.ui.importPreviewChanges', { n: importPreview.changeCount })}
+              </p>
+              {importPreview.sections.length > 0 && (
+                <p className="backup-meta">{t('set.ui.importPreviewSections', { sections: importPreview.sections.join(', ') })}</p>
+              )}
+              {importPreview.changes.length > 0 && (
+                <ul className="config-import-paths" aria-label={t('set.ui.importPreviewChanges', { n: importPreview.changeCount })}>
+                  {importPreview.changes.map((change) => (
+                    <li key={change.kind + ':' + change.path} className="config-import-path">
+                      <code>{change.path}</code>
+                      <span className={'config-import-kind is-' + change.kind}>
+                        {change.kind === 'added'
+                          ? t('set.ui.importKindAdded')
+                          : change.kind === 'removed'
+                            ? t('set.ui.importKindRemoved')
+                            : t('set.ui.importKindChanged')}
+                      </span>
+                      <span className="config-import-type">{change.type}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {importPreview.truncated && (
+                <p className="backup-warning">
+                  <ShieldCheck size={13} /> {t('set.ui.importPreviewTruncated', { n: importPreview.changes.length })}
+                </p>
+              )}
+              {importPreview.ignoredKeys.length > 0 && (
+                <p className="backup-warning">
+                  <ShieldCheck size={13} /> {t('set.ui.importPreviewIgnored', { n: importPreview.ignoredKeys.length })}
+                </p>
+              )}
+              {importPreview.hasLicense && (
+                <p className="backup-warning">
+                  <KeyRound size={13} /> {t('set.ui.importPreviewLicense')}
+                </p>
+              )}
+              <p className="backup-warning">
+                <ShieldCheck size={13} /> {t('set.ui.importApplyWarning')}
+              </p>
+              <div className="backup-actions backup-preview-actions">
+                <button
+                  onClick={() => void handleImportApply()}
+                  disabled={importBusy !== null || importPreview.changeCount === 0}
+                  className="btn-primary"
+                >
+                  {importBusy === 'apply' ? <Loader2 size={14} className="animate-spin" /> : <ShieldCheck size={14} />}
+                  {importBusy === 'apply' ? t('set.ui.importApplying') : t('set.ui.importApply')}
+                </button>
+                <button onClick={handleImportCancel} disabled={importBusy !== null} className="btn-ghost">
+                  <X size={14} /> {t('set.ui.importCancel')}
+                </button>
+              </div>
+              <p className="backup-expiry">
+                {t('set.ui.importExpires', {
+                  minutes: Math.max(0, Math.ceil((new Date(importPreview.expiresAt).getTime() - Date.now()) / 60_000))
+                })}
+              </p>
+            </section>
+          )}
+        </div>
+      )
+      if (item === 'backup') return (
+        <div className="backup-stack">
+          <section className="backup-card">
+            <div className="backup-card-head">
+              <span className="backup-card-icon"><LockKeyhole size={17} /></span>
+              <div className="backup-card-heading">
+                <div className="backup-card-title">
+                  <h4>{t('set.ui.backupTitle')}</h4>
+                  <span className="pro-badge">PRO</span>
+                </div>
+                <p className="backup-copy">{t('set.ui.backupHint')}</p>
+              </div>
+            </div>
+            <div className="backup-fields">
+              <label className="backup-field" htmlFor="backup-pass">
+                <span>{t('set.ui.backupPassword')}</span>
+                <input
+                  id="backup-pass"
+                  type="password"
+                  className="backup-input"
+                  value={backupPass}
+                  onChange={(e) => setBackupPass(e.target.value)}
+                  autoComplete="new-password"
+                  maxLength={256}
+                  spellCheck={false}
+                  disabled={backupBusy !== null}
+                />
+              </label>
+              <label className="backup-field" htmlFor="backup-pass-confirm">
+                <span>{t('set.ui.backupPasswordConfirm')}</span>
+                <input
+                  id="backup-pass-confirm"
+                  type="password"
+                  className="backup-input"
+                  value={backupPassConfirm}
+                  onChange={(e) => setBackupPassConfirm(e.target.value)}
+                  autoComplete="new-password"
+                  maxLength={256}
+                  spellCheck={false}
+                  disabled={backupBusy !== null}
+                />
+              </label>
+            </div>
+            <div className="backup-actions">
+              <button
+                onClick={() => void handleProfileBackupCreate()}
+                disabled={backupBusy !== null}
+                className="btn-primary"
+              >
+                {backupBusy === 'create' ? <Loader2 size={14} className="animate-spin" /> : <Archive size={14} />}
+                {backupBusy === 'create' ? t('set.ui.backupCreating') : t('set.ui.backupCreate')}
+              </button>
+            </div>
+          </section>
+
+          <section className="backup-card">
+            <div className="backup-card-head">
+              <span className="backup-card-icon"><ShieldCheck size={17} /></span>
+              <div className="backup-card-heading">
+                <div className="backup-card-title"><h4>{t('set.ui.backupRestoreTitle')}</h4></div>
+                <p className="backup-copy">{t('set.ui.backupRestoreHint')}</p>
+              </div>
+            </div>
+            <label className="backup-field" htmlFor="backup-restore-pass">
+              <span>{t('set.ui.backupRestorePassword')}</span>
+              <input
+                id="backup-restore-pass"
+                type="password"
+                className="backup-input"
+                value={restorePass}
+                onChange={(e) => setRestorePass(e.target.value)}
+                autoComplete="current-password"
+                maxLength={256}
+                spellCheck={false}
+                disabled={backupBusy !== null}
+              />
+            </label>
+            <div className="backup-actions">
+              <button
+                onClick={() => void handleProfileBackupInspect()}
+                disabled={backupBusy !== null || !restorePass}
+                className="btn-ghost"
+              >
+                {backupBusy === 'inspect' ? <Loader2 size={14} className="animate-spin" /> : <ShieldCheck size={14} />}
+                {backupBusy === 'inspect' ? t('set.ui.backupInspecting') : t('set.ui.backupInspect')}
+              </button>
+            </div>
+          </section>
+
+          {backupPreview && (
+            <section className="backup-card backup-preview" role="status" aria-live="polite">
+              <div className="backup-preview-head">
+                <ShieldCheck size={16} />
+                <strong>{t('set.ui.backupPreviewTitle')}</strong>
+                <span className="backup-file">{backupPreview.fileName}</span>
+              </div>
+              <p className="backup-meta">
+                {t('set.ui.backupPreviewMeta', {
+                  date: new Date(backupPreview.createdAt).toLocaleString(localeTag()),
+                  version: backupPreview.appVersion
+                })}
+              </p>
+              <p className="backup-stats">
+                {t('set.ui.backupPreviewCounts', {
+                  accounts: backupPreview.accounts,
+                  subscriptions: backupPreview.subscriptions,
+                  templates: backupPreview.templates,
+                  nodes: backupPreview.nodes
+                })}
+              </p>
+              {backupPreview.hasLicense && (
+                <p className="backup-warning">
+                  <KeyRound size={13} /> {t('set.ui.backupPreviewLicense')}
+                </p>
+              )}
+              <p className="backup-warning">
+                <ShieldCheck size={13} /> {t('set.ui.backupApplyWarning')}
+              </p>
+              <div className="backup-actions backup-preview-actions">
+                <button
+                  onClick={() => void handleProfileBackupApply()}
+                  disabled={backupBusy !== null}
+                  className="btn-primary"
+                >
+                  {backupBusy === 'apply' ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />}
+                  {backupBusy === 'apply' ? t('set.ui.backupApplying') : t('set.ui.backupApply')}
+                </button>
+                <button
+                  onClick={handleProfileBackupCancel}
+                  disabled={backupBusy !== null}
+                  className="btn-ghost"
+                >
+                  <X size={14} /> {t('set.ui.backupCancel')}
+                </button>
+              </div>
+              <p className="backup-expiry">
+                {t('set.ui.backupExpires', {
+                  minutes: Math.max(1, Math.ceil((new Date(backupPreview.expiresAt).getTime() - Date.now()) / 60_000))
+                })}
+              </p>
+            </section>
+          )}
+          <CloudProfileBackup />
         </div>
       )
       if (item === 'snapshots') return (
